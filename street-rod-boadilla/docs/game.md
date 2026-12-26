@@ -22,6 +22,8 @@ The first run without a remembered song starts with a random choice between the 
 
 After choosing a car, press **Q** to cycle through *Magical Sound Shower*, *Bad Times*, and **Radio Off**. Selecting a song updates what the radio remembers; **Radio Off** preserves the last song. The selection carries from the pullout into the race, and a short notice below the map shows each change. Each selected song plays from the beginning and loops. It resumes from the same position after a pause and stops on return to the menu.
 
+The two songs are matched for loudness. The radio gently lifts the quieter opening and ending of *Bad Times* and keeps the dynamics within each section. Use the **Music** slider in **Sound** options to set the radio level; **Sound effects** controls the engine separately.
+
 | Input | Action |
 | --- | --- |
 | **W** or **↑** | Accelerate |

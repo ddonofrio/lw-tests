@@ -1,9 +1,24 @@
-// Compensate for Bad Times measuring 7.6 LU quieter than Magical Sound Shower.
-const stationLevels = [.18, .432, 0] as const
+const magicalSoundShowerLevel = .18
+// Playback seconds and gains matched to the original cover's -28.2 LUFS at full volume.
+const badTimesEnvelope = [
+  [0, .65], [8, .65], [11, .85], [18, .85],
+  [21, .418], [122, .418], [126, .62],
+] as const
+const envelopeSmoothing = .12
 const nextStation = [1, 2, 0] as const
 const trackIds = ['magical-sound-shower', 'bad-times'] as const
 const historyKey = 'srb-race-radio-last-track'
 type Track = 0 | 1
+
+function badTimesLevel(seconds: number) {
+  for (let i = 1; i < badTimesEnvelope.length; i++) {
+    const [end, endLevel] = badTimesEnvelope[i]
+    if (seconds >= end) continue
+    const [start, startLevel] = badTimesEnvelope[i - 1]
+    return startLevel + (endLevel - startLevel) * (seconds - start) / (end - start)
+  }
+  return badTimesEnvelope[badTimesEnvelope.length - 1][1]
+}
 
 function readLastTrack(): Track | undefined {
   try {
@@ -37,6 +52,11 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
     try {
       const track = new Audio(url)
       track.loop = true
+      if (station === 1) {
+        track.ontimeupdate = () => {
+          if (!track.paused) updateGain(true)
+        }
+      }
       return audio = track
     } catch {
       return
@@ -44,7 +64,7 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
   }
 
   function pauseTrack() {
-    if (gain) gain.gain.value = 0
+    setGain(0)
     audio?.pause()
   }
 
@@ -52,13 +72,25 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
     pauseTrack()
     source?.disconnect()
     gain?.disconnect()
-    audio?.removeAttribute('src')
-    audio?.load()
+    if (audio) {
+      audio.ontimeupdate = null
+      audio.removeAttribute('src')
+      audio.load()
+    }
     audio = source = gain = undefined
   }
 
-  function updateGain() {
-    if (gain && station !== undefined) gain.gain.value = stationLevels[station] * volume
+  function setGain(level: number) {
+    if (!gain) return
+    gain.gain.cancelScheduledValues(0)
+    gain.gain.value = level
+  }
+
+  function updateGain(smooth = false) {
+    if (!gain || !audio) return
+    const level = (station === 1 ? badTimesLevel(audio.currentTime) : magicalSoundShowerLevel) * volume
+    if (smooth) gain.gain.setTargetAtTime(level, gain.context.currentTime, envelopeSmoothing)
+    else setGain(level)
   }
 
   function stop() {
@@ -83,8 +115,10 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
         return
       }
     }
-    updateGain()
-    if (track.paused) void track.play().catch(() => {})
+    if (track.paused) {
+      updateGain()
+      void track.play().catch(() => {})
+    }
   }
 
   signal.addEventListener('abort', stop, { once: true })

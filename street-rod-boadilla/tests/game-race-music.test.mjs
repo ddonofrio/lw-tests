@@ -4,14 +4,21 @@ import { raceMusic } from '../src/game/race-music.ts'
 
 function mockPlayback(t) {
   const original = globalThis.Audio
-  const level = { value: 1 }
+  const ramps = []
+  const cancellations = []
+  const level = {
+    value: 1,
+    cancelScheduledValues(time) { cancellations.push(time) },
+    setTargetAtTime(value, time, smoothing) { ramps.push({ value, time, smoothing }) },
+  }
   const playbacks = []
   const tracks = []
   let blocked = false
   let disconnects = 0
   const context = {
+    currentTime: 1,
     createMediaElementSource: () => ({ connect() {}, disconnect() { disconnects++ } }),
-    createGain: () => ({ gain: level, connect() {}, disconnect() { disconnects++ } }),
+    createGain: () => ({ context, gain: level, connect() {}, disconnect() { disconnects++ } }),
   }
   globalThis.Audio = class {
     constructor(url) {
@@ -28,6 +35,10 @@ function mockPlayback(t) {
       return Promise.resolve()
     }
     pause() { this.paused = true }
+    advance(seconds) {
+      this.currentTime = seconds
+      this.ontimeupdate?.()
+    }
     removeAttribute(name) { assert.equal(name, 'src'); this.url = undefined }
     load() { this.currentTime = 0 }
   }
@@ -39,7 +50,7 @@ function mockPlayback(t) {
     else globalThis.Audio = original
   })
   return {
-    owner, context, level, tracks, playbacks,
+    owner, context, level, tracks, playbacks, ramps, cancellations,
     setBlocked(value) { blocked = value },
     disconnects: () => disconnects,
   }
@@ -117,7 +128,7 @@ test('race music keeps its track through pause and alternates on starts without 
   for (const url of [badTimes, original, badTimes]) {
     music.start()
     music.play(context)
-    const level = url === badTimes ? .216 : .09
+    const level = url === badTimes ? .325 : .09
     assert.deepEqual(playbacks.at(-1), { level, position: 0, url })
   }
   assert.deepEqual(draws, [])
@@ -147,7 +158,7 @@ test('race radio cycles from the current track, releases Off, and starts each se
 
   music.start()
   music.play(context)
-  assert.deepEqual(playbacks.at(-1), { level: .432, position: 0, url: badTimes })
+  assert.deepEqual(playbacks.at(-1), { level: .65, position: 0, url: badTimes })
   const first = tracks[0]
   first.currentTime = 12
   assert.equal(music.cycle(), 2) // Off
@@ -164,9 +175,9 @@ test('race radio cycles from the current track, releases Off, and starts each se
   music.setVolume(.5)
   assert.equal(level.value, .09)
   assert.equal(music.cycle(), 1) // Bad Times, from the beginning
-  assert.deepEqual(playbacks.at(-1), { level: .216, position: 0, url: badTimes })
+  assert.deepEqual(playbacks.at(-1), { level: .325, position: 0, url: badTimes })
   music.setVolume(.25)
-  assert.equal(level.value, .108)
+  assert.equal(level.value, .1625)
   music.setVolume(.5)
 
   music.pause()
@@ -199,6 +210,52 @@ test('race radio cycles from the current track, releases Off, and starts each se
   music.play(context)
   assert.deepEqual(playbacks.at(-1), { level: .09, position: 0, url: original })
   assert.equal(draws, 1)
+})
+
+test('the Bad Times envelope follows playback and leaves mute, pause and station changes in control', t => {
+  const { owner, context, level, tracks, ramps, cancellations } = mockPlayback(t)
+  const music = raceMusic(['magical-sound-shower-cover.mp3', 'bad-times-cover.mp3'], owner.signal, () => .5)
+  music.start()
+  music.play(context)
+  const [badTimes] = tracks
+
+  badTimes.advance(9.5)
+  assert.deepEqual(ramps.at(-1), { value: .75, time: 1, smoothing: .12 })
+  context.currentTime = 2
+  badTimes.advance(19.5)
+  assert.equal(ramps.at(-1).time, 2)
+  assert.ok(Math.abs(ramps.at(-1).value - .634) < .0001)
+  badTimes.advance(30)
+  assert.equal(ramps.at(-1).value, .418)
+  badTimes.advance(124)
+  assert.equal(ramps.at(-1).value, .519)
+  badTimes.advance(140)
+  assert.equal(ramps.at(-1).value, .62)
+  badTimes.advance(0)
+  assert.equal(ramps.at(-1).value, .65)
+
+  music.setVolume(0)
+  assert.equal(cancellations.at(-1), 0)
+  assert.equal(level.value, 0)
+  badTimes.advance(14)
+  assert.equal(ramps.at(-1).value, 0)
+  music.setVolume(.5)
+  assert.equal(level.value, .425)
+  music.pause()
+  assert.equal(level.value, 0)
+  const scheduled = ramps.length
+  badTimes.advance(40)
+  assert.equal(ramps.length, scheduled)
+  music.play(context)
+  assert.equal(level.value, .209)
+
+  assert.equal(music.cycle(), 2) // Off
+  assert.equal(level.value, 0)
+  assert.equal(badTimes.ontimeupdate, null)
+  assert.equal(music.cycle(), 0) // Magical Sound Shower has a constant level.
+  tracks[1].advance(14)
+  assert.equal(level.value, .09)
+  assert.equal(ramps.length, scheduled)
 })
 
 test('race music remembers the last selected track across reloads, including Q and Radio Off', t => {
