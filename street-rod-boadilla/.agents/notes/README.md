@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Anchor the race clocks at the top right](2026-12-26-sector-clock-anchor.md)
+
 - [Show live sector times in the race HUD](2026-12-26-sector-clocks.md)
 
 - [Connect the car radio to Q](2026-12-26-radio-controls.md)

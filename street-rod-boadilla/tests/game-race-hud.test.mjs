@@ -27,7 +27,7 @@ class Element {
   attributes = new Map()
   children = []
   dataset = {}
-  style = { setProperty() {} }
+  style = { setProperty(name, value) { this[name] = value } }
   text = ''
 
   constructor(name) { this.name = name }
@@ -35,6 +35,10 @@ class Element {
   getAttribute(name) { return this.attributes.get(name) }
   append(...children) { this.children.push(...children) }
   replaceChildren(...children) { this.children = children }
+  getBoundingClientRect() {
+    if (this.className === 'srb-race-sector') return { left: 600, top: 26 }
+    return { left: 680, top: 51 }
+  }
   get textContent() { return this.text + this.children.map(child => child.textContent).join('') }
   set textContent(value) { this.text = value; this.children = [] }
 }
@@ -177,6 +181,9 @@ test('sector clocks use validated crossing times through the finish and reset on
     refresh()
     assert.equal(current.textContent, 'S20:00.000')
     assert.deepEqual(frozen(), ['S10:04.125'])
+    const first = find(view, 'sector-split')
+    assert.equal(first.style['--split-start-x'], '-80px')
+    assert.equal(first.style['--split-start-y'], '-25px')
     drive.activeTime = 8
     refresh()
     refresh()

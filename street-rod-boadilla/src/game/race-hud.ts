@@ -379,17 +379,25 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     const elapsedText = clockText(elapsed)
     if (totalTime.textContent !== elapsedText) totalTime.textContent = elapsedText
     const completed = crossings.length + Number(finished)
+    const origin = completed > frozenSectors ? sector.getBoundingClientRect() : undefined
+    let latest: HTMLElement | undefined
     while (frozenSectors < completed) {
       const index = frozenSectors++
       const start = crossings[index - 1] ?? 0
       const end = crossings[index] ?? elapsed
       const split = html('div', 'sector-split')
-      split.style.setProperty('--split-index', String(index))
-      split.dataset.slide = String(index + 1 === completed)
       split.append(html('span', 'label', `S${index + 1}`), html('span', 'split-time', clockText(end - start)))
       sectorHistory.append(split)
+      latest = split
     }
     if (sector.hidden !== finished) sector.hidden = finished
+    if (origin && latest) {
+      // The right-aligned clocks reflow when a split is added. Start at the old sector position.
+      const destination = latest.getBoundingClientRect()
+      latest.style.setProperty('--split-start-x', `${origin.left - destination.left}px`)
+      latest.style.setProperty('--split-start-y', `${origin.top - destination.top}px`)
+      latest.dataset.slide = 'true'
+    }
     if (finished) return
     const label = `S${completed + 1}`
     if (sectorLabel.textContent !== label) sectorLabel.textContent = label
