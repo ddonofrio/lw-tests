@@ -24,7 +24,7 @@ test('everything solid in the game is solid here', () => {
   const counts = {}
   for (const { kind } of solid) counts[kind] = (counts[kind] ?? 0) + 1
   assert.deepEqual(counts, {
-    bollard: 36, wall: 5904, parapet: 340, railing: 14, hedge: 577, tallLamp: 148, youngTree: 246, plinth: 1, mast: 1, sign: 20, lamppost: 22, tree: 560,
+    bollard: 36, wall: 5906, parapet: 380, railing: 14, hedge: 605, tallLamp: 148, youngTree: 247, plinth: 1, mast: 1, sign: 20, lamppost: 22, tree: 560,
   })
   for (const { kind, base, bottom, top } of solid) assert.ok(Number.isFinite(base) && top > bottom, kind)
 })
