@@ -32,6 +32,8 @@ Press **Esc**, enter a name and choose **Save**. The editor saves a [JSON record
 
 Press **Esc** and type in the search box in the upper-right corner. Click a result or press **Enter** to move the camera there. The index contains street destinations, so a query with a house number goes to the indexed street location.
 
+To visit the [Mirage F1M monument](../public/README.md#valenoso-mirage-monument), search for **Calle Francisco de Orellana** and follow it southwest to Avenida Víctimas del Terrorismo.
+
 ## Preview a track
 
 Press **Esc** and use **Track** to choose a saved track or hide the preview. The catalog opens with its active track selected. The arrows show the driving direction half a metre above the road. At a junction, each marked alternative has its own arrows.

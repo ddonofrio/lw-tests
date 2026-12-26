@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Add the Valenoso Mirage monument](2026-12-26-valenoso-mirage-monument.md)
+
 - [Establish Street Rod Boadilla and import the map](2026-12-23-street-rod-boadilla.md)
 - [Add the creation viewport](2026-12-23-creation-viewport.md)
 - [Swap the editor movement modifiers](2026-12-23-editor-movement-modifiers.md)

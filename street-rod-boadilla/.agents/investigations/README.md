@@ -25,6 +25,7 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 | [MAP-04](map-04.md) | Where should a timed drive end and rejoin the starting road? | Confirmed | Track 1 |
 | [MAP-05](map-05.md) | How can the second street selection return to the shared garage? | Confirmed | Track 2 |
 | [MAP-06](map-06.md) | Where can roadside scenery improve the Track 2 view while preserving the racing line? | Local checks recorded; integrated reviews open | Track 2 scenery and driving checks, including [Calvo Sotelo façades and joins](map-06.md#calvo-sotelo-comparisons) |
+| [MAP-07](map-07.md) | How does the shared map place the Valenoso Mirage monument? | Confirmed | Glorieta de la Constitución Española and its exported tile |
 | [FX-01](fx-01.md) | How can engine failures look like film scenes in real time? | Open | Driving effects |
 | [FX-02](fx-02.md) | How should the car collide, and how can every crash look different? | Open | Driving, collisions |
 | [LOAD-01](load-01.md) | How can the browser download and reuse the driving map? | Confirmed | Game web client |

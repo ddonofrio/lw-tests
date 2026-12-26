@@ -22,6 +22,7 @@
 - [calvo-buildings.ts](calvo-buildings.ts) meshes Calvo Sotelo's recessed openings, graded bases and roofs in four material batches. Openings require a full reveal clear of adjoining volumes; shallow returns stay solid. The Casco frontage's `envelopes` contain visual parcels and additional export index ranges. Existing frontages still register their original collision footprints; the editor and game skip their earlier visual meshes where the new envelopes take over.
 - [casco-decoration.ts](casco-decoration.ts) places instanced park benches and street planters. [corridor-mesh.ts](corridor-mesh.ts) reuses the timber bench model for the solid benches in San Sebastián and the Calvo Sotelo checkpoint pocket, with fixed barriers shared by the game map and headless world.
 - [roundabout-fountain.ts](roundabout-fountain.ts) builds the northern Majadahonda fountain in three batches: stone, water and animated spray. The shared map uses terrain elevation for the buried footing and draws the fountain without registering a collision fixture.
+- [valenoso-monument.ts](valenoso-monument.ts) mounts the static Mirage F1M on a single stone-and-steel support mesh. The shared map creates and disposes the [Valenoso monument](../../public/README.md#valenoso-mirage-monument) with its detail tile.
 
 See the [creation viewport guide](../../docs/editor.md) for user controls.
 

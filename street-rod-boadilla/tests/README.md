@@ -6,6 +6,8 @@ Run the navigation suite in isolation with `node --test tests/editor-navigation.
 
 The [map asset suite](editor-map-assets.test.mjs) checks export coverage and landmark geometry.
 
+The [Valenoso monument test](editor-valenoso-monument.test.mjs) checks tile placement, footing on a slope, the support batch and the mounted aircraft heading and pitch.
+
 The [Calvo Sotelo ground suite](editor-calvo-ground.test.mjs) checks the removal of flush flowers and soil cutouts, continuous block paving, and warm stone at the sampled thresholds.
 
 The [Calvo park ground test](editor-calvo-park-ground.test.mjs) checks that the overview and detail materials correct only the park tile and keep its exported base texture and ground elevations.

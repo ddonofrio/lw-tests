@@ -13,18 +13,20 @@ import { removeOverlappingRoadFurniture, type Bollard, type Fixture, type Fixtur
 import { applyCorridorSurfaceLayers, corridorAppearance, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
 import { createTreeLayer } from './features.ts'
 import { createLocationLookup } from './location.ts'
+import { createMirageF1 } from './mirage-f1.ts'
 import { createRoadIndex, type Point, type ReadJson } from './roads.ts'
 import { createRoundaboutFountain } from './roundabout-fountain.ts'
 import { coversTree, lampColors, lampFootOf, readFurniture, readTrees, type GardenWall, type TileLamp, type TileTree } from './standing.ts'
 import { createStreetHighlight } from './street-highlight.ts'
 import { createTerrain, mapBounds, tileCoordinates, tileOrigin, tileSize } from './terrain.ts'
+import { createValenosoMonument, valenosoTile } from './valenoso-monument.ts'
 
 type TileCatalog = { terrain: string[]; objects: string[] }
 type Lighting = {
   fog: string; sun: string; sunIntensity: number; sunDirection: number[]
   sky: string; ground: string; ambientIntensity: number
 }
-type Tile = { model: THREE.Group | null; trees: THREE.InstancedMesh[] }
+type Tile = { model: THREE.Group | null; trees: THREE.InstancedMesh[]; monument?: THREE.Group }
 type MapAssets = (path: string, signal: AbortSignal) => Promise<Response>
 
 const baseUrl = import.meta.env.BASE_URL
@@ -240,6 +242,10 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
       scene.remove(tile.model)
       disposeModel(tile.model)
     }
+    if (tile.monument) {
+      scene.remove(tile.monument)
+      disposeModel(tile.monument)
+    }
     for (const tree of tile.trees) {
       scene.remove(tree)
       tree.dispose()
@@ -279,6 +285,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
       model: model.value,
       trees: vegetation.value ? treesLayer.tile(id, vegetation.value, terrain.ground, (x, z) =>
         coversTree({ ...corridors, nacedero: inCorridor ? corridorSurfaces : undefined, bands: tileBands.map(band => band.surfaces) }, x, z), (x, z) => tileBands.some(({ surfaces }) => isCorridorTreeZone(surfaces, x, z))) : [],
+      monument: id === valenosoTile ? createValenosoMonument(terrain.ground, createMirageF1()) : undefined,
     }
     terrain.addDetail(id, ground.value)
     if (tile.model) {
@@ -295,6 +302,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
       }
       scene.add(tile.model)
     }
+    if (tile.monument) scene.add(tile.monument)
     for (const tree of tile.trees) scene.add(tree)
     resident.set(id, tile)
     for (const [mesh, index] of lifted.flatMap(spot => spot.tile === id ? drawnAt(spot) : [])) hide(mesh, index)
