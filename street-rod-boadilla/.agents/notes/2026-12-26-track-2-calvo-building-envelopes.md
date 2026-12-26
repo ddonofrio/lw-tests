@@ -7,3 +7,5 @@ The same visual pipeline serves the game and editor. The new removal ranges addr
 The 25 focused geometry, decoration, corridor and documentation tests verify the layered range removal, recessed threshold, open courtyard and unchanged corridor footprints. The 35 isolated Lab, ghost and wall tests passed. Comparing the isolated headless Track 2 world with `a605a9f` found exact matches for 7,940 obstacle records and 54,665 samples of ground height, grip and kerb lift. The worktree's `.tmp/calvo-implementation/` holds the original diagnosis, paired browser captures and nine-point handoff review.
 
 Design: OpenCode Sol with maintainer approval. Implementation: OpenCode Sol. Local visual review: pending maintainer review.
+
+The [Calvo Sotelo scenery handoff](2026-12-26-track-2-calvo-sotelo.md) connects this work with the separate paving and terrain passes.
