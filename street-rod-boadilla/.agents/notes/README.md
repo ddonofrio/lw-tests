@@ -243,3 +243,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Plant two low garden pockets along Camino San Sebastián](2026-12-26-track-2-san-sebastian-pockets.md)
 - [Warm the left sidewalk on Calvo Sotelo](2026-12-26-track-2-calvo-left-sidewalk.md)
 - [Seat the San Sebastián garden beside the footway](2026-12-26-track-2-san-sebastian-bench.md)
+- [Give Calvo Sotelo a distinct checkpoint frontage](2026-12-26-track-2-calvo-checkpoint-facades.md)
+- [Build a planted pocket at the first Track 2 checkpoint](2026-12-26-track-2-calvo-checkpoint-pocket.md)
