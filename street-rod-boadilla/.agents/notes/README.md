@@ -224,3 +224,6 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Show one distance on each track card](2026-12-26-single-track-distance.md)
 - [Share race records across browser profiles](2026-12-26-shared-scores.md)
 - [Race together from a staggered grid](2026-12-26-multiplayer.md)
+- [Move the minimap player marker back](2026-12-26-minimap-player-marker.md)
+- [Restore the screen after closing Options](2026-12-26-options-screen-return.md)
+- [Delay the second Track 2 turn cue](2026-12-26-track-two-second-turn-cue.md)
