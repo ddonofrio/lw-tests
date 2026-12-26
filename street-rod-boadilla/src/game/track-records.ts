@@ -1,4 +1,4 @@
-import { below, paceForTrack, spareMilliseconds, trackOpponents, type Board, type Driver, type Records } from './score.ts'
+import { below, paceForTrack, rankedRows, spareMilliseconds, trackOpponents, type Board, type Driver, type Records } from './score.ts'
 import { duration, points } from './score-show.ts'
 import { detail } from './random.ts'
 
@@ -118,7 +118,8 @@ const speed = (kmh: number) => `${kmh} km/h`
 const seconds = (ms: number) => `${(ms / 1000).toFixed(3)} s`
 
 export function extraPages(track: string, driver: Driver, current: TrackHistory, previous: TrackHistory | undefined,
-  budgets: readonly number[], day: string, pace?: Records & { history: TrackHistory }): MenuPage[] {
+  budgets: readonly number[], day: string, pace?: Records & { history: TrackHistory },
+  peers: readonly (Driver & { history: TrackHistory })[] = []): MenuPage[] {
   const opponents = trackOpponents(track, pace)
   const seed = pace?.history ?? readHistory(undefined)
   const defaultPace = paceForTrack(track)
@@ -143,8 +144,11 @@ export function extraPages(track: string, driver: Driver, current: TrackHistory,
         value: step < 0 ? below(target || fallback, i) : target + gap + i * step,
       }))
     function rank(saved: number | null | undefined): Board['before'] {
-      const entries: Board['before'] = [...rows, { ...driver, value: saved ?? null, player: true }]
-      return entries.sort((a, b) => a.value === null ? 1 : b.value === null ? -1 : order * (a.value - b.value))
+      const others = peers.flatMap(({ nickname, plate, history }) => {
+        const mark = value(history)
+        return mark == null ? [] : [{ nickname, plate, player: false, value: mark }]
+      })
+      return rankedRows(rows, others, { nickname: driver.nickname, plate: driver.plate, value: saved ?? null, player: true }, order)
     }
     return { title, board: { before: rank(value(before)), after: rank(value(current)) }, format }
   }

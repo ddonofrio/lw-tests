@@ -6,7 +6,7 @@ import { garagePicker } from './garage-picker.ts'
 import { carPhysics } from './car-physics.ts'
 import './driver-license.css'
 import { showDriverLicense } from './driver-license.ts'
-import { localPlayer } from './player.ts'
+import { sharedPlayer } from './player.ts'
 import { captureLap, unlimitedCalibration } from './dev/capture-lap.ts'
 import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
@@ -326,7 +326,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const picker = garagePicker(root, camera, garage.bays, reducedMotion, active, startRace)
     const pulloutAim = new THREE.Vector3()
     let pulloutRadius = 0, pulloutHeight = 0
-    const player = localPlayer()
+    const player = sharedPlayer()
     const showStandings = scoreMenu(modes, active)
     const boardSwitcher = document.createElement('nav')
     boardSwitcher.className = 'srb-score-tracks'
@@ -340,9 +340,21 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       return button
     })
     modes.querySelector('.srb-score-menu')!.prepend(boardSwitcher)
+    let browsing = entry
+    async function refreshStandings(chosen: Catalogue['tracks'][number]) {
+      if (await player.sync(chosen.id) && !active.aborted && phase === 'menu' && browsing === chosen) {
+        showStandings(player.menu(chosen.id, chosen.race.seconds))
+      }
+    }
+    const refresh = window.setInterval(() => {
+      if (phase === 'menu' && !document.hidden && player.profile) void refreshStandings(browsing)
+    }, 10000)
+    active.addEventListener('abort', () => clearInterval(refresh), { once: true })
     function showTrackScores(chosen: Catalogue['tracks'][number]) {
+      browsing = chosen
       boardButtons.forEach((button, i) => button.setAttribute('aria-pressed', String(races[i].entry === chosen)))
       showStandings(player.menu(chosen.id, chosen.race.seconds))
+      void refreshStandings(chosen)
     }
     function personalizeCar(plate: string) {
       for (const bay of garage.bays) setCarRegistration(bay.vehicle.group, plate)
@@ -630,6 +642,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       tracks.hidden = true
       phase = 'garage'
+      void player.sync(entry.id)
       picker.open(parked.position)
     }, { signal: active })
 
@@ -1344,8 +1357,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         planted.push({ id: obstacles.add({ kind: 'wall', at: [px - ex, pz - ez], to: [px + ex, pz + ez], radius: .15, base, bottom: 0, top: 2.5 }), model })
       }
       mountFailureLab(root, active, {
-        forgetUser() {
-          if (!player.forget(() => window.confirm("Forget this user? This will delete this driver's license and all their saved records."))) return
+        async forgetUser() {
+          if (!window.confirm("Forget this user? This will delete this driver's license and all their saved records.")) return
+          if (!await player.removeRemote()) return window.alert('Cannot reach the score server. Try again when connected.')
+          if (!player.forget(() => true)) return
           dispose()
           window.location.reload()
         },

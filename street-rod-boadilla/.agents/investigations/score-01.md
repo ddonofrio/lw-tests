@@ -25,6 +25,8 @@ Keep the fastest time independent. Compare runs using the existing shift ratings
 
 - 2026-12-26. Replayed a manual Track 2 finish at 65.620 s in an isolated browser. The saved marks appeared. The eligibility check also skipped the entire score sequence during assisted driving and untimed calibration. Those laps now end with the actual daily standings and leave personal records unchanged.
 
+- 2026-12-26. Two computers could see only their own records. The browser stored both the identity and the results. The [shared standings tests](../../tests/game-shared-scores.test.mjs) now check separate profiles, their ranking and persistence across a database restart.
+
 ## Next step
 
 Repeat the comparison if the checkpoint budgets or driving awards change.

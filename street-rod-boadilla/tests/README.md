@@ -14,6 +14,8 @@ The [street selection suite](editor-streets.test.mjs) checks picking and extendi
 
 The [Lab driver](game-ai-driver.test.mjs) runs each Track 2 car from the jacket signal with the sampled bridge surface. The [ghost suite](game-ghost.test.mjs) changes cars on Track 2 and checks the four splits, finish time, collisions and disposal of the previous model.
 
+The [shared score tests](game-shared-scores.test.mjs) exercise two browser stores, a SQLite restart, migration, deletion, idempotent retries and the boundary between circuits.
+
 The [score show](game-score-show.test.mjs) checks the first Track 2 finish and the daily tables after an unranked run.
 
 The [catalogue](game-catalogue.test.mjs) checks the two clocks, spare seconds and road coverage. The [Track 2 suite](game-track-2.test.mjs) checks all 112 selected streets, the four checkpoints and the return to each parking bay.

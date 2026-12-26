@@ -139,12 +139,12 @@ function leaderboardTable(title: string, entries: Standings['times'], format: (v
   const body = document.createElement('tbody')
   table.append(caption, columns, header, body)
   const rows: { row: HTMLTableRowElement; rank: HTMLTableCellElement; mark: HTMLTableCellElement; index: number }[] = []
-  for (const { nickname, plate, value, player } of entries) {
+  for (const { nickname, plate, value, player, rank: place } of entries) {
     if (value === null) continue
     const index = rows.length
     const row = html('tr', 'board-row')
     if (player) row.dataset.player = 'true'
-    const rank = html('td', 'rank', String(index + 1))
+    const rank = html('td', 'rank', String(place ?? index + 1))
     const name = html('th', 'nickname', nickname)
     name.setAttribute('scope', 'row')
     const mark = html('td', 'board-value', format(value))
@@ -174,7 +174,7 @@ export function leaderboard(title: string, board: Board, format: (value: number)
     ordered.splice(before, 1)
     ordered.splice(after, 0, player)
     ordered.forEach(({ row, rank, index }, position) => {
-      put(rank, String(position + 1))
+      put(rank, String(standings[position]?.rank ?? position + 1))
       if (!animate || position === index) return
       row.style.setProperty('--srb-score-move', String(index - position))
       row.dataset.moving = 'true'

@@ -9,7 +9,7 @@ function localDay() {
 
 const profileKey = 'street-rod-boadilla:driver:v1'
 const characters = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-type Profile = { id: string; nickname: string; plate: string }
+export type Profile = { id: string; nickname: string; plate: string }
 type Pace = Records & { history: TrackHistory }
 type Saved = Pace & { rivals: Pace }
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem' | 'key' | 'length'>
@@ -46,7 +46,11 @@ function parse(value: string | null | undefined): unknown {
   catch { return undefined }
 }
 
-export function localPlayer(store: Store | undefined = browserStore()) {
+export function sharedPlayer(store: Store | undefined = browserStore(), send = fetch) {
+  return localPlayer(store, send)
+}
+
+export function localPlayer(store: Store | undefined = browserStore(), send?: typeof fetch) {
   // Storage may be disabled or full. Keep a working session even in that case.
   const memory = new Map<string, string>()
   function read(key: string): unknown {
@@ -65,7 +69,7 @@ export function localPlayer(store: Store | undefined = browserStore()) {
   function write(key: string, data: Profile | Saved) {
     const json = JSON.stringify(data)
     try {
-      if (store) {
+      if (store && (key === profileKey || !send)) {
         store.setItem(key, json)
         memory.delete(key)
         return
@@ -76,26 +80,82 @@ export function localPlayer(store: Store | undefined = browserStore()) {
   const saved = read(profileKey)
   let replay: { track: string; day: string; pages: MenuPage[] } | undefined
   let profile = isProfile(saved) ? saved : undefined
+  type Peer = Pace & Pick<Profile, 'nickname' | 'plate'>
+  type Snapshot = { day: string; own?: Pace; peers: Peer[] }
+  const fields = new Map<string, Snapshot>()
+  const queued = new Map<string, unknown[]>()
+  const syncing = new Map<string, Promise<boolean>>()
+  const randomId = () => crypto.getRandomValues(new Uint32Array(4)).join('-')
+
+  async function exchange(body: object) {
+    const response = await send!('./api/scores', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body), mode: 'same-origin', cache: 'no-store', keepalive: true,
+      signal: AbortSignal.timeout(6000),
+    })
+    if (!response.ok) throw Error('Score service returned ' + response.status)
+    return response.json()
+  }
+
+  function sync(track: string): Promise<boolean> {
+    if (!send || !profile) return Promise.resolve(false)
+    const active = syncing.get(track)
+    if (active) return active
+    const current = profile
+    const key = recordsKey(current.id, track)
+    const queue = queued.get(track) ?? []
+    queued.set(track, queue)
+    const task = (async () => {
+      let legacy
+      try { legacy = parse(store?.getItem(key)) } catch { /* Storage is optional. */ }
+      if (!isRecords(legacy)) legacy = undefined
+      let result: Snapshot
+      do {
+        const run = queue[0]
+        result = await exchange({ profile: current, track, legacy, run })
+        if (profile !== current || !Array.isArray(result.peers) || !result.day) return false
+        if (run) queue.shift()
+        if (legacy && result.own) {
+          try { store?.removeItem(key) } catch { /* The same import is idempotent. */ }
+          legacy = undefined
+        }
+      } while (queue.length)
+      const changed = JSON.stringify(fields.get(track)) !== JSON.stringify(result)
+      fields.set(track, result)
+      if (result.own) memory.set(key, JSON.stringify({ ...result.own, rivals: { ...paceForTrack(track), history: readHistory(undefined) } }))
+      return changed
+    })().catch(() => false).finally(() => syncing.delete(track))
+    syncing.set(track, task)
+    return task
+  }
   return {
+    sync,
+    async removeRemote() {
+      if (!send || !profile) return true
+      try {
+        await Promise.all(syncing.values())
+        return (await exchange({ profile, remove: true })).removed === true
+      } catch { return false }
+    },
     get profile() { return profile },
     menu(track: string, budgets: readonly number[]) {
       if (!profile) return []
-      const day = localDay()
+      const { day = localDay(), peers = [] } = fields.get(track) ?? {}
       if (replay?.track === track) {
         const previous = replay
         replay = undefined
         if (previous.day === day) return previous.pages
       }
       const saved = readRecords(recordsKey(profile.id, track))
-      const { times, scores } = raceStandings(track, profile, saved, saved?.rivals)
+      const { times, scores } = raceStandings(track, profile, saved, saved?.rivals, peers)
       return [
         mainPage({ times: { before: times, after: times }, scores: { before: scores, after: scores } }),
-        ...extraPages(track, profile, saved?.history ?? readHistory(undefined), undefined, budgets, day, saved?.rivals),
+        ...extraPages(track, profile, saved?.history ?? readHistory(undefined), undefined, budgets, day, saved?.rivals, peers),
       ]
     },
     register(nickname: string, plate: string) {
       if (!validField(nickname, 16) || !validField(plate, 10)) throw new Error('Invalid driver details.')
-      const id = crypto.getRandomValues(new Uint32Array(4)).join('-')
+      const id = randomId()
       replay = undefined
       profile = { id, nickname, plate }
       write(profileKey, profile)
@@ -128,26 +188,40 @@ export function localPlayer(store: Store | undefined = browserStore()) {
       { ranked = true } = {}) {
       if (!profile) throw new Error('Missing local driver.')
       const key = recordsKey(profile.id, track)
-      const old = readRecords(key), day = localDay()
+      const old = readRecords(key)
+      const { day = localDay(), peers = [] } = fields.get(track) ?? {}
       const rivals = old?.rivals ?? { ...paceForTrack(track), history: readHistory(undefined) }
       // An unlimited circuit still has sectors. None carries a spare-time award.
       if (!budgets.length) budgets = Array(splits.length + 1).fill(0)
       const { records, summary } = run.finish(profile, old, elapsed, budgets, track, rivals)
+      if (peers.length) {
+        const before = raceStandings(track, profile, old, rivals, peers)
+        const after = raceStandings(track, profile, records, rivals, peers)
+        summary.times = { before: before.times, after: after.times }
+        summary.scores = { before: before.scores, after: after.scores }
+      }
       const previous = old?.history ?? readHistory(undefined)
       if (!ranked) {
         // Practice and Lab laps still get a tally, followed by the real daily boards.
-        const pages = extraPages(track, profile, previous, undefined, budgets, day, rivals).filter(page => page.daily)
+        const pages = extraPages(track, profile, previous, undefined, budgets, day, rivals, peers).filter(page => page.daily)
         summary.times.after = summary.times.before
         summary.scores.after = summary.scores.before
         return { ...summary, pages }
       }
-      const history = updateHistory(previous, old?.time, {
+      const lap = {
         ...run.stats(), time: Math.round(elapsed * 1000), score: summary.total,
         splits: splits.map(split => Math.round(split * 1000)), finishKmh: Math.abs(finishSpeed ?? NaN) * 3.6,
-      }, budgets, day)
-      const pages = [mainPage(summary), ...extraPages(track, profile, history, previous, budgets, day, rivals)]
+      }
+      const history = updateHistory(previous, old?.time, lap, budgets, day)
+      const pages = [mainPage(summary), ...extraPages(track, profile, history, previous, budgets, day, rivals, peers)]
       replay = { track, day, pages }
       write(key, { ...records, history, rivals })
+      if (send) {
+        const queue = queued.get(track) ?? []
+        queue.push({ ...lap, id: randomId() })
+        queued.set(track, queue)
+        void sync(track)
+      }
       return { ...summary, pages }
     },
   }

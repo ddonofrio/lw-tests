@@ -4,7 +4,7 @@ import type { Harm } from './damage.ts'
 import type { MenuPage } from './track-records.ts'
 
 export type Driver = { nickname: string; plate: string }
-type Entry = Driver & { value: number | null; player: boolean }
+type Entry = Driver & { value: number | null; player: boolean; rank?: number }
 export type Board = { before: Entry[]; after: Entry[] }
 export type Records = { time: number; score: number }
 export type Standings = { times: Entry[]; scores: Entry[] }
@@ -56,12 +56,26 @@ export function trackOpponents(track: string, pace: Records = paceForTrack(track
   }))
 }
 
-export function raceStandings(track: string, driver?: Driver, records?: Records, pace?: Records): Standings {
+// Keep real drivers visible. Synthetic rows fill the remaining places in a small field.
+export function rankedRows(seeds: Entry[], peers: Entry[], own: Entry | undefined, order: number) {
+  const compare = (a: Entry, b: Entry) => a.value === null ? 1 : b.value === null ? -1
+    : order * (a.value - b.value) || a.nickname.localeCompare(b.nickname, 'en') || a.plate.localeCompare(b.plate, 'en')
+  const rows = [...peers, ...seeds.sort(compare).slice(0, Math.max(0, 10 - peers.length))]
+  if (own) rows.push(own)
+  rows.sort(compare)
+  if (rows.length <= 11) return rows
+  const top = rows.slice(0, 11)
+  if (own && !top.includes(own)) top[10] = { ...own, rank: rows.indexOf(own) + 1 }
+  return top
+}
+
+export function raceStandings(track: string, driver?: Driver, records?: Records, pace?: Records,
+  peers: readonly (Driver & Records)[] = []): Standings {
   function rank(key: keyof Records) {
     const rows: Entry[] = trackOpponents(track, pace).map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
-    if (driver) rows.push({ nickname: driver.nickname, plate: driver.plate, value: records?.[key] ?? null, player: true })
-    return rows.sort((a, b) => a.value === null ? 1 : b.value === null ? -1
-      : key === 'time' ? a.value - b.value : b.value - a.value)
+    const others = peers.map(row => ({ nickname: row.nickname, plate: row.plate, value: row[key], player: false }))
+    const own = driver && { nickname: driver.nickname, plate: driver.plate, value: records?.[key] ?? null, player: true }
+    return rankedRows(rows, others, own, key === 'time' ? 1 : -1)
   }
   return { times: rank('time'), scores: rank('score') }
 }

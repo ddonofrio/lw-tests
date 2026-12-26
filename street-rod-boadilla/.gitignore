@@ -2,6 +2,7 @@
 /dist/
 /dist-game/
 /.tmp/
+/.data/
 /coverage/
 /playwright-report/
 /test-results/

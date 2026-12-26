@@ -6,6 +6,8 @@ The [vision](docs/vision.md) explains what the project is for and its major mile
 
 [Project rules](AGENTS.md) · [Development](DEVELOPMENT.md)
 
+The [server guide](docs/game-serving.md#shared-standings) covers the shared SQLite standings and same-origin API.
+
 ## Run locally
 
 Use Node.js 24, npm and a desktop browser with WebGL 2.

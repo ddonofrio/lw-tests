@@ -2,6 +2,7 @@ import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import { gameMapPacks } from './game/map-packs.mjs'
 import { gameCalibration } from './game/calibration.mjs'
+import { gameApi } from './game/service.mjs'
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url))
 
@@ -11,14 +12,14 @@ export default defineConfig({
   appType: 'mpa',
   publicDir: false,
   cacheDir: path('./node_modules/.vite-game/'),
-  plugins: [gameMapPacks(path('./public/'), path('./game/map-attribution.md')), gameCalibration(path('./.tmp/'))],
+  plugins: [gameMapPacks(path('./public/'), path('./game/map-attribution.md')), gameCalibration(path('./.tmp/')), gameApi(path('./'))],
   server: {
     port: 5174, strictPort: true,
     fs: {
       allow: [path('./')],
       // Keep Vite's default exclusions as well as the local capture and its draft.
       deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**',
-        '**/.tmp/calibration-track-2.json', '**/.tmp/calibration-track-2-armed',
+        '**/.data/**', '**/.tmp/calibration-track-2.json', '**/.tmp/calibration-track-2-armed',
         '**/.tmp/calibration.json', '**/.tmp/calibration-armed', '**/.tmp/calibration-write-*/**'],
     },
   },

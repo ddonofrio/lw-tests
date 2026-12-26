@@ -2,6 +2,31 @@
 
 Run `npm run game:dev` and open `http://localhost:5174/`. Start the creation viewport separately with `npm run dev`, normally on `http://localhost:5173/`. The [driving guide](game.md) covers the menu and controls.
 
+## Shared standings
+
+The game development and preview commands mount the [API](../game/service.mjs) on the game origin. Two PCs must use the same server. Use Node.js 24.2 or newer. The client posts to `./api/scores`. The [score service](../game/scores.mjs) keeps a SQLite database at `.data/scores.sqlite` outside the static build. Keep the directory private and backed up. Daily records follow Europe/Madrid.
+
+The `players` table holds the identity hash, nickname and plate. The `scores` table stores independent best time and best score plus category history for each player and circuit. The `runs` table records accepted finishes and prevents duplicate retries. Inspect the records with
+
+```sql
+SELECT p.nickname, p.plate, s.track_id, s.best_time_ms, s.best_score
+FROM scores s JOIN players p ON p.id = s.player_id
+ORDER BY s.track_id, s.best_time_ms;
+```
+
+The browser keeps its anonymous license identifier private. Opening each circuit imports that license's old local records if no server record exists. Only an acknowledged import clears that circuit's old key. Failed writes retry while the tab stays open. The server validates checkpoint deadlines and score ranges. Driving events are client-reported, so this is a casual leaderboard. A driver who loses browser storage cannot reclaim an identity by name.
+
+For production, run `npm run game:api` in the project checkout as an unprivileged service with `STREET_ROD_DATA` pointing to a persistent writable directory outside releases. The default listener is 127.0.0.1:5175. Serve the game and API over HTTPS. For a game hosted at `/game/`, add this location to the same Nginx server
+
+```nginx
+location ^~ /game/api/ {
+    client_max_body_size 16k;
+    proxy_pass http://127.0.0.1:5175/api/;
+}
+```
+
+The existing static publishing job only copies the web bundle. Install the API and proxy before publishing the new client and update the service with future changes to its code or track catalogue.
+
 ## Capture one calibration lap
 
 For Track 1 on the machine running the development game, create an empty `.tmp/calibration-armed` file before crossing the finish. Every checkpoint and the finish keep their regular deadlines. A timeout ends the race and leaves the capture armed for a retry. For unlimited calibration, write `unlimited` into the flag before selecting the track. The manual run shows infinity for Time and keeps LAP and the crossing times running. The tally and daily standings still appear. The calibration does not update personal records. The first valid finish consumes the flag, so the next run uses normal deadlines again.
