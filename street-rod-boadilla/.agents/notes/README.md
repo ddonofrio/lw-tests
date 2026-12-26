@@ -239,3 +239,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Dress Calvo Sotelo and the María Piedad park edge](2026-12-26-track-2-casco-decoration.md)
 - [Dress the northern roundabout and its approach](2026-12-26-track-2-ronda-scenery.md)
 - [Align the Mártires kerb edges and group the finish flowers](2026-12-26-track-2-martires-finish.md)
+- [Refresh the exact obstacle inventory for deployment](2026-12-26-obstacle-inventory.md)
