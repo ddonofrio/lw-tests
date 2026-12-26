@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { TrackData } from '../track.ts'
 import { createCascoDecoration } from './casco-decoration.ts'
+import { createCalvoBuildings } from './calvo-buildings.ts'
 import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks, type StreetFrontage } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
@@ -185,13 +186,17 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground, footprints)
   const fixtureAnimations: FixtureAnimation[] = []
   const bollards: Bollard[] = []
+  const hideBuildings = new Set(bands.flatMap(({ frontage }) => Object.values(frontage.envelopes ?? {})
+    .flatMap(tile => tile.parcels.map(parcel => parcel.id))))
   const streetDetails = bands.flatMap(({ id, name, appearance, frontage }) => {
     const posts: Omit<Bollard, 'corridor'>[] = []
     const details = createStreetDetails(name, appearance, terrain.ground, fixtureAnimations, posts, kerbs, barriers, fixtures)
     if (id === 'repair-2-casco') details.add(createCascoDecoration(terrain.ground))
     for (const post of posts) bollards.push({ corridor: name, ...post })
-    return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground,
-      frontage.useSourceCollision ? undefined : footprints), details]
+    const blocks = createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground,
+      frontage.useSourceCollision ? undefined : footprints, hideBuildings)
+    if (frontage.envelopes) blocks.add(createCalvoBuildings(frontage.envelopes, terrain.ground))
+    return [blocks, details]
   })
   const readJson: ReadJson = path => json(path)
   const roads = createRoadIndex(readJson)
@@ -257,7 +262,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     const [x, z] = tileOrigin(id)
     const inCorridor = surfaceOverlapsTile(streetSurface.bounds, x, z, tileSize)
     const tileBands = bands.filter(band => surfaceOverlapsTile(band.layer.bounds, x, z, tileSize))
-    const blockReplacements = [blocks[id], ...bands.map(band => band.frontage.tiles[id])].filter(Boolean)
+    const blockReplacements = [blocks[id], ...bands.flatMap(({ frontage }) =>
+      [frontage.tiles[id], frontage.envelopes?.[id]])].filter(plan => plan !== undefined)
     if (model.value && blockReplacements.length) {
       try {
         removeSourceBuildings(model.value, ...blockReplacements)
