@@ -1,11 +1,45 @@
 import * as THREE from 'three'
 import type { Point } from './roads.ts'
 import { crownWidth, readTrees } from './standing.ts'
+import { tileCoordinates } from './terrain.ts'
 
 type Ground = (x: number, z: number) => number
+type TrackTreeSegment = { x: number; z: number; dx: number; dz: number; lengthSquared: number }
 export type PlantedTree = { point: Point; height: number; species: number }
 
 const canopyColors = [0xadb771, 0x9ca548, 0x819451, 0xd6ac61]
+const firSpecies = 2
+const trackTreeReach = 40
+
+function indexTrackTreeSegments(points: readonly Point[]) {
+  const index = new Map<string, TrackTreeSegment[]>()
+  for (let i = 1; i < points.length; i++) {
+    const [x, z] = points[i - 1]
+    const [endX, endZ] = points[i]
+    const dx = endX - x, dz = endZ - z
+    const lengthSquared = dx * dx + dz * dz
+    if (!lengthSquared) continue
+    const segment = { x, z, dx, dz, lengthSquared }
+    const [minCol, minRow] = tileCoordinates(Math.min(x, endX) - trackTreeReach, Math.min(z, endZ) - trackTreeReach)
+    const [maxCol, maxRow] = tileCoordinates(Math.max(x, endX) + trackTreeReach, Math.max(z, endZ) + trackTreeReach)
+    for (let col = minCol; col <= maxCol; col++) {
+      for (let row = minRow; row <= maxRow; row++) {
+        const id = `${col}_${row}`
+        const segments = index.get(id)
+        if (segments) segments.push(segment)
+        else index.set(id, [segment])
+      }
+    }
+  }
+  return index
+}
+
+function nearTrackSegment(x: number, z: number, segment: TrackTreeSegment) {
+  const offsetX = x - segment.x, offsetZ = z - segment.z
+  const along = THREE.MathUtils.clamp((offsetX * segment.dx + offsetZ * segment.dz) / segment.lengthSquared, 0, 1)
+  const acrossX = offsetX - along * segment.dx, acrossZ = offsetZ - along * segment.dz
+  return acrossX * acrossX + acrossZ * acrossZ <= trackTreeReach ** 2
+}
 
 function crownGeometry(species: number) {
   const geometry = new THREE.BufferGeometry()
@@ -53,7 +87,7 @@ function streetTree(species: number) {
     }
   }
   stem(0, .68, 0, .063, -.025)
-  const fir = species === 2
+  const fir = species === firSpecies
   const cypress = species === 4
   if (!fir && !cypress) {
     stem(.53, .58, .12, .036, .255)
@@ -100,12 +134,13 @@ function streetTree(species: number) {
   return geometry
 }
 
-export function createTreeLayer(atlas: THREE.Texture) {
+export function createTreeLayer(atlas: THREE.Texture, trackPoints: readonly Point[] = []) {
   const material = new THREE.MeshBasicMaterial({ map: atlas, alphaTest: .39, side: THREE.DoubleSide })
   const foliage = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
   const geometries = [...canopyColors.map((_, i) => crownGeometry(i)), ...canopyColors.map((_, i) => streetTree(i)), streetTree(4)]
   const colors = canopyColors.map(color => new THREE.Color(color))
   const transform = new THREE.Object3D()
+  const trackSegments = indexTrackTreeSegments(trackPoints)
 
   function place(mesh: THREE.InstancedMesh, index: number, ground: Ground, x: number, z: number, height: number, species: number, local: boolean, seed: number) {
     const width = crownWidth(height, species)
@@ -120,11 +155,15 @@ export function createTreeLayer(atlas: THREE.Texture) {
   function tile(id: string, data: ArrayBuffer, ground: Ground, onRoad: (x: number, z: number) => boolean,
     streetTrees: (x: number, z: number) => boolean) {
     const variants = geometries.map(() => [] as ReturnType<typeof readTrees>)
+    const segments = trackSegments.get(id)
     for (const tree of readTrees(id, data)) {
       const { x, z, species } = tree
       if (onRoad(x, z)) continue
       const local = (x > 500 && x < 1170 && z > -420 && z < 320 && Math.abs(x - z - 865) < 280) || streetTrees(x, z)
-      variants[species + (local ? 4 : 0)].push(tree)
+      if (local) variants[species + 4].push(tree)
+      // Change the drawn geometry while keeping the tree's source dimensions and collision identity.
+      else if (segments?.some(segment => nearTrackSegment(x, z, segment))) variants[firSpecies + 4].push(tree)
+      else variants[species].push(tree)
     }
 
     return variants.flatMap((entries, variant) => {

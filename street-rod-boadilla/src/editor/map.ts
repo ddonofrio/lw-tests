@@ -1,6 +1,7 @@
 import { parkedRallyCar } from './parked-car.ts'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import type { TrackData } from '../track.ts'
 import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
@@ -108,12 +109,16 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     else initialTextures.push(texture)
     return texture
   }
-  const [catalog, elevations, lighting, trees, groundImage, sky, waterImage, canopy,
+  const [catalog, elevations, lighting, trees, trackTreePoints, groundImage, sky, waterImage, canopy,
     corridorSurvey, corridorSurfaces, blocks, bandData] = await Promise.all([
     json<TileCatalog>(`${exportDir}/index.json`),
     bytes(`${exportDir}/elevations.bin`),
     json<Lighting>(`${exportDir}/lighting.json`),
     json<string[]>('trees/index.json').then(ids => new Set(ids)),
+    json<TrackData>('tracks/track-2.json').then(track => {
+      if (track.version !== 1) throw new Error('Track 2 tree coverage needs a linear route')
+      return track.points
+    }),
     initialImage(`${exportDir}/overview.webp`),
     initialImage(`${exportDir}/sky.webp`),
     initialImage(`${exportDir}/water.webp`),
@@ -200,7 +205,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
 
   // What the corridors have put in the place of the exported furniture and trees.
   const corridors = { nacedero: corridorSurfaces, roundabout: corridorSurvey.roundabout.center, bands: bands.map(band => band.surfaces) }
-  const treesLayer = createTreeLayer(canopy)
+  const treesLayer = createTreeLayer(canopy, trackTreePoints)
   const plantedTrees = treesLayer.plant(bands.flatMap(band => band.frontage.trees), terrain.ground)
   scene.add(...plantedTrees)
   const objects = new Set(catalog.objects)
