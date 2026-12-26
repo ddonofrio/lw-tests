@@ -6,7 +6,7 @@ import test from 'node:test'
 // The maintainer looks after the HUD himself. A failure here means that its markup, instruments or style changed.
 // Update a hash only for a change he asked for.
 const approved = {
-  markup: '72220a2503cdcb28',
+  markup: '9a55d24977c52311',
   'instruments.ts': '4600b6643cdb7818',
   'shift-indicator.ts': '6b4711d11be2d1c7',
   'client.css': '0e045b20759dbbf5',
@@ -20,10 +20,10 @@ for (const [name, expected] of Object.entries(approved)) test(`the HUD keeps its
   assert.equal(hash(text), expected)
 })
 
-test('only competition opens a track with a preview and a locked, unlabelled second tile', async () => {
+test('Warm Up precedes Quick Race and both open the same track selector', async () => {
   const client = await source('client.ts')
-  assert.doesNotMatch(client, /Calentar|practice/)
-  assert.match(client, /data-mode="race">QUICK RACE</)
+  assert.match(client, /data-mode="warmup">WARM UP<\/button>\s*<button type="button" data-mode="race">QUICK RACE</)
+  assert.match(client, /const compete = modes\.querySelector<HTMLButtonElement>\('\[data-mode="race"\]'\)/)
   assert.match(client, /srb-game-tracks" hidden>\s*<h1>Select Track<\/h1>\s*<button[^>]*srb-game-track"/)
   assert.match(client, /trackButton\.prepend\(trackPreview\(track\)\)/)
   const lock = client.match(/<button [^>]*srb-game-locked[^>]*disabled[^>]*>([\s\S]*?)<\/button>/)

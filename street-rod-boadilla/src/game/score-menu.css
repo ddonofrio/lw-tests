@@ -1,5 +1,6 @@
-.srb-game-modes:has(> .srb-score-menu) > button[data-mode='race'] {
+.srb-game-modes:has(> .srb-score-menu) > button:is([data-mode='race'], [data-mode='warmup']) {
   position: relative;
+  pointer-events: auto;
   margin-top: clamp(.5rem, 2.2dvh, 1.5rem);
   translate: 0 clamp(.5rem, 2.2dvh, 1.5rem);
   display: flex;
@@ -28,11 +29,11 @@
   mask-image: linear-gradient(90deg, transparent, black);
 }
 .srb-game-modes > [data-mode='race']::after { transform: skewX(-17deg) scaleX(-1); }
-.srb-game-modes > button[data-mode='race']:is(:focus-visible, :hover) {
+.srb-game-modes > button:is([data-mode='race'], [data-mode='warmup']):is(:focus-visible, :hover) {
   scale: 1.055;
   filter: brightness(1.13);
 }
-.srb-game-modes > button[data-mode='race']:active { scale: .97; }
+.srb-game-modes > button:is([data-mode='race'], [data-mode='warmup']):active { scale: .97; }
 
 .srb-score-menu {
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);

@@ -31,3 +31,5 @@ The [AI driver](../docs/architecture/ai-driver.md) uses [Sector best](game/ai/se
 [rally-car.ts](rally-car.ts) builds the rally hatch with its nose along local −Z. Call `roll(metres)` with signed travel and `setSteering(radians)` with front wheel yaw (positive left). The caller positions the returned group. Its [paintwork](car-paintwork.ts) shows scratches and soot, and its [bodywork](car-bodywork.ts) bends.
 
 The [multiplayer menu](game/multiplayer-menu.ts) and its [styles](game/multiplayer-menu.css) handle invitations, rooms and readiness. The [connection](game/multiplayer.ts) aligns starts and sends the latest pose to the [room service](../game/rooms.mjs). [Rival vehicles](game/rivals.ts) use the same positions for drawing and [vehicle contact](game/multiplayer-physics.ts).
+
+[Warm Up and Quick Race](game/client.ts) share the track selector, garage and return drive. [Race control](game/race-control.ts) keeps sector crossings active during Warm Up with an unlimited clock. The client skips the score tally and Lab capture for these runs.

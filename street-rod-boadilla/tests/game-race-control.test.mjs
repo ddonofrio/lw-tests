@@ -169,6 +169,35 @@ test('the engine report waits for a delayed blast, and drivable failures do not 
   expectTenSecondsOfResults(scene, drive)
 })
 
+test('Warm Up can take any time on either track and leaves the next Quick Race timed', () => {
+  for (const { id, race: plan } of JSON.parse(readFileSync('public/tracks/index.json', 'utf8')).tracks) {
+    const track = createTrack(JSON.parse(readFileSync(`public/tracks/${id}.json`, 'utf8')))
+    const course = createCourse(prepareRace(track, plan))
+    const drive = createDrive(course)
+    drive.signalAt = 3
+    const warm = raceControl(drive, plan.seconds, { warmup: true })
+    for (let i = 0; i < course.checkpoints.length; i++) {
+      drive.activeTime += 180
+      warm.observe(0)
+      assert.equal(warm.result, undefined)
+      assert.equal(warm.frame().remaining, Infinity)
+      drive.checkpointTimes.push(drive.activeTime)
+      warm.observe(0)
+    }
+    drive.activeTime = drive.finishedAt = drive.activeTime + 180
+    warm.observe(0)
+    assert.equal(warm.result.outcome, 'finish')
+    assert.equal(warm.warmup, true)
+    const next = createDrive(course)
+    next.signalAt = 3
+    const quick = raceControl(next, plan.seconds)
+    assert.equal(quick.warmup, false)
+    next.activeTime = next.signalAt + plan.seconds[0]
+    quick.observe(0)
+    assert.equal(quick.result.outcome, 'timeout')
+  }
+})
+
 test('an unlimited calibration keeps all four exact splits and the lap clock running', () => {
   const { drive } = staged()
   const race = raceControl(drive, entry.race.seconds, { unlimited: true })

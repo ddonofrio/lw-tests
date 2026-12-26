@@ -125,6 +125,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
   root.innerHTML = `
     <canvas class="srb-game-canvas" tabindex="0" aria-label="Driving view"></canvas>
     <div class="srb-game-panel srb-game-modes" role="group" aria-label="Game mode" hidden>
+      <button type="button" data-mode="warmup">WARM UP</button>
       <button type="button" data-mode="race">QUICK RACE</button>
     </div>
     <section class="srb-game-panel srb-game-options" aria-label="Options" hidden>
@@ -188,6 +189,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
   try {
     const canvas = root.querySelector('canvas')!
     const modes = root.querySelector<HTMLDivElement>('.srb-game-modes')!
+    const compete = modes.querySelector<HTMLButtonElement>('[data-mode="race"]')!
+    const warmUp = modes.querySelector<HTMLButtonElement>('[data-mode="warmup"]')!
     const options = root.querySelector<HTMLElement>('.srb-game-options')!
     const tracks = root.querySelector<HTMLDivElement>('.srb-game-tracks')!
     const template = tracks.querySelector('button')!
@@ -232,7 +235,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       modes.hidden = optionsReturnModesHidden
       tracks.hidden = optionsReturnTracksHidden
-      if (!modes.hidden) modes.querySelector<HTMLButtonElement>('button[data-mode]')?.focus({ preventScroll: true })
+      if (!modes.hidden) compete.focus({ preventScroll: true })
       else if (!tracks.hidden) template.focus({ preventScroll: true })
       else canvas.focus({ preventScroll: true })
     }
@@ -538,7 +541,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let cameraAngle = initialAngle
     let pulloutAngle = initialAngle
     let pulloutTurn = 0
-    const compete = modes.querySelector('button')!
+    let warmup = false
     let departure: ReturnType<typeof pullOut> | undefined
     // The development lab can stage a scene anywhere, outside a timed run.
     let stagedScene = false
@@ -646,6 +649,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function showModes(focus = false) {
       phase = 'menu'
+      warmup = false
       tracks.hidden = true
       options.hidden = true
       showTrackScores(entry)
@@ -734,14 +738,17 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       },
       forecastRpm: gear => drivingReport() ? 0 : lockedRpm(drive.forwardSpeed, gear, drive.model),
     })
-    compete.addEventListener('click', () => {
+    function chooseSolo(event: Event) {
       if (phase !== 'menu') return
+      warmup = event.currentTarget === warmUp
       phase = 'track'
       modes.hidden = true
       tracks.hidden = false
       music.prepare()
       trackButton.focus({ preventScroll: true })
-    }, { signal: active })
+    }
+    compete.addEventListener('click', chooseSolo, { signal: active })
+    warmUp.addEventListener('click', chooseSolo, { signal: active })
     function selectCircuit(circuit: typeof circuits[number]) {
       if (entry !== circuit.entry) {
         checkpointLight.group.visible = false
@@ -764,14 +771,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       selectCircuit(circuit)
       phase = 'garage'
-      void player.sync(entry.id)
+      if (!warmup) void player.sync(entry.id)
       picker.open(parked.position)
     }, { signal: active })
 
     async function startRace(bay: Bay, event?: Event) {
       if (phase !== 'garage' && !(phase === 'party' && online)) return
       const selected = entry
-      const unlimited = !online && (plan.unlimited || (import.meta.env.DEV && manual && await unlimitedCalibration(fetch, entry.id)))
+      const unlimited = !online && !warmup && (plan.unlimited || (import.meta.env.DEV && manual && await unlimitedCalibration(fetch, entry.id)))
       if (active.aborted || phase !== 'garage' && !online || selected !== entry) return
       if (online) partyMenu.close()
       else pulloutAim.copy(picker.close())
@@ -786,7 +793,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         rivals = raceRivals(map.scene, surface, course, online.room, online.self)
       }
       drive.signalAt = signalSeconds
-      race = raceControl(drive, plan.seconds, { unlimited })
+      race = raceControl(drive, plan.seconds, { unlimited, warmup })
       score = raceScore()
       eligible = !!online || manual
       limits = createTrackLimits(route, track, map.surfaces, plan.roundabout)
@@ -1001,6 +1008,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (reported) return
       reported = true
       const result = race.result!
+      // Warm Up keeps the splits on screen without submitting a lap or consuming a Lab capture.
+      if (race.warmup) return raceHud.results(result, reducedMotion.matches)
       score.engine(drive)
       score.bodywork(drive.harm)
       if (drive.finishDrift) score.driftFinish()

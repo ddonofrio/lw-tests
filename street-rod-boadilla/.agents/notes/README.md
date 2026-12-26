@@ -227,3 +227,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Move the minimap player marker back](2026-12-26-minimap-player-marker.md)
 - [Restore the screen after closing Options](2026-12-26-options-screen-return.md)
 - [Delay the second Track 2 turn cue](2026-12-26-track-two-second-turn-cue.md)
+- [Practice either circuit in Warm Up](2026-12-26-warm-up.md)

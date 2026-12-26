@@ -32,8 +32,9 @@ export function prepareRace(track: Track, plan: RacePlan): Track {
 
 const tolerance = 1e-6
 
-export function raceControl(drive: Drive, budgets: readonly number[], { unlimited = false } = {}) {
+export function raceControl(drive: Drive, budgets: readonly number[], { unlimited = false, warmup = false } = {}) {
   if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
+  unlimited ||= warmup
   const signal = drive.signalAt
   const splits: number[] = []
   let deadline = unlimited ? Infinity : signal + budgets[0]
@@ -63,6 +64,7 @@ export function raceControl(drive: Drive, budgets: readonly number[], { unlimite
   }
 
   return {
+    warmup,
     unlimited,
     get result() { return result },
     // Read exactly once after a physics tick, before any track-limit correction.

@@ -5,20 +5,35 @@
   --mp-mint: linear-gradient(175deg, #c0fff2, #83fbe5 48%, #58e8d0 50%, #62ebdc);
 }
 
-/* Preserve the standings grid and keep the two race choices on its first row. */
+/* Keep Quick Race centered above the full-width standings. */
 .srb-game-modes:not([hidden]):has(> .srb-mp-open) {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  --mode-size: min(2.94vw, 5.85dvh, 3rem);
+  grid-template-columns: 1fr calc(10.3 * var(--mode-size)) 1fr;
   column-gap: 0;
 }
 .srb-game-modes:has(> .srb-mp-open) > .srb-score-menu { grid-column: 1 / -1; }
 .srb-game-modes:has(> .srb-mp-open) > button[data-mode] {
   width: min(10.3em, 100%);
-  font: italic 950 min(4.55vw, 5.85dvh, 3rem)/1 var(--mp-type);
+  font: italic 950 var(--mode-size)/1 var(--mp-type);
   letter-spacing: -.035em;
   padding: .24em .55em .29em;
   white-space: nowrap;
 }
-.srb-game-modes:has(> .srb-mp-open) > button[data-mode='race'] { justify-self: end; }
+.srb-game-modes:has(> .srb-mp-open) > button[data-mode='warmup'] {
+  justify-self: end;
+  background: linear-gradient(175deg, #edfbff, #a6dfff 48%, #70c4fa 50%, #8cd8ff);
+  box-shadow: inset 0 .06em #fff, inset 0 -.095em #3278b2;
+}
+.srb-game-modes > [data-mode='warmup']::before,
+.srb-game-modes > [data-mode='warmup']::after {
+  content: '';
+  width: .93em;
+  height: .58em;
+  background: currentColor;
+  clip-path: polygon(0 0, 32% 0, 60% 50%, 32% 100%, 0 100%, 28% 50%, 0 0,
+    40% 0, 72% 0, 100% 50%, 72% 100%, 40% 100%, 68% 50%, 40% 0);
+}
+.srb-game-modes > [data-mode='warmup']::after { transform: scaleX(-1); }
 .srb-game-modes > button.srb-mp-open {
   pointer-events: auto;
   justify-self: start;
@@ -224,6 +239,12 @@
 .srb-mp-notice .srb-mp-error { box-shadow: inset 0 -.12em #ff886e; }
 
 @media (max-width: 640px) {
+  .srb-game-modes:not([hidden]):has(> .srb-mp-open) {
+    --mode-size: min(3.55vw, 5.85dvh);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .srb-game-modes > button[data-mode]::before,
+  .srb-game-modes > button[data-mode]::after { display: none; }
   .srb-mp-menu { font-size: min(4.1vw, 5dvh); }
   .srb-mp-list .srb-mp-model { font-size: .64em; white-space: normal; }
   .srb-mp-driver, .srb-mp-list button.srb-mp-join { padding-inline: .4em; }
