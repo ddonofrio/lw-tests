@@ -16,7 +16,8 @@ type Parcel = {
   id: string
   finish: keyof typeof palettes
   entrance?: Point
-  character?: 'shop' | 'corner' | 'low'
+  character?: 'shop' | 'corner' | 'low' | 'plaza' | 'market'
+  shopCorner?: Point
   parts: Part[]
 }
 export type CalvoEnvelopes = Record<string, {
@@ -155,10 +156,28 @@ export function createCalvoBuildings(envelopes: CalvoEnvelopes, ground: Elevatio
     }
   })))
   const volumeFaces = volumes.flatMap(volume => volume.faces.map(face => ({ volume, face })))
+  const contains = (point: Point, rings: Point[][]) =>
+    insideRing(point, rings[0]) && !rings.slice(1).some(ring => insideRing(point, ring))
+  function fitsWall(volume: typeof volumes[number], face: ReturnType<typeof edge>,
+    s: number, width: number, bottom: number, height: number) {
+    const margin = width / 2 + .13
+    for (const t of [-1, -.5, 0, .5, 1]) {
+      const across = s + t * margin
+      if (!contains(face.at(across, -.64), volume.rings)) return false
+      for (const offset of [-.26, .035, .28]) {
+        const sample = face.at(across, offset)
+        if (volumes.some(other => other !== volume && other.top > bottom - .08
+          && other.base - 1 < bottom + height && contains(sample, other.rings))) return false
+      }
+    }
+    return true
+  }
   const entrances = new Map<Parcel, { face: ReturnType<typeof edge>; s: number; score: number }>()
-  for (const { volume: { parcel, part }, face } of volumeFaces) {
+  for (const { volume, face } of volumeFaces) {
+    const { parcel, part } = volume
     if (!parcel.entrance || part.floors < 2 || face.length < 2.25 || face.offset(parcel.entrance) < -.55) continue
     const s = THREE.MathUtils.clamp(face.across(parcel.entrance), 1.05, face.length - 1.05)
+    if (!fitsWall(volume, face, s, 1.05, ground(...face.at(s)), 2.15)) continue
     const score = gap(face.at(s), parcel.entrance)
     if (score < (entrances.get(parcel)?.score ?? 5)) entrances.set(parcel, { face, s, score })
   }
@@ -169,11 +188,15 @@ export function createCalvoBuildings(envelopes: CalvoEnvelopes, ground: Elevatio
     const finish = parcel.finish === 'brick' ? 'brick' : 'render'
     const entrance = entrances.get(parcel)
     const landmark = parcel.character === 'corner'
-    const groundShop = parcel.character === 'shop'
+    const plaza = parcel.character === 'plaza'
+    const market = parcel.character === 'market'
+    const groundShop = parcel.character === 'shop' || plaza
     const course = height / part.floors
 
     for (const [index, face] of faces.entries()) {
       const { length, at } = face
+      const marketFace = market && parcel.shopCorner && (face === entrance?.face
+        || Math.min(gap(at(0), parcel.shopCorner), gap(at(length), parcel.shopCorner)) < .025)
       const vertex = (s: number, y: number, out = 0) => surfacePoint(at(s, out), y)
       const grade = (s: number) => Math.min(ground(...at(s, .045)), top - .34)
       const body = (a: number, b: number, loA: number, loB: number, hiA: number, hiB: number,
@@ -202,28 +225,49 @@ export function createCalvoBuildings(envelopes: CalvoEnvelopes, ground: Elevatio
       body(0, length, eaveBase, eaveBase, top, top, palette.trim)
       if (length > 1.75) block(.02, length - .02, eaveBase, eaveBase + .08, 0, .10, palette.trim)
       const foot = (s: number) => grade(s) + .34
+      const firstFloor = base + course + (market && part.floors > 1 ? .28 : 0)
+      if (marketFace && part.floors > 1) {
+        const cornerEnd = (s: number) => gap(at(s), parcel.shopCorner!) < .025
+        // Carry the oak fascia across the main face and its corner return at one datum.
+        block(cornerEnd(0) ? -.046 : 0, length + (cornerEnd(length) ? .046 : 0),
+          firstFloor - .34, firstFloor + .05, 0, .046, 0x5d634f)
+        block(0, length, firstFloor + .05, firstFloor + .115, 0, .075, palette.trim)
+      }
       for (let floor = 0; floor < part.floors; floor++) {
-        const low = floor === 0 ? foot : () => base + floor * course
-        const high = Math.min(eaveBase, base + (floor + 1) * course)
+        const low = floor === 0 ? foot : () => floor === 1 ? firstFloor : base + floor * course
+        const high = Math.min(eaveBase, floor === 0 ? firstFloor : base + (floor + 1) * course)
         const portal = floor === 0 && face === entrance?.face ? entrance : undefined
-        const openings: { s: number; width: number; bottom: number; height: number; kind: 'door' | 'shop' | 'window' }[] = []
+        const openings: { s: number; width: number; bottom: number; height: number; kind: 'door' | 'market-entry' | 'shop' | 'window' }[] = []
         if (portal) {
-          const width = Math.min(landmark ? 1.65 : 1.19, length - .95, 2 * (Math.min(portal.s, length - portal.s) - .16))
+          const width = Math.min(market ? 3.2 : plaza ? 1.94 : landmark ? 1.65 : 1.19,
+            length - .95, 2 * (Math.min(portal.s, length - portal.s) - .32))
           const bottom = Math.max(grade(portal.s - width / 2), grade(portal.s + width / 2)) + .025
-          const doorHeight = Math.min(landmark ? 2.45 : 2.17, high - bottom - .18)
-          if (doorHeight > 1.85) openings.push({ s: portal.s, width, bottom, height: doorHeight, kind: 'door' })
+          const doorHeight = Math.min(plaza ? 2.79 : market ? 2.38 : landmark ? 2.45 : 2.17,
+            high - bottom - (market ? .37 : .18))
+          if (doorHeight > 1.86 && fitsWall(volume, face, portal.s, width, bottom, doorHeight)) {
+            openings.push({ s: portal.s, width, bottom, height: doorHeight, kind: market ? 'market-entry' : 'door' })
+          }
         }
-        const shop = floor === 0 && groundShop && length >= 4.55
-        const bays = length < 2.35 ? 0 : Math.max(1, Math.round(length / (palette.bay + (shop ? .65 : 0))))
-        for (let bay = 0; bay < bays; bay++) {
-          const bayWidth = length / bays
-          const s = bayWidth * (bay + .5)
-          const width = Math.min(bayWidth - .72, shop ? 2.13 : floor === 0 ? 1.13 : parcel.finish === 'brick' ? 1.3 : 1.08)
+        const shop = floor === 0 && (groundShop || marketFace) && length >= 2.8
+        const bays = length < 2.75 ? 0 : Math.max(1, Math.round(length / (palette.bay + (shop ? .65 : 0))))
+        const bayWidth = length / Math.max(bays, 1)
+        const grouped = parcel.character === 'low' && face === entrance?.face && length > 12
+        const placements = grouped ? [
+          { s: length * .15, width: 1.58 }, { s: length * .30, width: .92 },
+          { s: length * .49, width: floor ? 1.34 : .80 },
+          { s: length * .70, width: 1.74 }, { s: length * .83, width: 1.36 },
+        ] : Array.from({ length: bays }, (_, i) => ({
+          s: bayWidth * (i + .5),
+          width: Math.min(bayWidth - .72, shop ? 2.13 : floor === 0 ? 1.13 : parcel.finish === 'brick' ? 1.3 : 1.08),
+        }))
+        for (const { s, width } of placements) {
           if (openings.some(opening => Math.abs(s - opening.s) < (width + opening.width) / 2 + .34)) continue
           const sillGrade = Math.max(grade(s - width / 2), grade(s), grade(s + width / 2))
           const bottom = floor === 0 ? Math.max(sillGrade + (shop ? .48 : .86), base + .26) : low(s) + .73
-          const openingHeight = Math.min(shop ? 1.75 : parcel.character === 'low' ? .91 : 1.51, high - bottom - .20)
-          if (openingHeight >= .57) openings.push({ s, width, bottom, height: openingHeight, kind: shop ? 'shop' : 'window' })
+          const openingHeight = Math.min(shop ? 1.75 : grouped ? (width > 1.4 ? 1.03 : 1.20) : 1.51, high - bottom - .20)
+          if (openingHeight >= .57 && fitsWall(volume, face, s, width, bottom, openingHeight)) {
+            openings.push({ s, width, bottom, height: openingHeight, kind: shop ? 'shop' : 'window' })
+          }
         }
         openings.sort((a, b) => a.s - b.s)
 
@@ -242,7 +286,7 @@ export function createCalvoBuildings(envelopes: CalvoEnvelopes, ground: Elevatio
         let start = 0
         for (const { s, width, bottom, height: openingHeight, kind } of openings) {
           const a = s - width / 2, b = s + width / 2, head = bottom + openingHeight
-          const door = kind === 'door'
+          const door = kind === 'door' || kind === 'market-entry'
           masonry(start, a)
           start = b
           body(a, b, head, head, high, high, palette.wall, finish)
@@ -254,11 +298,46 @@ export function createCalvoBuildings(envelopes: CalvoEnvelopes, ground: Elevatio
           }
 
           const depth = door ? -.25 : -.18
-          block(a, b, head, head + .085, depth, .035, palette.trim)
+          const stone = plaza && door ? 0xd7b58c : palette.trim
+          const arch = plaza && door
+          if (!arch) block(a, b, head, head + .085, depth, .035, stone)
           block(a - .038, a + .035, bottom, head, depth, .022, palette.trim)
           block(b - .035, b + .038, bottom, head, depth, .022, palette.trim)
           block(a - .045, b + .045, bottom - .06, bottom, depth, door ? .012 : .095, palette.trim)
           const glass = [0x435454, 0x526464, 0x637275][(index + floor + Math.round(s)) % 3]
+          if (kind === 'market-entry') {
+            const jamb = b - Math.min(1.04, width * .42)
+            const stall = Math.min(bottom + .41, head - .75)
+            const oak = 0x646d53
+            block(a + .035, jamb, bottom, stall, depth - .06, depth, oak)
+            block(a + .035, jamb, stall, head, depth - .06, depth, glass)
+            block(jamb, b - .035, bottom, head, depth - .06, depth, 0x50625d)
+            block(jamb - .036, jamb + .045, bottom, head, depth, depth + .06, oak)
+            block(a + .035, b - .035, head - .43, head - .39, depth, depth + .04, oak)
+            block(jamb + .13, jamb + .17, bottom + .88, bottom + 1.10, depth, depth + .07, 0xb59564)
+            continue
+          }
+          if (arch) {
+            const spring = head - .54
+            const oak = 0x63422e
+            block(a + .035, b - .035, bottom, spring, depth - .05, depth, oak)
+            block(s - .025, s + .025, bottom, spring, depth, depth + .034, 0x3f2e22)
+            block(a + .09, b - .09, spring - .035, spring + .025, depth, depth + .06, stone)
+            block(s + .1, s + .22, bottom + .97, bottom + 1.01, depth, depth + .055, 0xb59564)
+            block(a - .14, a, bottom, spring, 0, .055, stone)
+            block(b, b + .14, bottom, spring, 0, .055, stone)
+            const shoulder = (x: number) => spring + .54 * Math.sqrt(Math.max(0, 1 - ((x - s) / (width / 2)) ** 2))
+            for (let i = 0; i < 12; i++) {
+              const x = a + width * i / 12, next = a + width * (i + 1) / 12
+              const lo = shoulder(x), hi = shoulder(next)
+              body(x, next, spring, spring, lo, hi, glass, 'solid', depth)
+              body(x, next, lo, hi, head + .09, head + .09, palette.wall, finish)
+              quad(vertex(x, lo, depth), vertex(next, hi, depth), vertex(next, hi, .05), vertex(x, lo, .05), stone)
+              body(x, next, lo - .06, hi - .06, lo + .115, hi + .115, stone, 'solid', .05)
+            }
+            block(s - .075, s + .075, head + .04, head + .16, 0, .075, stone)
+            continue
+          }
           const surround = door && landmark ? .15 : .065
           const panel = bottom + openingHeight * (door ? .74 : .69)
           block(a + .036, b - .036, bottom, door ? panel : head, depth - .06, depth, door ? palette.wood : glass)

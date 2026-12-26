@@ -249,3 +249,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Correct the painted Calvo park water tints](2026-12-26-track-2-calvo-park-ground.md)
 - [Clean the Calvo Sotelo ground through the thresholds](2026-12-26-track-2-calvo-ground.md)
 - [Rebuild the Calvo Sotelo building envelopes](2026-12-26-track-2-calvo-building-envelopes.md)
+- [Refine Calvo Sotelo after the frontage review](2026-12-26-track-2-calvo-facade-review.md)
