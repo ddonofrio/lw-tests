@@ -157,30 +157,133 @@
 }
 
 .srb-race-radio {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: .4rem;
-  margin: .15rem .2rem 0 auto;
-  box-sizing: border-box;
-  width: max-content;
-  max-width: calc(100% - .4rem);
-  padding: .24rem .5rem;
-  opacity: 0;
-  border: 1px solid #a8c8ff59;
-  border-right: .15rem solid #a8c8ff;
-  border-radius: .2rem;
-  background: linear-gradient(110deg, #192d3ef2, #07111bf7);
-  font-size: clamp(.75rem, 1.15vw, .95rem);
-  font-weight: 750;
-  line-height: 1.15;
-  box-shadow: 0 .15rem .35rem #030a13a3;
+  --radio-blue: #b6edff;
+  --radio-gold: var(--race-next);
+  --radio-edge: #09121d;
+  position: absolute;
+  top: 100%;
+  right: .25rem;
+  display: none;
+  width: min(46vw, max(100% - .5rem, 12.75rem));
+  padding-top: .23em;
+  font-size: clamp(.75rem, min(1.35vw, 2.05vh), 1rem);
+  font-weight: 800;
+  line-height: 1.05;
+  paint-order: stroke fill;
+  -webkit-text-stroke: .15em var(--radio-edge);
+  text-shadow: 0 .13em .09em #050b12;
 }
 
-.srb-race-radio[data-visible='true'] { opacity: 1; }
-.srb-race-radio-title { min-width: 0; overflow-wrap: anywhere; }
-.srb-race-radio-notes { flex: none; width: 1em; height: 1em; color: #a8c8ff; }
-.srb-race-radio[data-playing='false'] .srb-race-radio-notes { display: none; }
+.srb-race-radio[data-visible='true'] {
+  display: grid;
+  gap: .44em;
+}
+
+.srb-race-radio-header {
+  display: grid;
+  grid-template-columns: 3.45em minmax(0, 1fr);
+  align-items: center;
+  gap: .42em;
+}
+
+.srb-race-radio-title {
+  color: var(--radio-blue);
+  font-size: 1.99em;
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+
+.srb-race-radio-notes {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  color: var(--radio-blue);
+  filter: drop-shadow(0 2px 1px #050b12d9);
+}
+
+.srb-race-radio-rim,
+.srb-race-radio-ticks {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 1.8;
+  filter: drop-shadow(0 0 1px var(--radio-edge));
+}
+
+.srb-race-radio-rim {
+  color: var(--radio-gold);
+  stroke-width: 2.8;
+}
+
+.srb-race-radio-note-shape {
+  paint-order: stroke fill;
+  fill: currentColor;
+  stroke: var(--radio-edge);
+  stroke-width: 3.4;
+  stroke-linejoin: round;
+}
+
+.srb-race-radio[data-playing='false'] .srb-race-radio-title { color: var(--radio-gold); }
+.srb-race-radio[data-playing='false'] .srb-race-radio-note-shape { fill: var(--race-muted); }
+
+.srb-race-radio-volume {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 3.1em;
+  align-items: center;
+  gap: .65em;
+  color: var(--radio-gold);
+}
+
+.srb-race-radio-bars {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: .25em;
+  padding-inline: .25em;
+  transform: skewX(-16deg);
+}
+
+.srb-race-radio-segment {
+  height: .48em;
+  background: #233843;
+  box-shadow: 0 0 0 1px var(--radio-edge), inset 0 1px #a9bdcb8c, 0 2px 1px #050b12;
+}
+
+.srb-race-radio-segment[data-lit='true'] {
+  background: var(--radio-blue);
+  box-shadow: 0 0 0 1px var(--radio-edge), inset 0 1px #fff9, 0 2px 1px #050b12;
+}
+
+.srb-race-radio-segment:nth-child(n+7)[data-lit='true'] { background: var(--radio-gold); }
+.srb-race-radio-segment:last-child[data-lit='true'] { background: var(--race-warn); }
+.srb-race-radio-percent { text-align: right; }
+
+.srb-race-radio-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .36em .46em;
+  list-style: none;
+  margin: .12em 0 0;
+  padding: 0;
+}
+
+.srb-race-radio-control {
+  display: flex;
+  align-items: center;
+  gap: .32em;
+}
+
+.srb-race-radio-key {
+  display: grid;
+  flex: 0 0 1.4em;
+  aspect-ratio: 1;
+  place-items: center;
+  border-radius: 50%;
+  font: inherit;
+  color: var(--radio-gold);
+  box-shadow: inset 0 0 0 1px currentColor, 0 0 0 1px var(--radio-edge), 0 2px 1px #050b12;
+}
 
 .srb-race-live-map :is(.srb-race-route, .srb-race-route-edge) {
   vector-effect: non-scaling-stroke;
@@ -547,6 +650,56 @@
   .srb-race-stamp { font-size: min(7vw, 14vh); }
   .srb-race-stamp[data-kind='count'],
   .srb-race-stamp[data-kind='go'] { font-size: min(12vw, 23vh); }
+}
+
+.srb-race-map-area:has(.srb-race-radio[data-visible='true']) .srb-race-live-map {
+  width: min(100%, max(3rem, 44vh - 3.5rem));
+  margin-left: auto;
+}
+
+@media (max-width: 690px), (max-height: 620px) {
+  .srb-race-radio { font-size: .75rem; }
+  .srb-race-radio-title { font-size: 1.55em; }
+  .srb-race-radio-header { grid-template-columns: 2.5em minmax(0, 1fr); }
+}
+
+@media (max-width: 540px) and (max-height: 700px) {
+  .srb-race-map-area:has(.srb-race-radio[data-visible='true']) .srb-race-live-map {
+    width: min(100%, max(1.5rem, 64vh - 17.5rem));
+  }
+  .srb-race-radio { font-size: .6875rem; }
+  .srb-race-radio[data-visible='true'] { gap: .23em; }
+  .srb-race-radio-title { font-size: 1.42em; }
+  .srb-race-radio-controls { gap: .2em .35em; }
+  .srb-race-radio-control { gap: .24em; }
+  .srb-race-radio-key { flex-basis: 1.18em; }
+}
+
+@media (max-width: 540px) and (max-height: 520px) {
+  .srb-race-radio[data-visible='true'] { grid-template-columns: 1.25em minmax(0, 1fr); }
+  .srb-race-radio-header { display: contents; }
+  .srb-race-radio-title {
+    grid-area: 1 / 1 / 2 / -1;
+    font-size: 1.24em;
+  }
+  .srb-race-radio-notes { grid-area: 2 / 1; }
+  .srb-race-radio-controls { grid-column: 1 / -1; }
+}
+
+@media (max-height: 420px) and (min-width: 541px) {
+  .srb-race-map-area:has(.srb-race-radio[data-visible='true']) .srb-race-live-map {
+    width: min(100%, max(1.45rem, 57vh - 10rem));
+  }
+  .srb-race-radio {
+    width: min(46vw, 16rem);
+    font-size: .6875rem;
+    align-items: center;
+  }
+  .srb-race-radio[data-visible='true'] { grid-template-columns: minmax(0, 1fr) 4.5em; gap: .2em .6em; }
+  .srb-race-radio-header { grid-template-columns: 2.35em minmax(0, 1fr); }
+  .srb-race-radio-volume { grid-template-columns: 1fr; gap: .23em; }
+  .srb-race-radio-controls { grid-column: 1 / -1; }
+  .srb-race-radio-key { flex-basis: 1.18em; }
 }
 
 @media (prefers-reduced-motion: reduce) {

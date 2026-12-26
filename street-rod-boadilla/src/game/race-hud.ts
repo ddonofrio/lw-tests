@@ -29,7 +29,6 @@ const svgNamespace = 'http://www.w3.org/2000/svg'
 const checkpointNoticeSeconds = 1.05
 const turnNoticeSeconds = 1.5
 const shiftNoticeMilliseconds = 1120
-const radioNoticeMilliseconds = 2500
 
 function html<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, name: string, text?: string) {
   const element = document.createElement(tag)
@@ -43,6 +42,66 @@ function svg<Tag extends keyof SVGElementTagNameMap>(tag: Tag, name: string, att
   element.setAttribute('class', `srb-race-${name}`)
   for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value)
   return element
+}
+
+function createRadioHud() {
+  const radio = html('section', 'radio')
+  radio.dataset.visible = 'false'
+  radio.setAttribute('aria-label', 'Car radio')
+
+  const header = html('div', 'radio-header')
+  const title = html('span', 'radio-title')
+  title.setAttribute('role', 'status')
+  const notes = svg('svg', 'radio-notes', { viewBox: '0 0 56 56', 'aria-hidden': 'true' })
+  notes.append(
+    svg('path', 'radio-rim', { d: 'M9 19a21 21 0 0 1 38 0M12 40a20 20 0 0 0 32 0' }),
+    svg('path', 'radio-ticks', { d: 'M16 15l2 3m3-7 1 3m6-4v3m6-2-1 3m7 1-2 3M7 26l4 1m34 0 4-1M8 33l4-1m32 0 4 1' }),
+    svg('path', 'radio-note-shape', {
+      d: 'M23 21l17-5v18a5 3.6-15 1 1-3-3V23l-11 3v12a5 3.6-15 1 1-3-3Z',
+    }),
+  )
+  header.append(notes, title)
+
+  const volume = html('div', 'radio-volume')
+  volume.setAttribute('role', 'meter')
+  volume.setAttribute('aria-label', 'Volume')
+  volume.setAttribute('aria-valuemin', '0')
+  volume.setAttribute('aria-valuemax', '100')
+  const bars = html('span', 'radio-bars')
+  const percent = html('span', 'radio-percent')
+  bars.setAttribute('aria-hidden', 'true')
+  percent.setAttribute('aria-hidden', 'true')
+  const segments = Array.from({ length: 10 }, () => html('span', 'radio-segment'))
+  bars.append(...segments)
+  volume.append(bars, percent)
+
+  const controls = html('ul', 'radio-controls')
+  controls.setAttribute('aria-label', 'Radio keys')
+  const actions = ['Volume up', 'Volume down', 'Previous song', 'Next song']
+  actions.forEach((action, index) => {
+    const control = html('li', 'radio-control')
+    control.append(html('kbd', 'radio-key', String(index + 1)), html('span', 'radio-action', action))
+    controls.append(control)
+  })
+  radio.append(header, volume, controls)
+
+  return {
+    element: radio,
+    clear() {
+      radio.dataset.visible = 'false'
+      title.textContent = ''
+    },
+    show(song: string | null, level = 1) {
+      const value = Math.round(Math.max(0, Math.min(1, level)) * 100)
+      const name = song ?? 'Radio Off'
+      if (title.textContent !== name) title.textContent = name
+      radio.dataset.playing = String(song !== null)
+      volume.setAttribute('aria-valuenow', String(value))
+      percent.textContent = `${value}%`
+      segments.forEach((segment, index) => { segment.dataset.lit = String(index < Math.ceil(value / 10)) })
+      radio.dataset.visible = 'true'
+    },
+  }
 }
 
 function clockText(seconds: number) {
@@ -244,16 +303,8 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   piston.src = new URL('./angry-broken-piston.png', import.meta.url).href
 
   const mapArea = html('div', 'map-area')
-  const radio = html('div', 'radio')
-  radio.dataset.visible = 'false'
-  radio.setAttribute('role', 'status')
-  const radioTitle = html('span', 'radio-title')
-  const notes = svg('svg', 'radio-notes', { viewBox: '0 0 24 24', 'aria-hidden': 'true' })
-  notes.append(svg('path', 'radio-note-shape', {
-    d: 'M8 5l13-3v14a4 3 0 1 1-2-2.6V7L10 9v10a4 3 0 1 1-2-2.6Z', fill: 'currentColor',
-  }))
-  radio.append(notes, radioTitle)
-  mapArea.append(outline.map, radio)
+  const radio = createRadioHud()
+  mapArea.append(outline.map, radio.element)
   live.append(timers, mapArea, notice, turn)
 
   const report = html('section', 'results')
@@ -274,7 +325,6 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   let tally: ReturnType<typeof tallyResults> | undefined
   let scores: ReturnType<typeof scoreShow> | undefined
   let shiftTimer: ReturnType<typeof setTimeout> | undefined
-  let radioTimer: ReturnType<typeof setTimeout> | undefined
   let checkpoint = 0, checkpointUntil = 0, turnUntil = 0
   let lastTurn: RaceFrame['turn']
   let noticeText = ''
@@ -283,7 +333,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   setState('hidden')
 
   function setState(state: 'hidden' | 'driving' | 'brokenShift' | 'results') {
-    if (state !== 'driving') clearRadio()
+    if (state !== 'driving') radio.clear()
     if (hud.dataset.state === state) return
     if (state !== 'driving') clearShiftFeedback()
     hud.dataset.state = state
@@ -301,13 +351,6 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     clearTimeout(shiftTimer)
     shiftFeedback.replaceChildren(content)
     shiftTimer = setTimeout(clearShiftFeedback, shiftNoticeMilliseconds)
-  }
-
-  function clearRadio() {
-    clearTimeout(radioTimer)
-    radioTimer = undefined
-    radio.dataset.visible = 'false'
-    radioTitle.textContent = ''
   }
 
   function showNotice(text: string, kind?: 'count' | 'go' | 'checkpoint' | 'outside') {
@@ -338,7 +381,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (next === track) return
       track = next
       outline = liveMap(next)
-      mapArea.replaceChildren(outline.map, radio)
+      mapArea.replaceChildren(outline.map, radio.element)
       previousX = previousZ = previousHeading = undefined
       hide()
     },
@@ -389,14 +432,8 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (turn.dataset.visible !== visible) turn.dataset.visible = visible
     },
 
-    clearRadio,
-    showRadio(title: string | null) {
-      clearTimeout(radioTimer)
-      radioTitle.textContent = title ?? 'Radio Off'
-      radio.dataset.playing = String(title !== null)
-      radio.dataset.visible = 'true'
-      radioTimer = setTimeout(clearRadio, radioNoticeMilliseconds)
-    },
+    clearRadio: radio.clear,
+    showRadio: radio.show,
 
     clearShift: clearShiftFeedback,
     shift(grade: ShiftGrade) {
