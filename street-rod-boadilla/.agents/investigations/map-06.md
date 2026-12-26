@@ -27,6 +27,8 @@ The geometry audit used baseline `664f233` on Windows with Node.js 26.7.0. It sa
 
 ### Outcomes and checks
 
+The [Calvo Sotelo ground cleanup](../notes/2026-12-26-track-2-calvo-ground.md) compared `a605a9f` and the two amended surface files at 140 fixed driven poses. The audit used shadowless ground views to distinguish the brown inlays and baked terrain from low flower meshes and projected shadows.
+
 | Change | Evidence |
 | --- | --- |
 | [Roadside trees](../../docs/architecture/track-2-trees.md), `515c78f` | Disk asset comparison found 140 visible exported trees in the 40 m corridor and no atlas cards among them after the change. The 48 replacements affected five tiles, with a net increase of one instanced mesh and 3,552 triangles before view culling. |

@@ -6,6 +6,8 @@ Run the navigation suite in isolation with `node --test tests/editor-navigation.
 
 The [map asset suite](editor-map-assets.test.mjs) checks export coverage and landmark geometry.
 
+The [Calvo Sotelo ground suite](editor-calvo-ground.test.mjs) checks the removal of flush flowers and soil cutouts, continuous block paving, and warm stone at the sampled thresholds.
+
 The [editor location suite](editor-location.test.mjs) checks chunk coordinates, compass headings, street lookup across tile edges and water locations.
 
 The [minimap suite](editor-minimap.test.mjs) checks the fixed zoom, centering and marker rotation.

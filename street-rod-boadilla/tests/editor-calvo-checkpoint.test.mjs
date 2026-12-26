@@ -45,13 +45,12 @@ test('Calvo Sotelo marks the approach and the gate with warm sidewalk finishes',
   }
 })
 
-test('the outside pocket has seating and layered planting, with all solids behind the footway', async () => {
+test('the outside pocket has seating, a hedge and a tree, with all solids behind the footway', async () => {
   const bench = surfaces.benches?.find(({ point }) => gatePocket(point))
   const wall = surfaces.brickWalls?.find(run => run.every(gatePocket))
   const hedge = surfaces.hedges?.find(run => run.every(gatePocket))
   const tree = frontage.trees.find(({ point }) => gatePocket(point))
-  const flowers = surfaces.flowerBeds.filter(({ point }) => gatePocket(point))
-  assert.ok(bench && wall && hedge && tree && flowers.length >= 3, 'the checkpoint pocket needs all three planting heights and a seat')
+  assert.ok(bench && wall && hedge && tree, 'the checkpoint pocket needs its seat, clay edge, hedge and tree')
   assert.ok(tree.height >= 2.4)
   const beforeFiles = { ...diskFiles, json: file => {
     if (file === path) {

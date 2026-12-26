@@ -246,4 +246,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Seat the San Sebastián garden beside the footway](2026-12-26-track-2-san-sebastian-bench.md)
 - [Give Calvo Sotelo a distinct checkpoint frontage](2026-12-26-track-2-calvo-checkpoint-facades.md)
 - [Build a planted pocket at the first Track 2 checkpoint](2026-12-26-track-2-calvo-checkpoint-pocket.md)
+- [Clean the Calvo Sotelo ground through the thresholds](2026-12-26-track-2-calvo-ground.md)
 - [Rebuild the Calvo Sotelo building envelopes](2026-12-26-track-2-calvo-building-envelopes.md)
