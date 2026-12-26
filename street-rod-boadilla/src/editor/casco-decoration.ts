@@ -7,6 +7,8 @@ type Box = {
   size: [number, number, number]
   angle: number
   color: number
+  tilt?: number
+  grade?: number
 }
 
 const iron = 0x383e38
@@ -35,9 +37,9 @@ function instances(name: string, geometry: THREE.BufferGeometry, blocks: Box[], 
   mesh.castShadow = shadows
   mesh.receiveShadow = true
   const transform = new THREE.Object3D(), tint = new THREE.Color()
-  blocks.forEach(({ position, size, angle, color }, index) => {
+  blocks.forEach(({ position, size, angle, color, tilt = 0, grade = 0 }, index) => {
     transform.position.set(...position)
-    transform.rotation.y = angle
+    transform.rotation.set(tilt, angle, grade, 'YXZ')
     transform.scale.set(...size)
     transform.updateMatrix()
     mesh.setMatrixAt(index, transform.matrix)
@@ -109,6 +111,152 @@ function frontage(ground: Elevation) {
   return boxes
 }
 
+function calvoStreetFaces(ground: Elevation, cube: THREE.BoxGeometry) {
+  const canvas: Box[] = [], shutters: Box[] = [], trim: Box[] = []
+  const balconyBoxes: Box[] = [], flowers: Box[] = []
+
+  // Each center lies in a surveyed window bay; the edge runs with the street on its left.
+  const bay = (from: Point, to: Point, fraction: number) => {
+    const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
+    const center: Point = [
+      THREE.MathUtils.lerp(from[0], to[0], fraction),
+      THREE.MathUtils.lerp(from[1], to[1], fraction),
+    ]
+    const sill = ground(...center)
+    const at = offsets(center, angle)
+    return (parts: Box[], across: number, rise: number, front: number, size: Box['size'], color: number, tilt?: number) => {
+      const [x, z] = at(across, front)
+      parts.push({ position: [x, sill + rise, z], size, angle: -angle, color, tilt })
+    }
+  }
+
+  // The outer display bay on 5733406VK2753S has room for a short striped canvas.
+  const display = bay([638, -53.29], [633.78, -57.4], .75)
+  const slope = Math.atan2(.36, .76)
+  for (let stripe = -4; stripe <= 4; stripe++) {
+    const tint = stripe % 2 === 0 ? 0xd9bfa0 : 0x9e4f3e
+    display(canvas, stripe * .293, 2.93, .53, [.295, .034, .84], tint, slope)
+    display(canvas, stripe * .293, 2.67, .904, [.295, .155, .036], tint)
+  }
+  for (const side of [-1, 1]) {
+    display(trim, side * 1.31, 2.77, .52, [.034, .034, .78], iron, -.13)
+    display(trim, side * 1.31, 2.72, .165, [.065, .25, .07], iron)
+  }
+
+  const leaves = [
+    { put: bay([658.1, -53.53], [653.35, -48.21], .25), y: 1.47, opening: .91, height: 1.75, color: 0x59674a },
+    { put: bay([649.45, -44.44], [645.9, -40.55], .75), y: 1.48, opening: .74, height: 1.67, color: 0x4f6557 },
+  ]
+  for (const { put, y, opening, height, color } of leaves) {
+    for (const side of [-1, 1]) {
+      const across = side * (opening + .19)
+      put(shutters, across, y, .048, [.35, height, .064], color)
+      for (let slat = -4; slat <= 4; slat++) {
+        put(shutters, across, y + slat * height / 11, .087, [.275, .018, .023], 0x324339)
+      }
+      for (const hinge of [-.32, .32]) {
+        put(shutters, across - side * .14, y + height * hinge, .092, [.073, .046, .029], iron)
+      }
+    }
+  }
+
+  const gardens = [
+    { put: bay([645.8, -39.9], [640.96, -34.61], .75), y: 3.88, front: .245, hasRail: false },
+    { put: bay([617.85, -9.22], [610.7, -3.41], .75), y: 4.06, front: .37, hasRail: true },
+  ]
+  for (const { put, y, front, hasRail } of gardens) {
+    if (!hasRail) {
+      put(balconyBoxes, 0, y - .11, .19, [1.48, .09, .36], stone)
+      put(balconyBoxes, 0, y + .37, .365, [1.39, .039, .038], iron)
+      for (const across of [-.65, -.325, 0, .325, .65]) {
+        put(balconyBoxes, across, y + .14, .365, [.025, .45, .029], iron)
+      }
+    }
+    put(balconyBoxes, 0, y + .06, front, [.95, .19, .22], 0xa4644b)
+    put(balconyBoxes, 0, y + .15, front, [1, .045, .25], 0xc28462)
+    for (const [x, height, color] of [
+      [-.36, .26, 0xd6a584], [-.22, .31, 0x907854], [-.07, .29, 0xca8275],
+      [.11, .32, 0xe1bc95], [.23, .25, 0x846147], [.35, .28, 0xc98978],
+    ]) {
+      put(flowers, x, y + .19, front + .016, [.24, .20, .25], 0x526849)
+      put(flowers, x, y + height, front + .06, [.112, .12, .115], color)
+    }
+  }
+
+  for (const entry of [bay([638, -53.29], [633.78, -57.4], .25),
+    bay([630.24, -31.03], [634.61, -35.78], .25)]) {
+    entry(trim, 0, 2.37, .17, [1.35, .13, .105], 0xd3b58b)
+    for (const side of [-1, 1]) {
+      entry(trim, side * .83, 1.77, .15, [.13, .31, .065], 0xab6951)
+      entry(trim, side * .83, 1.77, .195, [.078, .18, .027], 0xd1ad7b)
+    }
+  }
+
+  const checkpoint: Box[] = [], plinths: Box[] = []
+  // The blind Calvo Sotelo corner has a narrow solid return rather than an existing glazed bay.
+  const checkpointEntry = bay([642.77, -47.87], [641.66, -48.95], .5)
+  checkpointEntry(checkpoint, 0, 1.24, .043, [1.35, 2.48, .088], 0xc7a482)
+  checkpointEntry(checkpoint, 0, 1.07, .097, [.96, 2.14, .057], 0x3e5d56)
+  checkpointEntry(checkpoint, 0, 1.68, .132, [.78, .52, .02], 0x314744)
+  checkpointEntry(checkpoint, 0, .57, .131, [.77, .69, .024], 0x4b695d)
+  for (const side of [-1, 1]) {
+    checkpointEntry(checkpoint, side * .552, 1.08, .11, [.155, 2.16, .155], 0xd3b391)
+    checkpointEntry(checkpoint, side * .552, .19, .123, [.178, .36, .16], 0xb99072)
+    checkpointEntry(checkpoint, side * .19, 1.69, .148, [.027, .48, .026], iron)
+  }
+  checkpointEntry(checkpoint, 0, 2.21, .13, [1.32, .19, .16], stone)
+  checkpointEntry(checkpoint, 0, 2.47, .08, [1.18, .30, .085], 0xcbab89)
+  checkpointEntry(checkpoint, 0, 2.47, .134, [.26, .205, .04], 0x96563d)
+  checkpointEntry(checkpoint, 0, 2.47, .161, [.103, .103, .027], 0xe0bd8d)
+  checkpointEntry(checkpoint, .30, 1.07, .143, [.08, .044, .037], 0xb89251)
+
+  // Complete the frame of the existing last door, whose baked upper reveal showed above the lintel.
+  const lastEntry = bay([569.49, 18.38], [576.03, 12.99], .5)
+  lastEntry(trim, 0, 2.79, .029, [1.77, .34, .057], 0xb89779)
+  lastEntry(trim, 0, 2.96, .055, [1.83, .055, .098], 0xc7a481)
+
+  const baseCourse = (from: Point, to: Point, height: number, color: number) => {
+    const dx = to[0] - from[0], dz = to[1] - from[1]
+    const length = Math.hypot(dx, dz)
+    const angle = Math.atan2(dz, dx)
+    const at = offsets(from, angle)
+    const bays = Math.ceil(length / 1.6)
+    const width = length / bays
+    const blockColor = new THREE.Color(color).lerp(new THREE.Color(0xd2b293), .19).getHex()
+    for (let i = 0; i < bays; i++) {
+      const center = width * (i + .5)
+      const base = ground(...at(center, .035))
+      const grade = Math.atan2(ground(...at(center + width / 2, .035)) - ground(...at(center - width / 2, .035)), width)
+      const course = (y: number, front: number, size: Box['size'], tint: number) => {
+        const [x, z] = at(center, front)
+        plinths.push({ position: [x, base + y, z], size, angle: -angle, grade, color: tint })
+      }
+      course((height - .13) / 2, .034, [width + .018, height + .13, .074], color)
+      course(height - .15, .077, [width - .038, .31, .036], blockColor)
+      course(height + .015, .069, [width + .018, .076, .082], 0xc5a683)
+    }
+  }
+  // Wrap the gateside wall returns in relief, leaving the new door and the existing display open.
+  baseCourse([640.69, -49.89], [639.68, -50.86], .81, 0xb79877)
+  baseCourse([641.66, -48.95], [640.69, -49.89], .81, 0xb79877)
+  baseCourse([641.73, -46.8], [642.77, -47.87], .81, 0xb79877)
+  baseCourse([637.85, -42.78], [641.73, -46.8], .57, 0xb79877)
+  // Only cover the cut lower row where it emerges from the slope.
+  baseCourse([604.79, 2.25], [591.59, 13.32], .78, 0x966c54)
+  baseCourse([573.72, 14.89], [576.03, 12.99], .38, 0xb78762)
+  baseCourse([569.49, 18.38], [571.72, 16.54], .38, 0xb78762)
+
+  return [
+    instances('Calvo Sotelo striped canopy', cube, canvas, true),
+    instances('Calvo Sotelo shutters', cube, shutters, false),
+    instances('Calvo Sotelo portal trim', cube, trim, true),
+    instances('Calvo Sotelo balcony boxes', cube, balconyBoxes, true),
+    instances('Calvo Sotelo balcony flowers', new THREE.IcosahedronGeometry(1), flowers, false),
+    instances('Calvo Sotelo checkpoint entrance', cube, checkpoint, true),
+    instances('Calvo Sotelo stone plinths', cube, plinths, true),
+  ]
+}
+
 export function createCascoDecoration(ground: Elevation) {
   const group = new THREE.Group()
   group.name = 'Historic center decoration'
@@ -126,6 +274,7 @@ export function createCascoDecoration(ground: Elevation) {
     instances('Calvo Sotelo portals', cube, frontage(ground), false),
     instances('Calvo Sotelo planters', cube, pots, true),
     instances('Calvo Sotelo planter foliage', new THREE.IcosahedronGeometry(1), leaves, false),
+    ...calvoStreetFaces(ground, cube),
   )
   return group
 }
