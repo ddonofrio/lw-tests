@@ -1,6 +1,6 @@
 # MAP-06 — Track 2 roadside scenery
 
-Local visual checks confirmed; full physics audit open · Route audit and scene comparison · Opened 2026-12-26
+Local checks recorded; integrated façade, join and full physics reviews open · Route audit and scene comparison · Opened 2026-12-26
 
 ## Reason
 
@@ -23,6 +23,8 @@ The geometry audit used baseline `664f233` on Windows with Node.js 26.7.0. It sa
 - The [Radio Peninsular geography tile](../../public/geo/1_-1.json) labels the blue-green strip as water; the corresponding image was baked into terrain spanning 2.59 m of elevation across that footprint's corners. This identifies the source of the appearance, not a surveyed water feature. The authored garden reuses the slope and imports no new imagery.
 - The sidewalk pass used fixed game views: Calvo Sotelo left at 360 m, Camino San Sebastián right at 1,142 m, and Mártires left at 1,439 m. The [municipal rehabilitation notice](https://ayuntamientoboadilladelmonte.org/boadilla-actualidad/noticias/avanza-la-remodelacion-del-casco-historico-con-la-obra-del-nuevo) supports the renewed Calvo Sotelo footway; the warm finish, planter arrangements and masonry seat are game art. The pass reused the existing corridor materials and did not import reference imagery.
 - The Calvo Sotelo checkpoint review used a driven Track 2 reference from the approach to the first gate. The checked-in cadastral outlines and existing façades guided the attachments and the placement of sidewalk details. The awning, entrance treatment, warm paving and seating pocket are authored art. The municipal report supports the historic-center pavement and accessibility renewal, without identifying those fixtures or a specific shop. The review images did not ship with the game.
+- The [Calvo Sotelo envelope rebuild](../notes/2026-12-26-track-2-calvo-building-envelopes.md) used the production revision `a605a9f` as its visual reference. Frontal, driver-height, elevated and chase views were paired with a half-metre parcel inventory to distinguish baked motifs from earlier replacement meshes. The new architectural finishes and openings are authored art; the collision footprints are carried forward separately.
+- The [second frontage review](../notes/2026-12-26-track-2-calvo-facade-review.md) traced the 324 m decoration fragments to generated openings on shallow cadastral plates, which shared the main wall's colour. The pavement report reproduced the underlying defect with a synthetic casing and no surface data. The paired captures used `5bd326d` so both builds included the same pavement and park work.
 
 ### Outcomes and checks
 
@@ -42,9 +44,25 @@ The geometry audit used baseline `664f233` on Windows with Node.js 26.7.0. It sa
 | [Calvo Sotelo left sidewalk](../notes/2026-12-26-track-2-calvo-left-sidewalk.md), `42b16b0` | The isolated 360 m before/after pair matched the camera pose. Closer views at 368 and 375 m showed the fired-brick fronts returning around the planting ends without obscuring the 1.80 m pedestrian strip. Sampled conditions on the racing line were unchanged in the focused comparison. |
 | [Camino San Sebastián timber bench](../notes/2026-12-26-track-2-san-sebastian-bench.md), `458bd84` | Matched production pairs at 1,142 and 1,174 m showed the bench beyond the lamp, with one extra draw call in each right-facing view and no change in the left-facing views. The focused tests checked the visual apron, unchanged physical surface and single low obstacle set back from the footway. The recorded Lab and ghost runs retained the three car times. |
 | [Calvo Sotelo checkpoint façades](../notes/2026-12-26-track-2-calvo-checkpoint-facades.md), `453db9f` | An isolated production build matched 33 camera poses and race states, including the checkpoint crossing, against the driven `9415405` baseline. The render-only additions preserved the recorded Lab and ghost times. The focused tests checked batching, 2.40 m minimum awning clearance and stone base coverage without blocking the existing doorway. |
-| [Calvo Sotelo checkpoint sidewalk pocket](../notes/2026-12-26-track-2-calvo-checkpoint-pocket.md), `407bee6` | The first solid clay edge scraped the Rally Hatch on the approach. Moving the edge inward resolved the contact in the three recorded Track 2 ghost runs, which matched their existing times. In matched driven captures, the gate was lit at 299.74 m and registered at 300.08 m. The broad mottled apron was replaced by defined paving; small green seams remained on the far side of Arco near 281 m. |
+| [Calvo Sotelo checkpoint sidewalk pocket](../notes/2026-12-26-track-2-calvo-checkpoint-pocket.md), `407bee6` | The first solid clay edge scraped the Rally Hatch on the approach. Moving the edge inward resolved the contact in the three recorded Track 2 ghost runs, which matched their existing times. In matched driven captures, the gate was lit at 299.74 m and registered at 300.08 m. The broad mottled apron was replaced by defined paving; the green strip at the far Arco wall was addressed in the later ground pass. |
+
+### Calvo Sotelo comparisons
+
+The [consolidated development note](../notes/2026-12-26-track-2-calvo-sotelo.md) links the commits, attribution and local reproduction records. The initial comparisons isolated one treatment against `a605a9f`; the follow-ups used the combined scenery as their context.
+
+| Treatment | Recorded comparison |
+| --- | --- |
+| Building envelopes, `06a4193` | 152 matched offline production poses, including 19 handoff frames. At 1280 × 720 in Chrome 159 on Windows, ANGLE/D3D11 on an NVIDIA GeForce RTX 3050 Ti Laptop GPU, the difference ranged from eight fewer to three more draw calls. Frame time was not measured. The headless comparison matched 7,940 obstacles and 54,665 ground, grip and kerb samples. |
+| Corridor ground, `d118076` and `5bd326d` | 140 fixed driven poses and shadowless ground views separated inlays and baked terrain from flower meshes and projected shadows. The final 281 m right-facing crop at the far Arco wall went from 786 green pixels to zero. The paired world check matched 7,940 obstacles, checkpoint coordinates and grip and elevation at all 236,321 samples from 230 to 440 m. |
+| Park tints P03 and P04, `e1b2bd5` | 12 matched poses. At an RGB-channel threshold of 8, 50,434 detail pixels and 65,819 overview pixels changed inside the two bounds, with zero changed pixels outside in either plan. The grass blend runs below the corridor atlas; the source geography, terrain images and elevations were preserved. |
+| [Façade refinement](../notes/2026-12-26-track-2-calvo-facade-review.md), `85888a8` | 37 matched poses against `5bd326d` with the same park and paving files. A synthetic shallow-casing fixture and added rays checked the solid returns and clear doorway and shopfront reveals. The headless comparison matched 7,940 obstacles and 54,665 ground, surface and kerb samples. |
+| [Sidewalk join finish](../notes/2026-12-26-track-2-calvo-join-finish.md), `9b91c9b` | Chase, driver-height, oblique and plan views located three pedestrian gaps. At 434 m, the close oblique and plan controls were unchanged, and both driver-height controls varied by at most one RGB level. The focused test checked sidewalk coverage and carriageway clearance. |
+
+The later checks kept the exported curb at Arco (J05, near `(642.38, -67.87)`) after a removal diagnostic showed that it meets the next piece. They also kept the pale streak across the Arco carriageway and the baked side-road margin contrast at the `1_-1` / `1_0` join (J11, `z = 0`). The Vega fork halo was obscured at car height. The local finish covered only the two Arco sidewalk cutouts and the pedestrian strip at the San Babilés exit. Maintainer visual sign-off on the combined result remains open.
 
 ### Route and game verification
+
+The [Calvo asphalt follow-up](../notes/2026-12-26-track-2-calvo-asphalt-finish.md) isolated the Arco diagonal with road paint disabled, confirmed the base-texture seam at Vega and corrected only the visual material under both joins.
 
 Both original fountain PNGs were reopened and their world positions matched the sampled Track 2 route at 900 and 923 m. The original and follow-up local map packs contained the checked-in `tracks/track-2.json` byte for byte. The fountain was about 20.76 m from the nearest Track 2 centerline and 185.94 m from Track 1. The capture at 900 m used a fixed chase pose; the 923 m camera was deliberately turned toward the island.
 
@@ -64,6 +82,12 @@ A browser debugger independently stepped through the compiled fountain update in
 
 2026-12-26 — Recorded the Calvo Sotelo checkpoint façade and footway passes. Compared each in isolation against the driven baseline, and checked the setback of the solid pocket after the approach contact was reproduced.
 
+2026-12-26 — Consolidated the Calvo Sotelo envelope, paving, park tint and Arco wall-base checks against `a605a9f`. Kept the integrated façade and join review open.
+
+2026-12-26 — Added the matched façade and sidewalk follow-up comparisons and recorded the retained curb and carriageway blends.
+
 ## Next step
+
+Obtain maintainer visual sign-off on the integrated Calvo Sotelo façades and joins from the driven poses, including the thresholds and the retained carriageway transitions.
 
 Reconcile the full shared-world obstacle inventory and verify the integrated physical map. The snapshot in the San Sebastián follow-up still differed; the isolated comparison identified extra wall segments in Nacedero and extra parapet and hedge segments in Ronda. Recheck the integrated result independently of the visual captures and isolated timing tests. Repeat the paired tree views if visual coverage needs review beyond the asset comparison.

@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { bridgeCoordinates, type BridgeSurvey } from './corridor-profile.ts'
 import { applyCorridorSurfaceLayers, surfaceOverlapsTile, type CorridorSurfaceLayer } from './corridor-surfaces.ts'
+import { applyCalvoParkGround, calvoParkGroundTile } from './calvo-park-ground.ts'
 
 export const mapBounds = { min: -6400, max: 4800 }
 export const tileSize = 400
@@ -21,11 +22,12 @@ export function tileOrigin(id: string) {
   return [col * tileSize, row * tileSize] as const
 }
 
-function terrainMaterial(texture: THREE.Texture, layers: CorridorSurfaceLayer[], bridge?: BridgeSurvey) {
+function terrainMaterial(texture: THREE.Texture, layers: CorridorSurfaceLayer[], bridge?: BridgeSurvey, parkGroundSpan?: number) {
   const material = new THREE.MeshLambertMaterial({ map: texture })
   applyCorridorSurfaceLayers(material, layers, bridge ? 'terrain street surfaces and bridge' : 'terrain street surfaces')
+  if (bridge && !layers.length) material.customProgramCacheKey = () => 'terrain bridge'
+  if (parkGroundSpan) applyCalvoParkGround(material, parkGroundSpan)
   if (!bridge) return material
-  if (!layers.length) material.customProgramCacheKey = () => 'terrain bridge'
 
   const [x, z] = bridge.start
   const frame = bridgeCoordinates(bridge)
@@ -100,10 +102,11 @@ export function createTerrain(raw: ArrayBuffer, ids: string[], overview: THREE.T
     const [x0, z0] = tileOrigin(id)
     const tileLayers = layers.filter(layer => surfaceOverlapsTile(layer.bounds, x0, z0, tileSize))
     const tileBridge = !layers.length || tileLayers.includes(layers[0]) ? bridge : undefined
-    const key = tileLayers.map(layer => layers.indexOf(layer)).join(',')
+    const parkGround = id === calvoParkGroundTile
+    const key = `${tileLayers.map(layer => layers.indexOf(layer)).join(',')}${parkGround ? ' park' : ''}`
     let material = overviewMaterials.get(key)
     if (!material) {
-      material = terrainMaterial(overview, tileLayers, tileBridge)
+      material = terrainMaterial(overview, tileLayers, tileBridge, parkGround ? span : undefined)
       overviewMaterials.set(key, material)
     }
     tileMaterials.set(id, { layers: tileLayers, bridge: tileBridge, overview: material })
@@ -152,7 +155,7 @@ export function createTerrain(raw: ArrayBuffer, ids: string[], overview: THREE.T
     texture.repeat.set(span / tileSize, span / tileSize)
     texture.offset.set((mapBounds.min - x0) / tileSize, (z0 + tileSize - mapBounds.max) / tileSize)
     const tile = tileMaterials.get(id)!
-    mesh.material = terrainMaterial(texture, tile.layers, tile.bridge)
+    mesh.material = terrainMaterial(texture, tile.layers, tile.bridge, id === calvoParkGroundTile ? tileSize : undefined)
   }
 
   function removeDetail(id: string) {

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import type { Elevation, Footprint, Frontage } from './corridor-profile.ts'
 import type { PlantedTree } from './features.ts'
 import type { Point } from './roads.ts'
+import type { CalvoEnvelopes } from './calvo-buildings.ts'
 
 type BuildingPart = { rings: Point[][]; floors: number; roof?: [number, number, number][][]; portalEdge?: number }
 export type CorridorBuilding = { id: string; parts: BuildingPart[] }
@@ -16,10 +17,11 @@ export type StreetFrontage = {
   tiles: CorridorBlocks
   trees: PlantedTree[]
   useSourceCollision?: boolean
+  envelopes?: CalvoEnvelopes
 }
 
 // The exporter batches triangles by finish, preserving cadastral order inside each batch.
-export function removeSourceBuildings(model: THREE.Group, ...tiles: BlockTile[]) {
+export function removeSourceBuildings(model: THREE.Group, ...tiles: Pick<BlockTile, 'remove'>[]) {
   const batches = model.getObjectByName('Buildings')
   if (!batches) throw new Error('Missing source buildings')
   const meshes: THREE.Mesh[] = []
@@ -101,7 +103,8 @@ function facadeMaterial(finish: Finish) {
   return material
 }
 
-export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: CorridorBlocks, ground: Elevation, footprints?: Footprint[]) {
+export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: CorridorBlocks, ground: Elevation,
+  footprints?: Footprint[], hideBuildings?: ReadonlySet<string>) {
   const placements: Record<Finish, Detail[]> = { plain: [], brick: [], lattice: [] }
   const stone = new THREE.Color(0xb9ae9c)
   const roofGroups = new Map<string | number, number[]>()
@@ -136,6 +139,7 @@ export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: 
       const top = base + part.floors * 3.08 + .32
       const plinthTop = Math.min(top - .25, base + (style.style === 'library' ? 1.68 : style.style === 'shopfront' ? 2.46 : streetDetails && style.style === 'stone' ? 2.87 : .34))
       footprints?.push({ building: style.id, ring, bottom: samples[0] - 1, top, front: .115, plinth: { top: plinthTop, front: .16 }, color: `#${color.getHexString()}` })
+      if (hideBuildings?.has(style.id)) continue
       const rim = ring.map(([x, z]) => [x, top, z])
       if (hero) {
         // Hip ends meet the ridge one half-span in from each short face.

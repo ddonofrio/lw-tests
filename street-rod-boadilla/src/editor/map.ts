@@ -2,7 +2,9 @@ import { parkedRallyCar } from './parked-car.ts'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { TrackData } from '../track.ts'
+import { calvoJoinFinish } from './calvo-join-finish.ts'
 import { createCascoDecoration } from './casco-decoration.ts'
+import { createCalvoBuildings } from './calvo-buildings.ts'
 import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks, type StreetFrontage } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
@@ -176,7 +178,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const paintClearings = bands.flatMap(band => band.surfaces.oldPaintClear ?? [])
   const nacederoSurfaces = { ...corridorSurfaces, paint: remainingRoadPaint(corridorSurfaces.paint, paintClearings) }
   const streetSurface = createCorridorSurfaceLayer(nacederoSurfaces, corridorSurvey.bridge, [endX - startX, endZ - startZ], Math.min(8, anisotropy), maxTextureSize)
-  const surfaceLayers = [streetSurface, ...bands.map(band => band.layer)]
+  const joinFinish = createCorridorSurfaceLayer(calvoJoinFinish, undefined, [1, 0], Math.min(8, anisotropy), maxTextureSize)
+  const surfaceLayers = [streetSurface, joinFinish, ...bands.map(band => band.layer)]
   const terrain = createTerrain(elevations, catalog.terrain, groundImage, corridorSurvey.bridge, surfaceLayers)
   const kerbs: Kerb[] = [], barriers: Barrier[] = [], footprints: Footprint[] = [], fixtures: Fixture[] = []
   const corridor = createCorridorMesh(corridorSurvey, terrain.ground, nacederoSurfaces, streetSurface,
@@ -185,13 +188,17 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground, footprints)
   const fixtureAnimations: FixtureAnimation[] = []
   const bollards: Bollard[] = []
+  const hideBuildings = new Set(bands.flatMap(({ frontage }) => Object.values(frontage.envelopes ?? {})
+    .flatMap(tile => tile.parcels.map(parcel => parcel.id))))
   const streetDetails = bands.flatMap(({ id, name, appearance, frontage }) => {
     const posts: Omit<Bollard, 'corridor'>[] = []
     const details = createStreetDetails(name, appearance, terrain.ground, fixtureAnimations, posts, kerbs, barriers, fixtures)
     if (id === 'repair-2-casco') details.add(createCascoDecoration(terrain.ground))
     for (const post of posts) bollards.push({ corridor: name, ...post })
-    return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground,
-      frontage.useSourceCollision ? undefined : footprints), details]
+    const blocks = createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground,
+      frontage.useSourceCollision ? undefined : footprints, hideBuildings)
+    if (frontage.envelopes) blocks.add(createCalvoBuildings(frontage.envelopes, terrain.ground))
+    return [blocks, details]
   })
   const readJson: ReadJson = path => json(path)
   const roads = createRoadIndex(readJson)
@@ -257,7 +264,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     const [x, z] = tileOrigin(id)
     const inCorridor = surfaceOverlapsTile(streetSurface.bounds, x, z, tileSize)
     const tileBands = bands.filter(band => surfaceOverlapsTile(band.layer.bounds, x, z, tileSize))
-    const blockReplacements = [blocks[id], ...bands.map(band => band.frontage.tiles[id])].filter(Boolean)
+    const blockReplacements = [blocks[id], ...bands.flatMap(({ frontage }) =>
+      [frontage.tiles[id], frontage.envelopes?.[id]])].filter(plan => plan !== undefined)
     if (model.value && blockReplacements.length) {
       try {
         removeSourceBuildings(model.value, ...blockReplacements)

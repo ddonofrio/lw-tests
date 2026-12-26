@@ -6,6 +6,12 @@ Run the navigation suite in isolation with `node --test tests/editor-navigation.
 
 The [map asset suite](editor-map-assets.test.mjs) checks export coverage and landmark geometry.
 
+The [Calvo Sotelo ground suite](editor-calvo-ground.test.mjs) checks the removal of flush flowers and soil cutouts, continuous block paving, and warm stone at the sampled thresholds.
+
+The [Calvo park ground test](editor-calvo-park-ground.test.mjs) checks that the overview and detail materials correct only the park tile and keep its exported base texture and ground elevations.
+
+The [Calvo join finish test](editor-calvo-join-finish.test.mjs) checks sidewalk coverage, the road texture underlays, and their clearance from the existing curb lines.
+
 The [editor location suite](editor-location.test.mjs) checks chunk coordinates, compass headings, street lookup across tile edges and water locations.
 
 The [minimap suite](editor-minimap.test.mjs) checks the fixed zoom, centering and marker rotation.
@@ -26,9 +32,9 @@ The [corridor suite](editor-corridor.test.mjs) checks the Nacedero bridge elevat
 
 The Track 2 scenery suites check [3D tree coverage and preserved placement](editor-track-trees.test.mjs), [Casco paving joins, frontage and path clearance](editor-casco-park.test.mjs), [start and finish planting, verge clearance and overlook seats](editor-track-2-bookends.test.mjs), and the [roundabout fountain's footprint, level water, batching and animated spray](editor-roundabout-fountain.test.mjs).
 
-The follow-up suites check [Casco benches and portal alignment](editor-casco-decoration.test.mjs), [Ronda planting, pavement, bus-bay paint and lamp recesses](editor-ronda-scenery.test.mjs), [San Sebastián render finishes, planting pockets, original driving surfaces and the bench obstacle](editor-san-sebastian.test.mjs), and [Radio Peninsular garden coverage and clearance](editor-radio-peninsular-garden.test.mjs). The sidewalk suites check [Calvo Sotelo's finish, pedestrian strip and solid planting fronts](editor-calvo-sidewalk.test.mjs) and [Mártires planter and seat collision, door access and footway clearance](editor-martires-window-planters.test.mjs).
+The follow-up suites check [Casco benches and planter clearance](editor-casco-decoration.test.mjs), [Ronda planting, pavement, bus-bay paint and lamp recesses](editor-ronda-scenery.test.mjs), [San Sebastián render finishes, planting pockets, original driving surfaces and the bench obstacle](editor-san-sebastian.test.mjs), and [Radio Peninsular garden coverage and clearance](editor-radio-peninsular-garden.test.mjs). The sidewalk suites check [Calvo Sotelo's finish, pedestrian strip and solid planting fronts](editor-calvo-sidewalk.test.mjs) and [Mártires planter and seat collision, door access and footway clearance](editor-martires-window-planters.test.mjs).
 
-The Calvo Sotelo checkpoint suites check [façade batching, awning clearance and stone bases around the existing doorways](editor-calvo-facades.test.mjs) and [warm sidewalk finishes, collidable pocket fixtures, pedestrian clearance and unchanged sampled driving surfaces and contact heights](editor-calvo-checkpoint.test.mjs).
+The Calvo Sotelo suites check [parcel coverage, original collision footprints, clear door and shopfront reveals, solid shallow returns and open courtyards](calvo-buildings.test.mjs) and [warm sidewalk finishes, collidable pocket fixtures, pedestrian clearance and unchanged sampled driving surfaces and contact heights](editor-calvo-checkpoint.test.mjs).
 
 The [garage tests](game-garage.test.mjs) check pointer targets at four aspect ratios and clearance on the way out and back. The [Torino tests](torino.test.mjs) check the silhouette, lamps, plain boot, plate, bonnet, steering, scaled wheel contact, single exhaust and damage. The [Mini tests](mini.test.mjs) cover the shorter shell, roof, steering, registration, lights and damage. The [vehicle comparisons](game-car-physics.test.mjs) check the original hatch against numerical reference samples and compare acceleration, speed, braking, rebound, rejoining and shift windows.
 

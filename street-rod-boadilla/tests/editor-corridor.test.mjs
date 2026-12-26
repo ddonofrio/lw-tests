@@ -181,9 +181,10 @@ test('all corridor building replacements use complete blocks and compatible glTF
     assert.deepEqual(Object.values(tiles).flatMap(tile => tile.buildings.map(b => b.id)).sort(),
       fronts.map(b => b.id).sort())
   }
-  for (const id of new Set(corridors.flatMap(({ tiles }) => Object.keys(tiles)))) {
+  const plans = corridors.flatMap(({ tiles, envelopes }) => [tiles, ...(envelopes ? [envelopes] : [])])
+  for (const id of new Set(plans.flatMap(tiles => Object.keys(tiles)))) {
     assert.ok(catalog.objects.includes(id), id)
-    const replacements = corridors.map(({ tiles }) => tiles[id]).filter(Boolean)
+    const replacements = plans.map(tiles => tiles[id]).filter(Boolean)
     const data = gunzipSync(readFileSync(`public/map-details/objects/${id}.glb.gz`))
     const gltf = JSON.parse(data.subarray(20, 20 + data.readUInt32LE(12)).toString())
     const node = gltf.nodes.find(n => n.name === 'Buildings')
