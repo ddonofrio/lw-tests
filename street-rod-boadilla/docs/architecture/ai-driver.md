@@ -4,7 +4,9 @@
 
 ## Multiplayer
 
-The [grid simulation](../../game/ai-grid.mjs) loads the same course, timing gates, terrain, contact physics and road limits as a race. A [worker](../../game/ai-worker.mjs) runs fixed 120 Hz steps in batches and sends corrections every 200 ms. Each browser runs a [local driver](../../src/game/ai/pack-prediction.ts) between corrections. It rejects old updates, eases small discrepancies over 65 ms and resets large differences and recoveries. See [server setup](../game-serving.md#multiplayer) for the UDP transport and HTTP fallback.
+The [grid simulation](../../game/ai-grid.mjs) loads the same course, timing gates, terrain, contact physics and road limits as a race. A [worker](../../game/ai-worker.mjs) runs fixed 120 Hz steps in batches and sends corrections every 200 ms. Each browser runs a [local driver](../../src/game/ai/pack-prediction.ts) between corrections. See [server setup](../game-serving.md#multiplayer) for the UDP transport and HTTP fallback.
+
+The browser compares each update with the matching tick in a 64-pose history. It rejects stale updates and corrects position above 14 cm until the error falls below 3.5 cm. Heading and velocity have their own thresholds. Physics accepts the correction immediately. Critically damped offsets preserve the visible position, heading and velocity while the error decays. A rejoin or major divergence resets the pose. The player and AI share the same render fraction, including suspension and wheels. See Glenn Fiedler on [fixed steps](https://gafferongames.com/post/fix_your_timestep/) and [state synchronization](https://gafferongames.com/post/state_synchronization/).
 
 The [pack driver](../../src/game/ai/pack-driver.ts) reads the current line, grip, speed and other cars on every tick. It can leave its line to pass, cover an approaching rival or brake behind traffic. It shifts in the Mini's perfect window and aims for the same downshift band as the player's shift judge. A grounded, drivable car that spins after contact can rejoin after 0.35 s. A stalled car gets 0.65 s. The rejoin places it two metres back along the route with temporary collision grace. A wreck still ends the race.
 
