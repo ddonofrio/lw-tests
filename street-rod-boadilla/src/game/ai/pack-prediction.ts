@@ -16,8 +16,8 @@ type State = RivalPose & Pick<Drive, 'gear' | 'rpm' | 'checkpoint' | 'yawRate' |
 
 // Keep a local driver running at the physics rate between server corrections.
 // Only the server decides a finish, failure, checkpoint deadline or recovery.
-export function predictDriver(world: PredictionWorld, track: string, id: string, index: number, count: number) {
-  const model = packModel(track, count)
+export function predictDriver(world: PredictionWorld, track: string, id: string, index: number, count: number, seats = count + 1) {
+  const model = packModel(track, count, seats)
   function start() {
     const session = createSession(world, index + 1, 'mini')
     const drive = session.drive

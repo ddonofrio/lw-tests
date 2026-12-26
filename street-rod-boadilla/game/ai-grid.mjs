@@ -25,7 +25,7 @@ export async function prepareGrid(id) {
 
 export function startGrid(town, players, startAt) {
   const { course, track, route, plan, surfaces } = town
-  const model = town.candidate ?? packModel(town.trackId, players.filter(p => p.ai).length)
+  const model = town.candidate ?? packModel(town.trackId, players.filter(p => p.ai).length, players.length)
   const humans = new Map()
   const bots = players.flatMap(({ id, ai, car }, index) => {
     if (!ai) return []

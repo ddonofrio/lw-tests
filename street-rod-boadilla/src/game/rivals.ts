@@ -35,7 +35,7 @@ export function raceRivals(scene: Scene, ground: Drive['ground'], course: Course
     scene.add(vehicle.group)
     const pose: RivalPose = { id, car, x: point[0], z: point[1], y: ground(...point), heading,
       vx: 0, vz: 0, steering: 0, speed: 0, grace: false }
-    const prediction = ai ? predictDriver({ ...world, ground, course }, room.track, id, index, count) : undefined
+    const prediction = ai ? predictDriver({ ...world, ground, course }, room.track, id, index, count, room.players.length) : undefined
     return [{ vehicle, figure, approach, pose, prediction, from: { ...pose }, distance: 0, received: 0, finished: false }]
   })
   const solid: RivalPose[] = []
