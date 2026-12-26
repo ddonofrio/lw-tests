@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import type { TimberBench } from './casco-decoration.ts'
 import { bridgeCoordinates, type BridgeSurvey } from './corridor-profile.ts'
 import type { Point } from './roads.ts'
 
@@ -31,6 +32,7 @@ export type CorridorSurfaces = {
   streetLights?: Point[]
   planters?: Point[][]
   flowerBeds?: { point: Point; radii: Point }[]
+  benches?: TimberBench[]
   flagRoundabout?: { kerb: Point[]; pole: Point }
   signs?: { point: Point; facing: Point; kind: 'crossing' | 'yield' }[]
   transitions?: { inner: Point; outer: Point; width: number }[]

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { createTimberBenches } from './casco-decoration.ts'
 import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type Fixture, type FixtureAnimation } from './corridor-furniture.ts'
 import { bridgeCoordinates, correctedRoadElevation, kerbSize, type Barrier, type Drawn, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
 import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces, type KerbJoin } from './corridor-surfaces.ts'
@@ -244,6 +245,7 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   const group = new THREE.Group()
   group.name = name + ' street details'
   group.add(roadMarkings(surfaces.paint, ground), createJunctionFixtures(surfaces, ground, animations, bollards, fixtures))
+  if (surfaces.benches?.length) group.add(createTimberBenches('Timber benches', surfaces.benches, ground, barriers))
   if (surfaces.bluePaint?.length) group.add(roadMarkings(surfaces.bluePaint, ground, 0x4a81b3))
   const batch = new CorridorMeshes()
   const kerb = lit(0xb9aa94)

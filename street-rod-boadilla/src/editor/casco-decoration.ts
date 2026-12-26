@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { Elevation } from './corridor-profile.ts'
+import type { Barrier, Elevation } from './corridor-profile.ts'
 import type { Point } from './roads.ts'
 
 type Box = {
@@ -13,7 +13,9 @@ const iron = 0x383e38
 const wood = 0x9e6946
 const stone = 0xcbaf91
 
-const benches: { point: Point; angle: number }[] = [
+export type TimberBench = { point: Point; angle: number }
+
+const benches: TimberBench[] = [
   { point: [766.8, -9.15], angle: -.45 },
   { point: [737.05, -16.95], angle: -.34 },
 ]
@@ -49,7 +51,9 @@ function offsets([x, z]: Point, angle: number) {
   return (across: number, forward: number): Point => [x + dx * across - dz * forward, z + dz * across + dx * forward]
 }
 
-function furniture(ground: Elevation) {
+export function createTimberBenches(name: string, benches: TimberBench[], ground: Elevation, barriers?: Barrier[]) {
+  const length = 1.76
+  const width = .47
   const boxes: Box[] = []
   for (const { point, angle } of benches) {
     const at = offsets(point, angle)
@@ -64,14 +68,20 @@ function furniture(ground: Elevation) {
     for (const { across, front, back } of supports) {
       box(across, .17, (front + seat - .04) / 2, [.072, seat - front + .04, .07], iron)
       box(across, -.19, (back + seat + .36) / 2, [.072, seat + .44 - back, .066], iron)
-      box(across, -.012, seat - .04, [.085, .075, .47], iron)
+      box(across, -.012, seat - .04, [.085, .075, width], iron)
       box(across, .025, seat + .19, [.07, .055, .37], iron)
       box(across, .18, seat + .07, [.06, .235, .06], iron)
     }
-    for (const forward of [-.16, -.05, .06, .17]) box(0, forward, seat, [1.76, .046, .091], wood)
-    for (const height of [.135, .23, .325]) box(0, -.19, seat + height, [1.76, .076, .043], wood)
+    for (const forward of [-.16, -.05, .06, .17]) box(0, forward, seat, [length, .046, .091], wood)
+    for (const height of [.135, .23, .325]) box(0, -.19, seat + height, [length, .076, .043], wood)
+
+    // The low fixed obstacle follows the seat and back, including the supported rise on a slope.
+    const halfSpan = (length - width) / 2
+    const from = at(-halfSpan, -.012), to = at(halfSpan, -.012)
+    const base = (ground(...from) + ground(...to)) / 2
+    barriers?.push({ kind: 'parapet', from, to, width, height: seat + .363 - base })
   }
-  return boxes
+  return instances(name, new THREE.BoxGeometry(), boxes, true)
 }
 
 function frontage(ground: Elevation) {
@@ -112,7 +122,7 @@ export function createCascoDecoration(ground: Elevation) {
     leaves.push({ position: [x - .07, y + .48, z], size: [.17, .17, .15], angle: .9, color: 0x506944 })
   }
   group.add(
-    instances('María Piedad benches', cube, furniture(ground), true),
+    createTimberBenches('María Piedad benches', benches, ground),
     instances('Calvo Sotelo portals', cube, frontage(ground), false),
     instances('Calvo Sotelo planters', cube, pots, true),
     instances('Calvo Sotelo planter foliage', new THREE.IcosahedronGeometry(1), leaves, false),

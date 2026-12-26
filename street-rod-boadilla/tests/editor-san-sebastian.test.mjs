@@ -15,7 +15,7 @@ const frontage = read('map-details/corridors/san-sebastian-frontage.json')
 const surfaces = read('map-details/corridors/san-sebastian-surfaces.json')
 const appearance = corridorAppearance(surfaces)
 
-test('San Sebastián scenery does not change the original driving surface or obstacles', async () => {
+test('San Sebastián façade and paving finishes leave the original driving surface and building obstacles intact', async () => {
   assert.equal(corridorSurfaceAt(surfaces, 372.395, -468.762), undefined)
   assert.equal(corridorSurfaceAt(surfaces, 441.75, -456.39), undefined)
   assert.ok(surfaces.kerbs.some(run => run.some(([x, z]) => x === 399.041 && z === -490.334)))
@@ -135,4 +135,23 @@ test('Camino San Sebastián has two low planting pockets outside the footway', (
     }
   }
   assert.equal(corridorSurfaceAt(appearance, 496, -425.8), undefined, 'leave a break between the pockets')
+})
+
+test('the garden bench sits beyond the through footway and is solid in the driving world', async () => {
+  assert.equal(surfaces.benches?.length, 1)
+  const [{ point: [x, z], angle }] = surfaces.benches
+  assert.equal(corridorSurfaceAt(appearance, x, z), 'paving')
+  assert.equal(corridorSurfaceAt(surfaces, x, z), undefined)
+
+  const world = await createWorld(diskFiles, 'track-2')
+  const track = world.track.legs[0]
+  const { point, direction: [dx, dz] } = track.sample(1182)
+  assert.ok((z - point[1]) * dx - (x - point[0]) * dz > 5.2)
+  assert.ok(Math.cos(angle) * dx + Math.sin(angle) * dz > .99, 'face the garden')
+  const matches = listObstacles(world).filter(({ kind, ax, az, bx, bz }) =>
+    kind === 'parapet' && Math.hypot((ax + bx) / 2 - x, (az + bz) / 2 - z) < .025)
+  assert.equal(matches.length, 1)
+  const [{ ax, az, bx, bz, radius, top }] = matches
+  assert.ok(Math.hypot(bx - ax, bz - az) + radius * 2 >= 1.75)
+  assert.ok(top > .7 && top < 1)
 })
