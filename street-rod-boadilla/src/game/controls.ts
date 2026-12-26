@@ -1,6 +1,15 @@
 import type { DriveInput } from './course.ts'
 import type { RaceResult } from './race-hud.ts'
 
+type RadioCommand = 'toggle' | 'volumeUp' | 'volumeDown' | 'previous' | 'next'
+const radioKeys = new Map<string, RadioCommand>([
+  ['KeyQ', 'toggle'],
+  ['Digit1', 'volumeUp'],
+  ['Digit2', 'volumeDown'],
+  ['Digit3', 'previous'],
+  ['Digit4', 'next'],
+])
+
 export function canDriveReport(outcome: RaceResult['outcome'] | undefined, shown: boolean) {
   return outcome === 'engine' && shown
 }
@@ -8,7 +17,11 @@ export function canDriveReport(outcome: RaceResult['outcome'] | undefined, shown
 export function drivingControls(canvas: HTMLCanvasElement, signal: AbortSignal, options: {
   acceptsKeys: () => boolean
   inputChanged?: (input: DriveInput) => void
-  tuneRadio?: (event: KeyboardEvent) => void
+  radio?: {
+    available: () => boolean
+    isOpen: () => boolean
+    command: (command: RadioCommand) => void
+  }
   escape: () => void
 }) {
   const keys = new Set<string>()
@@ -31,11 +44,14 @@ export function drivingControls(canvas: HTMLCanvasElement, signal: AbortSignal, 
   }
 
   window.addEventListener('keydown', event => {
-    if (event.code === 'KeyQ' && options.tuneRadio) {
-      if (event.repeat || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+    const command = radioKeys.get(event.code)
+    const radio = options.radio
+    if (command && radio?.available() && (command === 'toggle' || radio.isOpen())) {
+      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
       const target = event.composedPath()[0]
       if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return
-      options.tuneRadio(event)
+      event.preventDefault()
+      if (!event.repeat || command === 'volumeUp' || command === 'volumeDown') radio.command(command)
       return
     }
     if (event.code === 'Escape' && !event.repeat) options.escape()

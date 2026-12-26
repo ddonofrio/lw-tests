@@ -6,6 +6,7 @@ const badTimesEnvelope = [
 ] as const
 const envelopeSmoothing = .12
 const nextStation = [1, 2, 0] as const
+const previousStation = [2, 0, 1] as const
 const trackIds = ['magical-sound-shower', 'bad-times'] as const
 const historyKey = 'srb-race-radio-last-track'
 type Track = 0 | 1
@@ -124,6 +125,7 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
   signal.addEventListener('abort', stop, { once: true })
 
   return {
+    get station() { return station },
     start() {
       if (signal.aborted) return
       stop()
@@ -133,10 +135,10 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
       station = track
       remember(track)
     },
-    cycle() {
+    cycle(direction: 1 | -1 = 1) {
       if (station === undefined) return
       releaseTrack()
-      station = nextStation[station]
+      station = direction === 1 ? nextStation[station] : previousStation[station]
       if (station !== 2) remember(station)
       play(playingContext)
       return station

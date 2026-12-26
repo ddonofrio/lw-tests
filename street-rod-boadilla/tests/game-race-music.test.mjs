@@ -258,7 +258,7 @@ test('the Bad Times envelope follows playback and leaves mute, pause and station
   assert.equal(ramps.length, scheduled)
 })
 
-test('race music remembers the last selected track across reloads, including Q and Radio Off', t => {
+test('race music remembers the last selected track across reloads in both directions, including Radio Off', t => {
   const { owner, context, playbacks } = mockPlayback(t)
   const key = 'srb-race-radio-last-track'
   const values = new Map([[key, 'off']])
@@ -273,14 +273,20 @@ test('race music remembers the last selected track across reloads, including Q a
   music.play(context)
   assert.equal(playbacks.at(-1).url, urls[0])
   assert.equal(values.get(key), 'magical-sound-shower')
-  assert.equal(music.cycle(), 1)
+  assert.equal(music.station, 0)
+  assert.equal(music.cycle(-1), 2)
+  assert.equal(music.station, 2)
+  assert.equal(values.get(key), 'magical-sound-shower')
+  assert.equal(music.cycle(-1), 1)
+  assert.deepEqual(playbacks.at(-1), { level: .65, position: 0, url: urls[1] })
   assert.equal(values.get(key), 'bad-times')
-  assert.equal(music.cycle(), 2)
-  assert.equal(values.get(key), 'bad-times')
+  assert.equal(music.cycle(-1), 0)
+  assert.deepEqual(playbacks.at(-1), { level: .18, position: 0, url: urls[0] })
   music.stop()
+  assert.equal(music.station, undefined)
 
   const reloaded = raceMusic(urls, owner.signal, () => assert.fail('storage should replace the draw'))
-  for (const url of [urls[0], urls[1], urls[0]]) {
+  for (const url of [urls[1], urls[0], urls[1]]) {
     reloaded.start()
     reloaded.play(context)
     assert.equal(playbacks.at(-1).url, url)

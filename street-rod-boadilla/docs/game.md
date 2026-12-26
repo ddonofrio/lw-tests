@@ -20,9 +20,9 @@ The **Rally Hatch** sits between the other cars in weight and acceleration. The 
 
 The first run without a remembered song starts with a random choice between the *Magical Sound Shower* cover and *Bad Times* by Imael Angel, covered by Саша Квашеная. Later runs, including retries and multiplayer, start with the song that differs from the most recent selection. The browser remembers that selection across reloads when local storage is available.
 
-After choosing a car, press **Q** to cycle through *Magical Sound Shower*, *Bad Times*, and **Radio Off**. Selecting a song updates what the radio remembers; **Radio Off** preserves the last song. The selection carries from the pullout into the race, and a short notice below the map shows each change. Each selected song plays from the beginning and loops. It resumes from the same position after a pause and stops on return to the menu.
+After choosing a car, press **Q** to open the radio below the minimap. Press **Q** again to close it. This leaves playback and driving uninterrupted, during the pullout and throughout the race. With the radio open, **1** and **2** raise and lower the music level in steps of 10 percentage points. **3** and **4** cycle backwards and forwards through *Magical Sound Shower*, *Bad Times*, and **Radio Off**. Selecting a song updates what the radio remembers; **Radio Off** preserves the last song. The selection carries from the pullout into the race, and each newly selected song starts from the beginning and loops. It resumes from the same position after a pause and stops on return to the menu.
 
-The two songs are matched for loudness. The radio gently lifts the quieter opening and ending of *Bad Times* and keeps the dynamics within each section. Use the **Music** slider in **Sound** options to set the radio level; **Sound effects** controls the engine separately.
+The two songs are matched for loudness. The radio gently lifts the quieter opening and ending of *Bad Times* and keeps the dynamics within each section. The radio uses the **Music** slider level in **Sound** options and respects the **General** level. **Sound effects** controls the engine separately.
 
 | Input | Action |
 | --- | --- |
@@ -31,7 +31,9 @@ The two songs are matched for loudness. The radio gently lifts the quieter openi
 | **Space** | Pull the handbrake. Steer while holding it to bring the rear around, then release to regain grip. |
 | **A** / **D** or **←** / **→** | Steer left or right. Follow either branch at Mártires and steer through each turn. |
 | Hold left mouse, move and release | Grab the shifter and disengage the clutch, then select the indicated gear on release. |
-| **Q** | Change the car radio during the pullout or race. |
+| **Q** | Open or close the car radio during the pullout or race. |
+| **1** / **2** | Turn the music up or down when the radio is open. |
+| **3** / **4** | Select the previous or next station when the radio is open. |
 | **Escape** | Return from car selection to track selection, or from track selection or driving to the main menu |
 
 The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The engaged gear is mint. Gold marks the next selection and coral warns of a dangerous or blocked shift. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.

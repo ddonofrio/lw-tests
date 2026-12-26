@@ -14,7 +14,7 @@ import { audioLevels, boomLevels, drivingSound, louderBang, misfireLevels, popLe
 
 const gas = { throttle: true, brake: false, steer: 0 }
 
-test('Q tunes once per press and leaves text entry, shortcuts and driving controls alone', t => {
+test('Q toggles the radio and only an open radio captures numbers without interrupting driving', t => {
   const window = new EventTarget(), document = new EventTarget(), abort = new AbortController()
   class Element extends EventTarget {
     constructor(tag, isContentEditable = false) {
@@ -33,12 +33,20 @@ test('Q tunes once per press and leaves text entry, shortcuts and driving contro
       else globalThis[name] = value
     }
   })
-  let channels = 0, escaped = false
+  let open = false, available = true, escaped = false
+  const commands = []
   let drivingInputs = 0
   const controls = drivingControls(new EventTarget(), abort.signal, {
     acceptsKeys: () => true,
     inputChanged: () => { drivingInputs++ },
-    tuneRadio: () => { channels++ },
+    radio: {
+      available: () => available,
+      isOpen: () => open,
+      command(command) {
+        commands.push(command)
+        if (command === 'toggle') open = !open
+      },
+    },
     escape: () => { escaped = true },
   })
   const press = (code, modifiers = {}, target = null, consumed = false) => {
@@ -52,24 +60,36 @@ test('Q tunes once per press and leaves text entry, shortcuts and driving contro
     return event
   }
 
-  press('KeyQ')
-  press('KeyQ', { repeat: true })
-  assert.equal(channels, 1)
-  for (const modifiers of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true }]) {
-    press('KeyQ', modifiers)
+  assert.equal(press('Digit1').defaultPrevented, false)
+  assert.equal(press('KeyQ').defaultPrevented, true)
+  assert.equal(press('KeyQ', { repeat: true }).defaultPrevented, true)
+  assert.deepEqual(commands, ['toggle'])
+  for (const [key, command] of [['Digit1', 'volumeUp'], ['Digit2', 'volumeDown'], ['Digit3', 'previous'], ['Digit4', 'next']]) {
+    assert.equal(press(key).defaultPrevented, true)
+    assert.equal(commands.at(-1), command)
+    for (const modifiers of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { shiftKey: true }, { isComposing: true }]) {
+      assert.equal(press(key, modifiers).defaultPrevented, false)
+    }
   }
-  for (const field of [new Element('input'), new Element('textarea'), new Element('[role="textbox"]'), new Element('div', true)]) {
+  for (const field of [new Element('input'), new Element('textarea'), new Element('select'), new Element('[role="textbox"]'), new Element('div', true)]) {
     assert.equal(press('KeyQ', {}, field).defaultPrevented, false)
+    assert.equal(press('Digit4', {}, field).defaultPrevented, false)
   }
-  press('KeyQ', {}, null, true)
+  press('Digit3', {}, null, true)
+  assert.equal(press('Digit3', { repeat: true }).defaultPrevented, true)
+  assert.equal(press('Digit4', { repeat: true }).defaultPrevented, true)
+  assert.deepEqual(commands, ['toggle', 'volumeUp', 'volumeDown', 'previous', 'next'])
   assert.equal(drivingInputs, 0)
   press('KeyW')
   press('Escape')
-  assert.equal(channels, 1)
   assert.equal(controls.read().throttle, true)
   assert.equal(escaped, true)
   press('KeyQ')
-  assert.equal(channels, 2)
+  assert.equal(open, false)
+  assert.equal(press('Digit4').defaultPrevented, false)
+  available = false
+  assert.equal(press('KeyQ').defaultPrevented, false)
+  assert.equal(open, false)
 })
 
 test('the visible engine report accepts real steering and braking while its result stays frozen', () => {

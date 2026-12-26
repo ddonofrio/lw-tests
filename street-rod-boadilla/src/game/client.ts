@@ -209,15 +209,21 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const sound = drivingSound(active)
     const music = raceMusic(raceMusicUrls, active)
     const volumes = { master: 1, music: 1, effects: 1 }
+    const musicVolumeSlider = options.querySelector<HTMLInputElement>('[data-volume="music"]')!
+    let radioOpen = false
     let shiftSensitivity = 1
-    function updateVolumes() {
-      sound.setVolume(volumes.master * volumes.effects)
-      music.setVolume(volumes.master * volumes.music)
+    function updateVolume(slider: HTMLInputElement) {
+      const key = slider.dataset.volume as keyof typeof volumes
+      volumes[key] = Number(slider.value) / 100
+      slider.nextElementSibling!.textContent = `${slider.value}%`
+      if (key !== 'music') sound.setVolume(volumes.master * volumes.effects)
+      if (key !== 'effects') music.setVolume(volumes.master * volumes.music)
     }
     let optionsReturnToLab = false
     let optionsReturnModesHidden = true
     let optionsReturnTracksHidden = true
     function showOptions(section = 'sound', fromLab = false) {
+      closeRadio()
       if (options.hidden) {
         optionsReturnToLab = fromLab
         optionsReturnModesHidden = Boolean(modes.hidden)
@@ -251,12 +257,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       tab.addEventListener('click', () => showOptions(tab.dataset.section, optionsReturnToLab), { signal: active })
     }
     for (const slider of options.querySelectorAll<HTMLInputElement>('[data-volume]')) {
-      slider.addEventListener('input', () => {
-        const key = slider.dataset.volume as keyof typeof volumes
-        volumes[key] = Number(slider.value) / 100
-        slider.nextElementSibling!.textContent = `${slider.value}%`
-        updateVolumes()
-      }, { signal: active })
+      slider.addEventListener('input', () => updateVolume(slider), { signal: active })
     }
     const sensitivitySlider = options.querySelector<HTMLInputElement>('[data-sensitivity]')!
     const sensitivityOutput = sensitivitySlider.nextElementSibling!
@@ -679,6 +680,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       phase = 'returning'
       finishScene.group.visible = false
       pedals.hide()
+      closeRadio()
       stopDriving()
       music.stop()
       controls.clear()
@@ -704,15 +706,33 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (driving()) simulation.queue(performance.now(), { ...input, clutch: clutchHeld })
     }
 
+    function closeRadio() {
+      if (!radioOpen) return
+      radioOpen = false
+      raceHud.clearRadio()
+    }
+
     const controls = drivingControls(canvas, active, {
       acceptsKeys,
       inputChanged: queueInput,
-      tuneRadio: event => {
-        if (paused || document.hidden || !options.hidden || !(phase === 'pullout' || driving())) return
-        const station = music.cycle()
-        if (station === undefined) return
-        raceHud.showRadio(radioTitles[station])
-        if (event.isTrusted) playSounds(true)
+      radio: {
+        available: () => !paused && !document.hidden && options.hidden && !stagedScene &&
+          (phase === 'pullout' || driving()) && music.station !== undefined,
+        isOpen: () => radioOpen,
+        command(command) {
+          if (command === 'toggle') {
+            if (radioOpen) return closeRadio()
+            radioOpen = true
+          } else if (command === 'volumeUp' || command === 'volumeDown') {
+            const percent = musicVolumeSlider.valueAsNumber + (command === 'volumeUp' ? 10 : -10)
+            musicVolumeSlider.valueAsNumber = Math.max(0, Math.min(100, percent))
+            updateVolume(musicVolumeSlider)
+          } else {
+            music.cycle(command === 'previous' ? -1 : 1)
+          }
+          const station = music.station
+          if (station !== undefined) raceHud.showRadio(radioTitles[station], volumes.music)
+        },
       },
       escape: () => {
         if (!options.hidden) {
@@ -1219,6 +1239,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           finishSceneTime = drive.activeTime
           phase = 'finish'
           pedals.hide()
+          closeRadio()
           ending = afterRace(race.result.outcome)
           if (race.result.outcome === 'engine') selectedGear = drive.gear
           else controls.clear()
@@ -1316,6 +1337,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         eligible = false
         drive.collisionGrace = 0
         car.group.visible = true
+        closeRadio()
         raceHud.hide()
         if (drive.flight.flying) rightCar()
         drive.pinned = 0
