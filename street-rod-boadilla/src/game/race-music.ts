@@ -1,4 +1,5 @@
-const musicLevel = .18
+// Compensate for Bad Times measuring 7.6 LU quieter than Magical Sound Shower.
+const stationLevels = [.18, .432, 0] as const
 const nextStation = [1, 2, 0] as const
 const trackIds = ['magical-sound-shower', 'bad-times'] as const
 const historyKey = 'srb-race-radio-last-track'
@@ -56,6 +57,10 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
     audio = source = gain = undefined
   }
 
+  function updateGain() {
+    if (gain && station !== undefined) gain.gain.value = stationLevels[station] * volume
+  }
+
   function stop() {
     station = playingContext = undefined
     releaseTrack()
@@ -78,7 +83,7 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
         return
       }
     }
-    gain.gain.value = musicLevel * volume
+    updateGain()
     if (track.paused) void track.play().catch(() => {})
   }
 
@@ -105,7 +110,7 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
     play,
     setVolume(level: number) {
       volume = Math.max(0, Math.min(1, level))
-      if (gain && audio && !audio.paused) gain.gain.value = musicLevel * volume
+      if (audio && !audio.paused) updateGain()
     },
     pause() {
       playingContext = undefined

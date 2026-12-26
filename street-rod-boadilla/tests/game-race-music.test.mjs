@@ -117,7 +117,8 @@ test('race music keeps its track through pause and alternates on starts without 
   for (const url of [badTimes, original, badTimes]) {
     music.start()
     music.play(context)
-    assert.deepEqual(playbacks.at(-1), { level: playbacks[0].level * .5, position: 0, url })
+    const level = url === badTimes ? .216 : .09
+    assert.deepEqual(playbacks.at(-1), { level, position: 0, url })
   }
   assert.deepEqual(draws, [])
   assert.equal(tracks.length, 4)
@@ -146,7 +147,7 @@ test('race radio cycles from the current track, releases Off, and starts each se
 
   music.start()
   music.play(context)
-  assert.equal(playbacks.at(-1).url, badTimes)
+  assert.deepEqual(playbacks.at(-1), { level: .432, position: 0, url: badTimes })
   const first = tracks[0]
   first.currentTime = 12
   assert.equal(music.cycle(), 2) // Off
@@ -161,9 +162,12 @@ test('race radio cycles from the current track, releases Off, and starts each se
   assert.deepEqual(playbacks.at(-1), { level: 0, position: 0, url: original })
   tracks[1].currentTime = 7
   music.setVolume(.5)
-  assert.equal(level.value, playbacks[0].level * .5)
+  assert.equal(level.value, .09)
   assert.equal(music.cycle(), 1) // Bad Times, from the beginning
-  assert.deepEqual(playbacks.at(-1), { level: playbacks[0].level * .5, position: 0, url: badTimes })
+  assert.deepEqual(playbacks.at(-1), { level: .216, position: 0, url: badTimes })
+  music.setVolume(.25)
+  assert.equal(level.value, .108)
+  music.setVolume(.5)
 
   music.pause()
   music.cycle() // Off
@@ -172,7 +176,7 @@ test('race radio cycles from the current track, releases Off, and starts each se
   assert.equal(disconnects(), 6)
   assert.ok(tracks.every(track => track.paused && track.url === undefined))
   music.play(context)
-  assert.deepEqual(playbacks.at(-1), { level: playbacks[0].level * .5, position: 0, url: original })
+  assert.deepEqual(playbacks.at(-1), { level: .09, position: 0, url: original })
   tracks[3].currentTime = 4
   music.pause()
   music.play(context)
@@ -193,7 +197,7 @@ test('race radio cycles from the current track, releases Off, and starts each se
   music.cycle() // Changing from a paused Off still waits for play.
   assert.equal(tracks.length, 4)
   music.play(context)
-  assert.deepEqual(playbacks.at(-1), { level: playbacks[0].level * .5, position: 0, url: original })
+  assert.deepEqual(playbacks.at(-1), { level: .09, position: 0, url: original })
   assert.equal(draws, 1)
 })
 
