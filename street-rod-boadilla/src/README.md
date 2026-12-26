@@ -18,7 +18,7 @@ The [local timing client](game/dev/capture-lap.ts) checks for an [unlimited cali
 
 The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). The [race HUD](game/race-hud.ts) shows the [piston supplied by the maintainer](game/angry-broken-piston.png) once the failure starts. The [powertrain](game/dynamics.ts) preserves the cause through delayed shutdowns. See the [acceleration measurements](../.agents/investigations/shift-01.md).
 
-The [pedal hints](game/pedal-hints.ts) pair the controls with [animated pedals](game/pedal-hints.css). After the finish the [return drive](game/home-drive.ts) follows the road back to the original bay.
+The [pullout hints](game/pedal-hints.ts) pair the controls with [animated pedals and a radio dial](game/pedal-hints.css). The [race HUD](game/race-hud.ts) briefly shows the new song or **Radio Off** below the map. After the finish the [return drive](game/home-drive.ts) follows the road back to the original bay.
 
 The [track limits](game/track-limits.ts) measure excursions from each road edge, time consecutive distance violations separately from the warning and prepare turn warnings from the route geometry. Track 2's second bend has a 25 m maximum cue look-ahead so its arrow appears close to the curve.
 

@@ -1,9 +1,11 @@
 .srb-pedals {
+  --pedal-width: min(24rem, 42vw, 52vh);
+  --pedal-right: calc(50% - var(--pedal-width) / 2);
+  --dial-edge: calc(max(1.1rem, env(safe-area-inset-left)) + var(--cluster-size) + .45rem);
   position: absolute;
   bottom: max(1.05rem, env(safe-area-inset-bottom));
-  left: 50%;
-  width: min(24rem, 42vw, 52vh);
-  translate: -50% 0;
+  right: var(--pedal-right);
+  width: min(var(--pedal-width) * 484 / 338, 100% - var(--dial-edge) - var(--pedal-right));
   filter: drop-shadow(0 .24rem .4rem #030a13a3);
   animation: srb-pedals-in .3s ease-out both;
   user-select: none;
@@ -11,6 +13,8 @@
 }
 
 .srb-pedals svg { display: block; width: 100%; }
+.srb-radio-hint { color: #a8c8ff; --delay: -.68s; }
+.srb-radio-dial { transform-origin: 84px 37px; animation-name: srb-radio-tune; }
 .srb-clutch { color: #83fbe5; --delay: 0s; }
 .srb-accelerator { color: #ffd178; --delay: -1.35s; }
 .srb-pedal-arm {
@@ -25,7 +29,7 @@
   transform-origin: 9px 22px;
   animation-name: srb-mouse-down;
 }
-.srb-pedals :is(.srb-pedal-arm, .srb-pulse, .srb-contact, .srb-key, .srb-key-face, .srb-mouse-left) {
+.srb-pedals :is(.srb-radio-dial, .srb-pedal-arm, .srb-pulse, .srb-contact, .srb-key, .srb-key-face, .srb-mouse-left) {
   animation-duration: 2.7s;
   animation-iteration-count: infinite;
   animation-delay: var(--delay, 0s);
@@ -34,6 +38,10 @@
 
 @keyframes srb-pedals-in {
   from { opacity: 0; transform: translateY(12%); }
+}
+@keyframes srb-radio-tune {
+  0%, 9%, 46%, 100% { transform: none; }
+  20%, 35% { transform: rotate(23deg); }
 }
 @keyframes srb-press-pedal {
   0%, 9%, 46%, 100% { transform: none; }
@@ -62,10 +70,8 @@
 
 @media (max-aspect-ratio: 4/3), (max-width: 650px) {
   .srb-pedals {
-    width: min(45vw, 48vh);
-    left: auto;
-    right: max(.85rem, env(safe-area-inset-right));
-    translate: none;
+    --pedal-width: min(45vw, 48vh);
+    --pedal-right: max(.85rem, env(safe-area-inset-right));
   }
 }
 

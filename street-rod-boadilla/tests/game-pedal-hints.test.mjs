@@ -2,12 +2,16 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { pedalHints } from '../src/game/pedal-hints.ts'
 
-test('show both pedals during pullout, dismiss on the first new key and rearm for the next race', () => {
+test('show the radio and both pedals during pullout, dismiss on the first new key and rearm for the next race', () => {
   const keys = new EventTarget()
   const owner = new AbortController()
   const root = { ownerDocument: { createElement: () => ({}) }, append(node) { this.hints = node } }
   const hints = pedalHints(root, keys, owner.signal)
   const { innerHTML } = root.hints
+  assert.match(innerHTML, /Q Radio/)
+  assert.ok(innerHTML.indexOf('srb-radio-hand') < innerHTML.indexOf('class="srb-clutch"'))
+  assert.match(innerHTML, /class="srb-radio-hand"/)
+  assert.match(innerHTML, /class="srb-radio-dial"/)
   assert.match(innerHTML, /clutch/)
   assert.match(innerHTML, /mouse-left/)
   assert.match(innerHTML, /accelerator/)

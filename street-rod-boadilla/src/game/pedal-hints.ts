@@ -4,7 +4,7 @@ export function pedalHints(root: HTMLElement, keys: EventTarget, signal: AbortSi
   hints.className = 'srb-pedals'
   hints.hidden = true
   hints.innerHTML = `
-    <svg viewBox="0 0 338 100" role="img" aria-label="Hold the left mouse button for the clutch. Press W to accelerate.">
+    <svg viewBox="0 0 484 100" role="img" aria-label="Q Radio. Hold the left mouse button for the clutch. Press W to accelerate.">
       <defs>
         <linearGradient id="pedal-steel" x2="1" y2=".38">
           <stop stop-color="#f8ffff"/><stop offset=".27" stop-color="#97afbf"/>
@@ -23,7 +23,35 @@ export function pedalHints(root: HTMLElement, keys: EventTarget, signal: AbortSi
           <path class="srb-pulse" d="M73 53H93" stroke="currentColor" stroke-width="2"/>
         </g>
       </defs>
-      <g class="srb-clutch">
+      <g class="srb-radio-hint">
+        <path d="M12 9H137L127 91H2Z" fill="url(#pedal-panel)" stroke="#bce9ff45"/>
+        <path d="M12 9H61M105 91H127" stroke="currentColor" stroke-width="2.5"/>
+        <rect x="19" y="18" width="92" height="39" rx="6" fill="#101b27" stroke="#7c95a5"/>
+        <rect x="26" y="24" width="40" height="10" rx="2" fill="#0b1520" stroke="#496874"/>
+        <path d="M32 29H60" stroke="#a9bfd5" stroke-dasharray="2 3"/>
+        <path d="M50 25V33" stroke="currentColor" stroke-width="2"/>
+        <path d="M28 41H63M28 47H55" stroke="#546a7a" stroke-width="3" stroke-linecap="round"/>
+        <g class="srb-radio-dial">
+          <circle cx="84" cy="37" r="15" fill="url(#pedal-steel)" stroke="#07111b" stroke-width="2"/>
+          <circle cx="84" cy="37" r="11.5" fill="#233441" stroke="#d5e3ec" stroke-dasharray="1 2"/>
+          <path d="M84 28V32" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
+        </g>
+        <path d="M74 20Q82 15 91 19M91 15L94 20L89 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <g class="srb-radio-hand" stroke="#101b27" stroke-width="1.8" stroke-linejoin="round">
+          <path d="M117 55L109 60L103 55C97 55 94 51 89 48L82 44C79 42 81 38 84 39L92 42L89 35C88 32 91 30 93 32L97 37C98 34 102 35 103 38C105 36 108 39 108 42C112 42 113 46 113 50Z" fill="#b9d2de"/>
+          <path d="M97 37L100 42M103 38L105 43M91 48L97 51" fill="none" stroke="#627e91" stroke-linecap="round"/>
+          <path d="M113 50L124 55L115 65L107 58Z" fill="#2b4356"/>
+          <path d="M113 52L109 57" fill="none" stroke="currentColor"/>
+        </g>
+        <rect x="25" y="62" width="30" height="23" rx="5" fill="#07111b" stroke="#a2bac5"/>
+        <g class="srb-key">
+          <rect x="25" y="56" width="30" height="23" rx="5" fill="#15242f" stroke="currentColor" stroke-width="1.5"/>
+          <rect class="srb-key-face" x="27" y="58" width="26" height="19" rx="3" fill="#eef4fa"/>
+          <text x="40" y="74" text-anchor="middle" font-family="Bahnschrift, system-ui, sans-serif" font-weight="850" font-size="18" fill="#07111b">Q</text>
+        </g>
+        <text x="62" y="75" font-family="Bahnschrift, system-ui, sans-serif" font-weight="850" font-size="21" fill="#f3fbff">Radio</text>
+      </g>
+      <g class="srb-clutch" transform="translate(146 0)">
         <use href="#pedal-pair"/>
         <g class="srb-pedal-arm">
           <path d="M51 18L44 58" stroke="#07111b" stroke-width="12"/>
@@ -43,7 +71,7 @@ export function pedalHints(root: HTMLElement, keys: EventTarget, signal: AbortSi
           <path class="srb-contact" d="M-5 5L-10 2M0 0L-3 -6M7 -4L6 -10" stroke="currentColor" stroke-width="2.7" stroke-linecap="round"/>
         </g>
       </g>
-      <g class="srb-accelerator" transform="translate(174 0)">
+      <g class="srb-accelerator" transform="translate(320 0)">
         <use href="#pedal-pair"/>
         <g class="srb-pedal-arm">
           <g transform="skewX(-7) translate(7 0)">

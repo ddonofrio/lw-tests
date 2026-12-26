@@ -141,15 +141,46 @@
 
 .srb-race-drain-fill { height: 100%; background: currentColor; transform-origin: left center; }
 
-.srb-race-live-map {
+.srb-race-map-area {
   position: absolute;
   top: calc(var(--race-top) + .75rem);
   right: max(.45rem, env(safe-area-inset-right));
   width: clamp(13rem, min(32vw, 52vh), 24rem);
+}
+
+.srb-race-live-map {
+  display: block;
+  width: 100%;
   overflow: visible;
   height: auto;
   filter: drop-shadow(0 1px 2px #07111b99);
 }
+
+.srb-race-radio {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .4rem;
+  margin: .15rem .2rem 0 auto;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: calc(100% - .4rem);
+  padding: .24rem .5rem;
+  opacity: 0;
+  border: 1px solid #a8c8ff59;
+  border-right: .15rem solid #a8c8ff;
+  border-radius: .2rem;
+  background: linear-gradient(110deg, #192d3ef2, #07111bf7);
+  font-size: clamp(.75rem, 1.15vw, .95rem);
+  font-weight: 750;
+  line-height: 1.15;
+  box-shadow: 0 .15rem .35rem #030a13a3;
+}
+
+.srb-race-radio[data-visible='true'] { opacity: 1; }
+.srb-race-radio-title { min-width: 0; overflow-wrap: anywhere; }
+.srb-race-radio-notes { flex: none; width: 1em; height: 1em; color: #a8c8ff; }
+.srb-race-radio[data-playing='false'] .srb-race-radio-notes { display: none; }
 
 .srb-race-live-map :is(.srb-race-route, .srb-race-route-edge) {
   vector-effect: non-scaling-stroke;
@@ -499,7 +530,7 @@
 
 @media (max-width: 690px) {
   .srb-race-timers { left: 44%; font-size: clamp(10px, 3.4vw, 13px); }
-  .srb-race-live-map { top: calc(var(--race-top) + 2.85rem); width: min(42vw, 12.5rem); }
+  .srb-race-map-area { top: calc(var(--race-top) + 2.85rem); width: min(42vw, 12.5rem); }
   .srb-race-notice { top: 39%; }
   .srb-race-notice:has([data-kind='checkpoint']),
   .srb-race-turn { top: 32%; }
@@ -509,7 +540,7 @@
 }
 
 @media (max-height: 420px) {
-  .srb-race-live-map { width: min(43vw, 50vh); }
+  .srb-race-map-area { width: min(43vw, 50vh); }
   .srb-race-notice { top: 45%; }
   .srb-race-notice:has([data-kind='checkpoint']),
   .srb-race-turn { top: 24%; }

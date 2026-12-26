@@ -29,6 +29,7 @@ const svgNamespace = 'http://www.w3.org/2000/svg'
 const checkpointNoticeSeconds = 1.05
 const turnNoticeSeconds = 1.5
 const shiftNoticeMilliseconds = 1120
+const radioNoticeMilliseconds = 2500
 
 function html<Tag extends keyof HTMLElementTagNameMap>(tag: Tag, name: string, text?: string) {
   const element = document.createElement(tag)
@@ -241,7 +242,19 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   piston.decoding = 'async'
   piston.alt = ''
   piston.src = new URL('./angry-broken-piston.png', import.meta.url).href
-  live.append(timers, outline.map, notice, turn)
+
+  const mapArea = html('div', 'map-area')
+  const radio = html('div', 'radio')
+  radio.dataset.visible = 'false'
+  radio.setAttribute('role', 'status')
+  const radioTitle = html('span', 'radio-title')
+  const notes = svg('svg', 'radio-notes', { viewBox: '0 0 24 24', 'aria-hidden': 'true' })
+  notes.append(svg('path', 'radio-note-shape', {
+    d: 'M8 5l13-3v14a4 3 0 1 1-2-2.6V7L10 9v10a4 3 0 1 1-2-2.6Z', fill: 'currentColor',
+  }))
+  radio.append(notes, radioTitle)
+  mapArea.append(outline.map, radio)
+  live.append(timers, mapArea, notice, turn)
 
   const report = html('section', 'results')
   const resultTitle = html('h2', 'result-title')
@@ -261,6 +274,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   let tally: ReturnType<typeof tallyResults> | undefined
   let scores: ReturnType<typeof scoreShow> | undefined
   let shiftTimer: ReturnType<typeof setTimeout> | undefined
+  let radioTimer: ReturnType<typeof setTimeout> | undefined
   let checkpoint = 0, checkpointUntil = 0, turnUntil = 0
   let lastTurn: RaceFrame['turn']
   let noticeText = ''
@@ -269,6 +283,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   setState('hidden')
 
   function setState(state: 'hidden' | 'driving' | 'brokenShift' | 'results') {
+    if (state !== 'driving') clearRadio()
     if (hud.dataset.state === state) return
     if (state !== 'driving') clearShiftFeedback()
     hud.dataset.state = state
@@ -286,6 +301,13 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     clearTimeout(shiftTimer)
     shiftFeedback.replaceChildren(content)
     shiftTimer = setTimeout(clearShiftFeedback, shiftNoticeMilliseconds)
+  }
+
+  function clearRadio() {
+    clearTimeout(radioTimer)
+    radioTimer = undefined
+    radio.dataset.visible = 'false'
+    radioTitle.textContent = ''
   }
 
   function showNotice(text: string, kind?: 'count' | 'go' | 'checkpoint' | 'outside') {
@@ -316,7 +338,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (next === track) return
       track = next
       outline = liveMap(next)
-      live.replaceChildren(timers, outline.map, notice, turn)
+      mapArea.replaceChildren(outline.map, radio)
       previousX = previousZ = previousHeading = undefined
       hide()
     },
@@ -365,6 +387,15 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       if (direction && turn.dataset.direction !== direction) turn.dataset.direction = direction
       const visible = String(!!direction && frame.elapsed >= checkpointUntil)
       if (turn.dataset.visible !== visible) turn.dataset.visible = visible
+    },
+
+    clearRadio,
+    showRadio(title: string | null) {
+      clearTimeout(radioTimer)
+      radioTitle.textContent = title ?? 'Radio Off'
+      radio.dataset.playing = String(title !== null)
+      radio.dataset.visible = 'true'
+      radioTimer = setTimeout(clearRadio, radioNoticeMilliseconds)
     },
 
     clearShift: clearShiftFeedback,
