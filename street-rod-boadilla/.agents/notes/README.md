@@ -259,3 +259,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Remove two carried-through texture stains on Calvo Sotelo](2026-12-26-track-2-calvo-asphalt-finish.md)
 - [Consolidate the Calvo Sotelo scenery handoff](2026-12-26-track-2-calvo-sotelo.md)
 - [Repaint the shared start garage](2026-12-26-garage-parking-paint.md)
+- [Interpolate predicted rivals on the player clock](2026-12-26-rival-interpolation.md)
+- [Train a Track 2 Mini against a second Mini](2026-12-26-mini-duel.md)

@@ -93,7 +93,9 @@ for (const track of ['track-1-v1-draft', 'track-2']) test(track + ' AI drivers l
   if (track === 'track-2') {
     const { default: models } = await import('../src/game/ai/models/track-2-packs.json', { with: { type: 'json' } })
     for (const { count, total } of models) {
+      // One bot with two human slots still uses the original pack model.
       const pack = count === 6 ? players.map(p => ({ ...p, ai: true, car: 'mini' })) : players.slice(0, count + 1)
+      if (count === 1) pack.push({ id: 'guest', car: 'mini' })
       const trial = startGrid(town, pack, 0)
       trial.advance(90000)
       const runs = trial.snapshot().map(p => p.result)

@@ -35,7 +35,7 @@ export function raceRivals(scene: Scene, ground: Drive['ground'], course: Course
     scene.add(vehicle.group)
     const pose: RivalPose = { id, car, x: point[0], z: point[1], y: ground(...point), heading,
       vx: 0, vz: 0, steering: 0, speed: 0, grace: false }
-    const prediction = ai ? predictDriver({ ...world, ground, course }, room.track, id, index, count) : undefined
+    const prediction = ai ? predictDriver({ ...world, ground, course }, room.track, id, index, count, room.players.length) : undefined
     return [{ vehicle, figure, approach, pose, prediction, from: { ...pose }, distance: 0, received: 0, finished: false }]
   })
   const solid: RivalPose[] = []
@@ -91,7 +91,7 @@ export function raceRivals(scene: Scene, ground: Drive['ground'], course: Course
       move(performance.now(), drive)
       collideRivals(drive, solid, dt)
     },
-    draw(seconds: number, gridProgress?: number) {
+    draw(seconds: number, gridProgress?: number, fraction = 1) {
       for (const other of others) {
         const { vehicle, pose } = other
         vehicle.group.visible = !other.finished && (!other.received || performance.now() - other.received < 2200)
@@ -100,6 +100,9 @@ export function raceRivals(scene: Scene, ground: Drive['ground'], course: Course
           const { point, forward, distance } = other.approach.sample(gridProgress)
           vehicle.move(point, forward, distance - other.distance, 0)
           other.distance = distance
+        } else if (other.prediction) {
+          other.prediction.render(vehicle, fraction)
+          if (pose.grace) vehicle.group.visible = Math.floor(performance.now() / 120) % 2 === 0
         } else {
           const dx = Math.cos(pose.heading), dz = Math.sin(pose.heading)
           vehicle.move([pose.x, pose.z], [dx, dz], (pose.vx * dx + pose.vz * dz) * seconds, pose.steering)

@@ -4,9 +4,21 @@
 
 ## Multiplayer
 
-The [grid simulation](../../game/ai-grid.mjs) loads the same course, timing gates, terrain, contact physics and road limits as a race. A [worker](../../game/ai-worker.mjs) runs fixed 120 Hz steps in batches and sends corrections every 200 ms. Each browser runs a [local driver](../../src/game/ai/pack-prediction.ts) between corrections. It rejects old updates, eases small discrepancies over 65 ms and resets large differences and recoveries. See [server setup](../game-serving.md#multiplayer) for the UDP transport and HTTP fallback.
+The [grid simulation](../../game/ai-grid.mjs) loads the same course, timing gates, terrain, contact physics and road limits as a race. A [worker](../../game/ai-worker.mjs) runs fixed 120 Hz steps in batches and sends corrections every 200 ms. Each browser runs a [local driver](../../src/game/ai/pack-prediction.ts) between corrections. See [server setup](../game-serving.md#multiplayer) for the UDP transport and HTTP fallback.
+
+The browser compares each update with the matching tick in a 64-pose history. It rejects stale updates and corrects position above 14 cm until the error falls below 3.5 cm. Heading and velocity have their own thresholds. Physics accepts the correction immediately. Critically damped offsets preserve the visible position, heading and velocity while the error decays. A rejoin or major divergence resets the pose. The player and AI share the same render fraction, including suspension and wheels. See Glenn Fiedler on [fixed steps](https://gafferongames.com/post/fix_your_timestep/) and [state synchronization](https://gafferongames.com/post/state_synchronization/).
 
 The [pack driver](../../src/game/ai/pack-driver.ts) reads the current line, grip, speed and other cars on every tick. It can leave its line to pass, cover an approaching rival or brake behind traffic. It shifts in the Mini's perfect window and aims for the same downshift band as the player's shift judge. A grounded, drivable car that spins after contact can rejoin after 0.35 s. A stalled car gets 0.65 s. The rejoin places it two metres back along the route with temporary collision grace. A wreck still ends the race.
+
+### Train a Mini duel
+
+The [model selector](../../src/game/ai/pack-model.ts) loads the [duel winner](../../src/game/ai/models/track-2-duel.json) for one bot and one human on Track 2. A second human or bot restores the pack model. The AI launches straight, picks a passing side based on closing speed and lateral separation, checks the road width up to 16 m ahead and brakes later during a pass. It holds its side until the other car falls behind or pulls away. Both simulations use the same controller.
+
+Run these commands from the game directory.
+
+1. `node tools/ai/train-duel.mjs 18 135` searches 135 candidates with seed 18. The [trainer](../../tools/ai/train-duel.mjs) keeps fast sectors, penalizes contact and recovery and writes the best twelve complete runs to `.tmp/duel-18.json`.
+2. `node tools/ai/refine-duel.mjs 87 100 .tmp/duel-18.json` tunes the first sector against six launches. Omit the file to start with the installed model. The [refiner](../../tools/ai/refine-duel.mjs) compares the three finalists with the installed model over 14 full races and writes `.tmp/refined-duel-87.json`. Check the first row's model and runs before copying its model to the game.
+3. `node tools/ai/refine-duel.mjs` replays the installed policy alone against the 14 scenarios. Each [duel](../../tools/ai/duel.mjs) puts another Mini on pole with normal collisions, sector deadlines and sampled telemetry. Seven profiles vary speed, line, packet delay or reaction time. Each runs with regular steering and again with a straight launch and optimized shifting. A pass requires pulling 4.5 m ahead while still within 18 m. A slower opponent can time out after the pass.
 
 ### Train packs
 

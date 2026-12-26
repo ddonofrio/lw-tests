@@ -17,12 +17,12 @@ function measure(track: Road) {
 }
 const roads = new WeakMap<Road, ReturnType<typeof measure>>()
 
-export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: Pick<SectorModel, 'sectors'>): (drive: Drive, passing?: number) => Frame {
+export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: Pick<SectorModel, 'sectors'>): (drive: Drive, passing?: number, lateBrake?: number) => Frame {
   const road = roads.get(track) ?? measure(track)
   roads.set(track, road)
   const { route, radii } = road
   let hint: Hint | undefined, sector = -1
-  return (drive, passing = 0) => {
+  return (drive, passing = 0, lateBrake = 0) => {
     const [look, base, damping, dead, lateral, braking, lead, rpm, line] = model.sectors[drive.checkpoint]
     const offset = line + passing
     const { point, gear, forwardSpeed: speed } = drive
@@ -41,7 +41,7 @@ export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: Pic
     const cornering = drive.model === 'torino' ? lateral * .94 : lateral
     const curve = radii[branch]
     for (let m = Math.floor(distance); m < curve.length && m < distance + 180; m += 2) {
-      limit = Math.min(limit, cornering * curve[m] + 2 * braking * Math.max(0, m - distance - lead))
+      limit = Math.min(limit, cornering * curve[m] + 2 * braking * Math.max(0, m - distance - lead + lateBrake))
     }
     const desired = Math.sqrt(limit)
     const frame: Frame = { ...idleFrame, steer: error > dead ? 1 : error < -dead ? -1 : 0,

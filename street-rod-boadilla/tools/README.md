@@ -4,6 +4,7 @@ Run the commands from the project directory after following the [development set
 
 ## Race tracks
 
+- [Train a Mini duel](../docs/architecture/ai-driver.md#train-a-mini-duel) with [train-duel.mjs](ai/train-duel.mjs) and compare full races with [refine-duel.mjs](ai/refine-duel.mjs).
 - [Train packs of one to six Minis](../docs/architecture/ai-driver.md#train-packs) with [train-grid.mjs](ai/train-grid.mjs). Each candidate competes on Track 2 with collisions and timed gates.
 
 - [Train Sector best](../docs/architecture/ai-driver.md#train-sector-best) with [train-sectors.mjs](ai/train-sectors.mjs). The trainer searches one sector at a time and checks the full lap with the competition gates and road limits before writing a candidate for the Lab driver and ghost.

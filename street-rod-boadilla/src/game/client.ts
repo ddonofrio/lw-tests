@@ -1198,7 +1198,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         pump()
         if (paused) return
         showCar(race.result ? 1 : simulation.fraction)
-        rivals?.draw(seconds)
+        rivals?.draw(seconds, undefined, race.result ? 1 : simulation.fraction)
         car.group.visible = !!race.result || reducedMotion.matches || recoveryVisible(drive.collisionGrace)
         emitExhaust(drive.vx, drive.vz, seconds)
         renderDrive(seconds, shaking, real, simulation.fraction)
