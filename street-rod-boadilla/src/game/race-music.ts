@@ -1,14 +1,33 @@
 const musicLevel = .18
 const nextStation = [1, 2, 0] as const
+const trackIds = ['magical-sound-shower', 'bad-times'] as const
+const historyKey = 'srb-race-radio-last-track'
+type Track = 0 | 1
+
+function readLastTrack(): Track | undefined {
+  try {
+    const saved = window.localStorage.getItem(historyKey)
+    if (saved === trackIds[0]) return 0
+    if (saved === trackIds[1]) return 1
+  } catch {
+    // Storage may be unavailable; keep track of selections for this session.
+  }
+}
 
 export function raceMusic(urls: readonly [string, string], signal: AbortSignal, random = Math.random) {
   const stations = [...urls, undefined] as const
-  let station: 0 | 1 | 2 | undefined
+  let lastTrack = readLastTrack()
+  let station: Track | 2 | undefined
   let playingContext: AudioContext | undefined
   let audio: HTMLAudioElement | undefined
   let source: MediaElementAudioSourceNode | undefined
   let gain: GainNode | undefined
   let volume = 1
+
+  function remember(track: Track) {
+    lastTrack = track
+    try { window.localStorage.setItem(historyKey, trackIds[track]) } catch {}
+  }
 
   function prepare() {
     const url = station === undefined ? undefined : stations[station]
@@ -69,12 +88,17 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
     start() {
       if (signal.aborted) return
       stop()
-      station = random() < .5 ? 0 : 1
+      let track: Track
+      if (lastTrack === undefined) track = random() < .5 ? 0 : 1
+      else track = lastTrack === 0 ? 1 : 0
+      station = track
+      remember(track)
     },
     cycle() {
       if (station === undefined) return
       releaseTrack()
       station = nextStation[station]
+      if (station !== 2) remember(station)
       play(playingContext)
       return station
     },

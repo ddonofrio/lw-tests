@@ -45,11 +45,24 @@ function mockPlayback(t) {
   }
 }
 
-test('race music draws once per run and keeps the same track through pause and volume changes', async t => {
+function mockStorage(t, open) {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'window')
+  Object.defineProperty(globalThis, 'window', {
+    configurable: true,
+    value: { get localStorage() { return open() } },
+  })
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'window', original)
+    else delete globalThis.window
+  })
+}
+
+test('race music keeps its track through pause and alternates on starts without storage', async t => {
   const { owner, context, level, tracks, playbacks, setBlocked, disconnects } = mockPlayback(t)
+  mockStorage(t, () => { throw new Error('Storage access denied') })
   const original = 'magical-sound-shower-cover.mp3'
   const badTimes = 'bad-times-cover.mp3'
-  const draws = [0, .499, .5, .999]
+  const draws = [.499]
   t.mock.method(Math, 'random', () => {
     assert.ok(draws.length > 0, 'unexpected extra draw')
     return draws.shift()
@@ -57,10 +70,10 @@ test('race music draws once per run and keeps the same track through pause and v
   const music = raceMusic([original, badTimes], owner.signal)
   music.play(context)
   assert.deepEqual(tracks, [])
-  assert.equal(draws.length, 4)
+  assert.equal(draws.length, 1)
   music.start()
   music.play(undefined)
-  assert.equal(draws.length, 3)
+  assert.equal(draws.length, 0)
   assert.deepEqual(playbacks, [])
 
   setBlocked(true)
@@ -91,7 +104,7 @@ test('race music draws once per run and keeps the same track through pause and v
   assert.equal(level.value, 0)
   music.setVolume(.5)
   assert.equal(level.value, playbacks[0].level * .5)
-  assert.equal(draws.length, 3)
+  assert.equal(draws.length, 0)
 
   music.stop()
   assert.equal(audio.paused, true)
@@ -101,8 +114,7 @@ test('race music draws once per run and keeps the same track through pause and v
   assert.equal(tracks.length, 1)
   assert.equal(disconnects(), 2)
 
-  // Every new run, including a retry, makes an independent draw.
-  for (const url of [original, badTimes, badTimes]) {
+  for (const url of [badTimes, original, badTimes]) {
     music.start()
     music.play(context)
     assert.deepEqual(playbacks.at(-1), { level: playbacks[0].level * .5, position: 0, url })
@@ -174,7 +186,7 @@ test('race radio cycles from the current track, releases Off, and starts each se
   assert.equal(disconnects(), 8)
 
   music.start()
-  music.cycle() // Select Off before playback is available.
+  assert.equal(music.cycle(), 2) // Select Off before playback is available.
   music.play(context)
   assert.equal(tracks.length, 4)
   music.pause()
@@ -182,5 +194,51 @@ test('race radio cycles from the current track, releases Off, and starts each se
   assert.equal(tracks.length, 4)
   music.play(context)
   assert.deepEqual(playbacks.at(-1), { level: playbacks[0].level * .5, position: 0, url: original })
-  assert.equal(draws, 2)
+  assert.equal(draws, 1)
+})
+
+test('race music remembers the last selected track across reloads, including Q and Radio Off', t => {
+  const { owner, context, playbacks } = mockPlayback(t)
+  const key = 'srb-race-radio-last-track'
+  const values = new Map([[key, 'off']])
+  mockStorage(t, () => ({
+    getItem: key => values.get(key),
+    setItem: (key, value) => values.set(key, value),
+  }))
+
+  const urls = ['magical-sound-shower-cover.mp3', 'bad-times-cover.mp3']
+  const music = raceMusic(urls, owner.signal, () => .499)
+  music.start()
+  music.play(context)
+  assert.equal(playbacks.at(-1).url, urls[0])
+  assert.equal(values.get(key), 'magical-sound-shower')
+  assert.equal(music.cycle(), 1)
+  assert.equal(values.get(key), 'bad-times')
+  assert.equal(music.cycle(), 2)
+  assert.equal(values.get(key), 'bad-times')
+  music.stop()
+
+  const reloaded = raceMusic(urls, owner.signal, () => assert.fail('storage should replace the draw'))
+  for (const url of [urls[0], urls[1], urls[0]]) {
+    reloaded.start()
+    reloaded.play(context)
+    assert.equal(playbacks.at(-1).url, url)
+  }
+})
+
+test('race music keeps using memory when storage writes fail', t => {
+  const { owner, context, playbacks } = mockPlayback(t)
+  mockStorage(t, () => ({
+    getItem: () => 'magical-sound-shower',
+    setItem: () => { throw new Error('Storage quota exceeded') },
+  }))
+
+  const urls = ['magical-sound-shower-cover.mp3', 'bad-times-cover.mp3']
+  const music = raceMusic(urls, owner.signal, () => assert.fail('the stored track should seed memory'))
+  for (const url of [urls[1], urls[0], urls[1]]) {
+    music.start()
+    music.play(context)
+    assert.equal(playbacks.at(-1).url, url)
+    music.stop()
+  }
 })
