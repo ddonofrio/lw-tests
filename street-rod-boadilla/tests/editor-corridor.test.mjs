@@ -126,6 +126,7 @@ test('six garage bays follow the parked cars and stay on the parking apron', () 
     return right - left < .16 && front - back > 1.5
   }).sort((a, b) => bounds(a, 0)[0] - bounds(b, 0)[0])
   assert.equal(dividers.length, 7, 'six bays need seven parallel dividers')
+  assert.equal(paint.length, dividers.length, 'leave the kerb side unpainted for bumper and gate clearance')
   const positions = dividers.map(polygon => {
     const [left, right] = bounds(polygon, 0)
     const [back, front] = bounds(polygon, 1)
@@ -144,7 +145,6 @@ test('six garage bays follow the parked cars and stay on the parking apron', () 
     assert.ok(Math.abs(depth - (left.front + right.front) / 2 + 2.9) < .02)
   }
   assert.ok(positions.at(-1).across < 15.4, 'leave the far end of the apron free')
-  assert.equal(paint.length, 8, 'keep only the dividers and rear stripe on this apron')
 
   const toMap = ([across, depth]) => [originX - fz * across + fx * depth, originZ + fx * across + fz * depth]
   for (const polygon of paint) {
