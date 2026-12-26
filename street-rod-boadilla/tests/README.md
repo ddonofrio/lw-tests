@@ -28,7 +28,7 @@ The [catalogue](game-catalogue.test.mjs) checks the two clocks, spare seconds an
 
 The [track suite](track.test.mjs) checks direction recovery from street picks, start and finish, checkpoints, arrow height on sloping roads and editor cleanup. It also checks directed branches and checks the street sections of the first track against the saved selection and its finish against the Palace crossing paint.
 
-The [corridor suite](editor-corridor.test.mjs) checks the Nacedero bridge elevation, road and lane continuity, paint containment and terrain conformity, island lamp positions, flag motion, kerb openings, targeted paint removal, block and green paving, blue parking markings, custom roof finishes, tile atlas selection, removal of conflicting furniture and the replacement batches against the bundled building meshes.
+The [corridor suite](editor-corridor.test.mjs) checks the Nacedero bridge elevation, road and lane continuity, paint containment and terrain conformity, the six garage bays against the car centres and garden entrance, island lamp positions, flag motion, kerb openings, targeted paint removal, block and green paving, blue parking markings, custom roof finishes, tile atlas selection, removal of conflicting furniture and the replacement batches against the bundled building meshes.
 
 The Track 2 scenery suites check [3D tree coverage and preserved placement](editor-track-trees.test.mjs), [Casco paving joins, frontage and path clearance](editor-casco-park.test.mjs), [start and finish planting, verge clearance and overlook seats](editor-track-2-bookends.test.mjs), and the [roundabout fountain's footprint, level water, batching and animated spray](editor-roundabout-fountain.test.mjs).
 

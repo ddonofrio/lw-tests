@@ -104,6 +104,66 @@ test('all painted corners land on asphalt, including both roundabout exits', () 
   }
 })
 
+test('six garage bays follow the parked cars and stay on the parking apron', () => {
+  const { tracks } = JSON.parse(readFileSync('public/tracks/index.json', 'utf8'))
+  const { bays, forward } = tracks[0].garage
+  assert.deepEqual(tracks[1].garage, tracks[0].garage)
+  const [fx, fz] = forward.map(component => component / Math.hypot(...forward))
+  const [originX, originZ] = bays[0].point
+  const project = ([x, z]) => {
+    const dx = x - originX, dz = z - originZ
+    return [-fz * dx + fx * dz, fx * dx + fz * dz]
+  }
+  const paint = traced.paint.map(polygon => polygon.map(project)).filter(polygon =>
+    polygon.every(([across, depth]) => across > -5.3 && across < 21 && depth + .48 * across < 3.5 && depth > -13))
+  const bounds = (polygon, axis) => {
+    const values = polygon.map(point => point[axis])
+    return [Math.min(...values), Math.max(...values)]
+  }
+  const dividers = paint.filter(polygon => {
+    const [left, right] = bounds(polygon, 0)
+    const [back, front] = bounds(polygon, 1)
+    return right - left < .16 && front - back > 1.5
+  }).sort((a, b) => bounds(a, 0)[0] - bounds(b, 0)[0])
+  assert.equal(dividers.length, 7, 'six bays need seven parallel dividers')
+  assert.equal(paint.length, dividers.length, 'leave the kerb side unpainted for bumper and gate clearance')
+  const positions = dividers.map(polygon => {
+    const [left, right] = bounds(polygon, 0)
+    const [back, front] = bounds(polygon, 1)
+    assert.ok(Math.abs(right - left - .15) < .002, 'retain the parking paint width')
+    return { across: (left + right) / 2, back, front }
+  })
+  const pitch = (project(bays[1].point)[0] - project(bays[2].point)[0]) / 2
+  for (const [i, divider] of positions.entries()) {
+    assert.ok(i === 0 || Math.abs(divider.front - divider.back - 5.8) < .002)
+    assert.ok(i === 0 || Math.abs(divider.across - positions[i - 1].across - pitch) < .002)
+  }
+  const parked = bays.map(({ point }) => project(point)).sort(([a], [b]) => a - b)
+  for (const [i, [across, depth]] of parked.entries()) {
+    const [left, right] = positions.slice(i, i + 2)
+    assert.ok(Math.abs(across - (left.across + right.across) / 2) < .05)
+    assert.ok(Math.abs(depth - (left.front + right.front) / 2 + 2.9) < .02)
+  }
+  assert.ok(positions.at(-1).across < 15.4, 'leave the far end of the apron free')
+
+  const toMap = ([across, depth]) => [originX - fz * across + fx * depth, originZ + fx * across + fz * depth]
+  for (const polygon of paint) {
+    for (const [i, [a, d]] of polygon.entries()) {
+      const [b, e] = polygon[(i + 1) % polygon.length]
+      const samples = Math.ceil(Math.hypot(b - a, e - d) / .1)
+      for (let sample = 0; sample <= samples; sample++) {
+        const t = sample / samples
+        const [x, z] = toMap([a + (b - a) * t, d + (e - d) * t])
+        assert.equal(corridorSurfaceAt(traced, x, z), 'asphalt')
+        // The stone path from the garden gate starts at garden depth 9.2.
+        const along = (x - 884.05) * .7 + (z - 60.95) * .714
+        const gardenDepth = -(x - 884.05) * .714 + (z - 60.95) * .7
+        assert.ok(along < 12.92 || along > 15.48 || gardenDepth < 9.05, 'keep paint away from the gate path')
+      }
+    }
+  }
+})
+
 test('a paint ribbon follows both triangles of a sloped terrain cell', () => {
   const ground = (x, z) => Math.min(x + z, 10) + Math.max(x + z - 10, 0) * .2
   const surfaces = { asphalt: [], paving: [], islands: [], paint: [[[1, 3], [9, 3], [9, 3.2], [1, 3.2]]] }
