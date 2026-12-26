@@ -91,7 +91,7 @@ export function raceControl(drive: Drive, budgets: readonly number[], { unlimite
       return {
         point: drive.point, heading: drive.heading, elapsed,
         remaining: Math.max(0, deadline - signal - elapsed),
-        budget: Math.max(0, deadline - signal - (splits.at(-1) ?? 0)), checkpoint: splits.length,
+        budget: Math.max(0, deadline - signal - (splits.at(-1) ?? 0)), checkpoint: splits.length, splits,
         countdown: left > tolerance ? Math.ceil(left - tolerance) : elapsed < .85 ? 0 : undefined,
       }
     },

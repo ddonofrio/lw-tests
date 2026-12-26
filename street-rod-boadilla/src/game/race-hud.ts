@@ -13,6 +13,7 @@ export type RaceFrame = {
   budget: number
   countdown?: number
   checkpoint: number
+  splits: readonly number[]
   turn?: 'left' | 'right'
   offTrack?: boolean
 }
@@ -274,6 +275,11 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const timers = html('div', 'timers')
   const total = html('div', 'total')
   const totalTime = html('span', 'total-time')
+  const sectors = html('div', 'sectors')
+  const sector = html('div', 'sector')
+  const sectorLabel = html('span', 'label', 'S1')
+  const sectorTime = html('span', 'sector-time')
+  const sectorHistory = html('div', 'sector-history')
   const remaining = html('div', 'remaining')
   const runningTime = html('div', 'running-time')
   const secondsUnit = html('span', 'seconds', 's')
@@ -287,7 +293,9 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   drain.setAttribute('aria-hidden', 'true')
   drain.append(fill)
   remaining.append(html('span', 'label', 'Time'), runningTime, drain)
-  timers.append(remaining, total)
+  sector.append(sectorLabel, sectorTime)
+  sectors.append(sector, sectorHistory)
+  timers.append(remaining, total, sectors)
 
   const notice = html('div', 'notice')
   notice.setAttribute('role', 'status')
@@ -305,7 +313,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const mapArea = html('div', 'map-area')
   const radio = createRadioHud()
   mapArea.append(outline.map, radio.element)
-  live.append(timers, mapArea, notice, turn)
+  live.append(mapArea, notice, turn)
 
   const report = html('section', 'results')
   const resultTitle = html('h2', 'result-title')
@@ -319,7 +327,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   resultDetails.append(splits, statistics)
   report.append(resultHeader, resultDetails)
   // The shift stamp can outlive the instruments while a blown engine plays out.
-  hud.append(live, shiftFeedback, report)
+  hud.append(live, shiftFeedback, report, timers)
   root.append(hud)
 
   let tally: ReturnType<typeof tallyResults> | undefined
@@ -328,11 +336,15 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   let checkpoint = 0, checkpointUntil = 0, turnUntil = 0
   let lastTurn: RaceFrame['turn']
   let noticeText = ''
+  let frozenSectors = 0
   let previousX: number | undefined, previousZ: number | undefined, previousHeading: number | undefined
   outline.mark(0)
   setState('hidden')
 
   function setState(state: 'hidden' | 'driving' | 'brokenShift' | 'results') {
+    const showTimers = state === 'driving' || state === 'results' && report.dataset.outcome === 'finish'
+    const timersHidden = String(!showTimers)
+    if (timers.getAttribute('aria-hidden') !== timersHidden) timers.setAttribute('aria-hidden', timersHidden)
     if (state !== 'driving') radio.clear()
     if (hud.dataset.state === state) return
     if (state !== 'driving') clearShiftFeedback()
@@ -363,12 +375,36 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     } else notice.replaceChildren()
   }
 
+  function showTimes(elapsed: number, crossings: readonly number[], finished = false) {
+    const elapsedText = clockText(elapsed)
+    if (totalTime.textContent !== elapsedText) totalTime.textContent = elapsedText
+    const completed = crossings.length + Number(finished)
+    while (frozenSectors < completed) {
+      const index = frozenSectors++
+      const start = crossings[index - 1] ?? 0
+      const end = crossings[index] ?? elapsed
+      const split = html('div', 'sector-split')
+      split.style.setProperty('--split-index', String(index))
+      split.dataset.slide = String(index + 1 === completed)
+      split.append(html('span', 'label', `S${index + 1}`), html('span', 'split-time', clockText(end - start)))
+      sectorHistory.append(split)
+    }
+    if (sector.hidden !== finished) sector.hidden = finished
+    if (finished) return
+    const label = `S${completed + 1}`
+    if (sectorLabel.textContent !== label) sectorLabel.textContent = label
+    const text = clockText(elapsed - (crossings.at(-1) ?? 0))
+    if (sectorTime.textContent !== text) sectorTime.textContent = text
+  }
+
   function hide() {
     scores?.dispose()
     scores = undefined
     tally = undefined
     setState('hidden')
     checkpoint = checkpointUntil = turnUntil = 0
+    frozenSectors = 0
+    sectorHistory.replaceChildren()
     lastTurn = undefined
     turn.dataset.visible = 'false'
     showNotice('')
@@ -389,11 +425,10 @@ export function createRaceHud(root: HTMLElement, track: Track) {
     update(frame: RaceFrame) {
       if (hud.dataset.state === 'results') return
       setState('driving')
-      const elapsedText = clockText(frame.elapsed)
+      showTimes(frame.elapsed, frame.splits)
       const unlimited = frame.remaining === Infinity
       if (secondsUnit.hidden !== unlimited) secondsUnit.hidden = unlimited
       const remainingText = unlimited ? '\u221e' : String(Math.ceil(Math.max(0, frame.remaining)))
-      if (totalTime.textContent !== elapsedText) totalTime.textContent = elapsedText
       if (remainingTime.textContent !== remainingText) remainingTime.textContent = remainingText
       const critical = String(frame.elapsed > 0 && frame.remaining <= 5)
       if (remaining.dataset.critical !== critical) remaining.dataset.critical = critical
@@ -455,6 +490,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
       scores?.dispose()
       scores = summary && result.outcome === 'finish' ? scoreShow(report, summary, reduced) : undefined
       report.dataset.outcome = result.outcome
+      if (result.outcome === 'finish') showTimes(result.elapsed, result.splits, true)
       resultTitle.textContent = resultTitles[result.outcome]
       tally = tallyResults(result, resultTime, splits, statistics)
       tally(reduced ? Infinity : 0)

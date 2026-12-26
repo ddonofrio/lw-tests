@@ -14,6 +14,9 @@
   --race-left: max(1rem, env(safe-area-inset-left));
   --race-right: max(1rem, env(safe-area-inset-right));
   --race-type: Bahnschrift, 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --timer-scale: min(calc((100vw - 2rem) / 40), max(.85rem, 3.1vh), 1.45rem);
+  --timing-top: calc(max(.6rem, env(safe-area-inset-top)) + 1rem);
+  --timing-bottom: calc(var(--timing-top) + 2.7 * var(--timer-scale));
   position: absolute;
   inset: 0;
   z-index: 2;
@@ -55,85 +58,91 @@
 }
 
 .srb-race-timers {
+  --clock-gap: .58em;
+  --sector-width: 5.65em;
+  --split-width: 4.1em;
   position: absolute;
-  top: var(--race-top);
-  left: 50%;
-  translate: -50% 0;
+  top: var(--timing-top);
+  right: var(--race-right);
   display: flex;
-  width: max-content;
+  align-items: start;
+  gap: var(--clock-gap);
+  visibility: hidden;
   white-space: nowrap;
-  font-size: clamp(14px, min(1.65vw, 3.2vh), 22px);
+  font-size: var(--timer-scale);
   font-style: italic;
   line-height: 1;
-  filter: drop-shadow(0 .19em .25em #05132680);
+  text-shadow: 0 .07em .11em #02101e, 0 0 .27em #020b17;
 }
 
-.srb-race-timers::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: skewX(-15deg);
-  background: linear-gradient(110deg, #102834f7, #091323f5 65%, #152439f0);
-  border-top: 1px solid #daf5ff65;
-  border-bottom: 1px solid #0008;
-  border-right: .18em solid #e8f4ff;
-  box-shadow: .2em 0 #111c2c, .36em 0 #d9e8efb5;
-}
+.srb-race-timers[aria-hidden='false'] { visibility: visible; }
 
-.srb-race-remaining, .srb-race-total {
-  position: relative;
-  box-sizing: border-box;
+.srb-race-sectors, .srb-race-sector-history {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: .55em;
-  padding: .6em 1.08em .53em;
+  gap: var(--clock-gap);
+}
+
+.srb-race-remaining, .srb-race-total, .srb-race-sector, .srb-race-sector-split {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  gap: .1em;
 }
 
 .srb-race-timers .srb-race-label {
-  align-self: center;
-  font-size: .87em;
-  font-weight: 750;
-  color: #b7c9d8;
-  letter-spacing: .045em;
-  text-transform: none;
+  font-size: .67em;
+  color: inherit;
 }
 
-.srb-race-total { min-width: 11.6em; }
-.srb-race-total-time, .srb-race-remaining-time {
-  font-size: 1.64em;
+.srb-race-total { width: 6.1em; }
+.srb-race-sector { width: var(--sector-width); color: var(--race-next); }
+.srb-race-sector[hidden] { display: grid; visibility: hidden; }
+.srb-race-sector-history { min-width: calc(5 * var(--split-width) + 4 * var(--clock-gap)); }
+
+.srb-race-sector-split {
+  --split-column: var(--split-index);
+  --split-drop: 0em;
+  width: var(--split-width);
+  padding-top: .19em;
+  color: #d0e1eb;
+}
+
+.srb-race-sector-split[data-slide='true'] { animation: srb-race-sector-lock .34s cubic-bezier(.17, .76, .26, 1) both; }
+
+.srb-race-total-time, .srb-race-remaining-time, .srb-race-sector-time, .srb-race-split-time {
   font-weight: 850;
-  letter-spacing: -.035em;
-  text-shadow: 0 .06em .1em #020d18;
+  letter-spacing: -.04em;
+  font-size: 1.58em;
+}
+
+.srb-race-sector-time { font-size: 1.45em; }
+.srb-race-split-time { font-size: 1.09em; }
+
+@keyframes srb-race-sector-lock {
+  from {
+    translate: calc(-.4 * var(--split-width) - (var(--split-column) + 1) * var(--clock-gap) - var(--split-column) * var(--split-width))
+      calc(-.19em - var(--split-drop));
+    color: var(--race-next);
+    opacity: .65;
+  }
 }
 
 .srb-race-remaining {
   --time-accent: var(--race-accent);
-  min-width: 9.5em;
+  width: 4.25em;
   color: var(--time-accent);
+  padding-bottom: .2em;
 }
 
-.srb-race-remaining::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: skewX(-15deg);
-  border-left: .22em solid currentColor;
-  border-right: 1px solid #e6f4ff5c;
-  box-shadow: -.19em 0 #111c2c, -.35em 0 currentColor;
-  background: linear-gradient(90deg, color-mix(in srgb, currentColor 14%, transparent), transparent);
-}
-
-.srb-race-remaining .srb-race-label { color: currentColor; }
-.srb-race-seconds { margin-left: .14em; font-weight: 680; }
+.srb-race-seconds { margin-left: .12em; font-weight: 680; font-size: .8em; }
 .srb-race-remaining[data-critical='true'] { --time-accent: var(--race-warn); }
-.srb-race-remaining[data-critical='true']::before { animation: srb-race-low-time .75s ease-in-out infinite alternate; }
+.srb-race-hud[data-state='results'] .srb-race-remaining { visibility: hidden; }
 
 .srb-race-drain {
   position: absolute;
   bottom: 0;
-  left: -.22em;
-  right: .37em;
+  left: .65em;
+  right: 0;
   height: .14em;
   background: #e6f4ff24;
   transform: skewX(-15deg);
@@ -143,7 +152,7 @@
 
 .srb-race-map-area {
   position: absolute;
-  top: calc(var(--race-top) + .75rem);
+  top: var(--timing-bottom);
   right: max(.45rem, env(safe-area-inset-right));
   width: clamp(13rem, min(32vw, 52vh), 24rem);
 }
@@ -517,6 +526,10 @@
 .srb-race-results:not([data-outcome='finish']) { --result-accent: var(--race-warn); }
 
 .srb-race-result-header { margin-top: 5vh; }
+.srb-race-results[data-outcome='finish'] .srb-race-result-header { margin-top: max(5vh, var(--timing-bottom)); }
+.srb-race-results[data-outcome='finish'] .srb-race-statistics { margin-top: max(0px, var(--timing-bottom) - 5vh); }
+.srb-race-results.srb-score-report[data-outcome='finish'] { padding-top: var(--timing-bottom); }
+.srb-race-results.srb-score-report[data-outcome='finish'] :is(.srb-race-result-header, .srb-race-statistics) { margin-top: 0; }
 
 .srb-race-result-title {
   display: flex;
@@ -626,14 +639,29 @@
   100% { opacity: 0; transform: translateX(7%); }
 }
 
-@keyframes srb-race-low-time {
-  from { box-shadow: inset 0 0 .6rem #ff826e08; }
-  to { box-shadow: inset 0 0 .9rem #ff826e47; }
-}
-
 @media (max-width: 690px) {
-  .srb-race-timers { left: 44%; font-size: clamp(10px, 3.4vw, 13px); }
-  .srb-race-map-area { top: calc(var(--race-top) + 2.85rem); width: min(42vw, 12.5rem); }
+  .srb-race-hud {
+    --timer-scale: min(calc((100vw - max(1rem, env(safe-area-inset-left)) - var(--race-right)) / 29), 1.1rem);
+    --timing-bottom: calc(var(--timing-top) + 4.6 * var(--timer-scale));
+  }
+  .srb-race-timers {
+    --clock-gap: .36em;
+    --sector-width: 5.5em;
+    --split-width: 3.85em;
+  }
+  .srb-race-total { width: 5.65em; }
+  .srb-race-sector-history {
+    display: grid;
+    grid-template-columns: repeat(3, var(--split-width));
+    grid-auto-rows: 2.2em;
+    min-width: 0;
+    row-gap: .14em;
+  }
+  .srb-race-sector-split:nth-child(n + 4) {
+    --split-column: calc(var(--split-index) - 3);
+    --split-drop: 2.34em;
+  }
+  .srb-race-map-area { width: min(42vw, 12.5rem); }
   .srb-race-notice { top: 39%; }
   .srb-race-notice:has([data-kind='checkpoint']),
   .srb-race-turn { top: 32%; }
@@ -665,7 +693,7 @@
 
 @media (max-width: 540px) and (max-height: 700px) {
   .srb-race-map-area:has(.srb-race-radio[data-visible='true']) .srb-race-live-map {
-    width: min(100%, max(1.5rem, 64vh - 17.5rem));
+    width: min(100%, max(4.25rem, 64vh - 17.5rem));
   }
   .srb-race-radio { font-size: .6875rem; }
   .srb-race-radio[data-visible='true'] { gap: .23em; }
@@ -675,15 +703,44 @@
   .srb-race-radio-key { flex-basis: 1.18em; }
 }
 
-@media (max-width: 540px) and (max-height: 520px) {
-  .srb-race-radio[data-visible='true'] { grid-template-columns: 1.25em minmax(0, 1fr); }
+@media (max-width: 540px) and (max-height: 550px) {
+  .srb-race-radio[data-visible='true'] {
+    grid-template-columns: 1em minmax(0, 1fr);
+    gap: 1px .25em;
+    padding-top: 1px;
+  }
   .srb-race-radio-header { display: contents; }
   .srb-race-radio-title {
     grid-area: 1 / 1 / 2 / -1;
     font-size: 1.24em;
   }
   .srb-race-radio-notes { grid-area: 2 / 1; }
-  .srb-race-radio-controls { grid-column: 1 / -1; }
+  .srb-race-radio-volume { font-size: .82em; }
+  .srb-race-radio-controls {
+    grid-column: 1 / -1;
+    gap: 2px .25em;
+    margin: 0;
+    font-size: .94em;
+    font-weight: 700;
+    letter-spacing: -.025em;
+    white-space: nowrap;
+  }
+  .srb-race-radio-control { gap: .14em; }
+  .srb-race-radio-key { flex-basis: 1.05em; }
+}
+
+/* In short, near-square views the raised shifter leaves a strip beside the map and room below it. */
+@media (min-width: 340px) and (max-width: 540px) and (max-height: 640px) and (min-aspect-ratio: 7/10) {
+  .srb-race-map-area:has(.srb-race-radio[data-visible='true']) .srb-race-live-map {
+    width: min(100%, max(4.25rem, 16.25vw + .65rem));
+  }
+  .srb-race-radio {
+    position: fixed;
+    top: auto;
+    right: max(.7rem, env(safe-area-inset-right));
+    bottom: max(1.1rem, env(safe-area-inset-bottom));
+    width: min(46vw, 12.5rem);
+  }
 }
 
 @media (max-height: 420px) and (min-width: 541px) {

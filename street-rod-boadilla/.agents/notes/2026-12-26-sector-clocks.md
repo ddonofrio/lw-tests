@@ -1,0 +1,5 @@
+# Show live sector times in the race HUD
+
+The maintainer asked to see each sector as it happened. The [race HUD](../../src/game/race-hud.ts) placed the running sector beside LAP and slid validated durations into a row on the right. It displayed the last sector alongside the others at a legal finish. The [race controller](../../src/game/race-control.ts) supplied the local driver's elapsed time and validated crossings in solo and multiplayer; the existing report kept cumulative checkpoint times.
+
+The [HUD suite](../../tests/game-race-hud.test.mjs) first failed because it found no sector clock. After implementation, the focused HUD, race control and protected HUD tests passed (45 tests), as did the documentation, frame rate, catalogue and multiplayer checks (19 tests). `npm run check` passed and `npm test` passed all 932 tests. An offline fixture in Chrome 159 on Windows showed the driving clocks at 1440 × 900 and all five finish sectors at 320 × 650. A live pass through the game and a multiplayer room remained for local review.

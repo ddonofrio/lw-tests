@@ -1224,8 +1224,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           else controls.clear()
           shifter.clear()
           hud.hidden = true
-          raceHud.hide()
-          if (!ending.playOut) showReport()
+          if (ending.playOut) raceHud.hide()
+          else showReport()
           if (ending.quiet) sound.quietRoad()
         } else driveHud()
       }

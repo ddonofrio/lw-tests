@@ -5,6 +5,7 @@ import { createTrack } from '../src/track.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { createCourse, createDrive } from '../src/game/course.ts'
 import { createRaceHud, trackPreview, trackDistance } from '../src/game/race-hud.ts'
+import { prepareRace, raceControl } from '../src/game/race-control.ts'
 import { createTrackLimits } from '../src/game/track-limits.ts'
 
 const track = createTrack({
@@ -20,12 +21,13 @@ const track = createTrack({
 })
 
 const linear = createTrack(JSON.parse(readFileSync(new URL('../public/tracks/track-2.json', import.meta.url), 'utf8')))
+const circuitEntries = JSON.parse(readFileSync(new URL('../public/tracks/index.json', import.meta.url), 'utf8')).tracks
 
 class Element {
   attributes = new Map()
   children = []
   dataset = {}
-  style = {}
+  style = { setProperty() {} }
   text = ''
 
   constructor(name) { this.name = name }
@@ -47,7 +49,7 @@ function mount(t) {
   const root = new Element('section')
   const hud = createRaceHud(root, track)
   const update = (changes = {}) => hud.update({
-    point: [0, 0], heading: 0, elapsed: 0, remaining: 20, budget: 20, checkpoint: 0,
+    point: [0, 0], heading: 0, elapsed: 0, remaining: 20, budget: 20, checkpoint: 0, splits: [],
     ...changes,
   })
   return { hud, view: root.children[0], update }
@@ -90,7 +92,7 @@ test('the live map keeps the car up while translating and rotating the course', 
   assert.equal(find(view, 'radar'), undefined)
   assert.equal(find(view, 'track-backdrop'), undefined)
   assert.equal(find(view, 'live-map').name, 'svg')
-  assert.equal(find(view, 'timers').textContent, 'Time20sLAP0:00.000')
+  assert.equal(find(view, 'timers').textContent, 'Time20sLAP0:00.000S10:00.000')
   const course = find(view, 'map-course'), marker = find(view, 'car')
   const initial = course.getAttribute('transform')
   assert.match(initial, /scale\(/)
@@ -149,6 +151,74 @@ test('the radio menu stays below the live map and keeps showing the current sele
   hud.clearRadio()
   assert.equal(radio.dataset.visible, 'false')
   assert.equal(title.textContent, '')
+})
+
+test('sector clocks use validated crossing times through the finish and reset on both tracks', t => {
+  const { hud, view } = mount(t)
+  const current = find(view, 'sector')
+  const frozen = () => findAll(view, 'sector-split').map(field => field.textContent)
+  for (const [source, entry] of [[
+    createTrack(JSON.parse(readFileSync(new URL('../public/tracks/track-1-v1-draft.json', import.meta.url), 'utf8'))),
+    circuitEntries[0],
+  ], [linear, circuitEntries[1]]]) {
+    const circuit = prepareRace(source, entry.race)
+    hud.setTrack(circuit)
+    const drive = createDrive(createCourse(circuit))
+    drive.signalAt = 3
+    const race = raceControl(drive, entry.race.seconds)
+    const refresh = () => hud.update(race.frame())
+    refresh()
+    assert.equal(current.textContent, 'S10:00.000')
+    assert.deepEqual(frozen(), [])
+
+    drive.checkpointTimes.push(7.125)
+    drive.activeTime = 7.125
+    race.observe(0)
+    refresh()
+    assert.equal(current.textContent, 'S20:00.000')
+    assert.deepEqual(frozen(), ['S10:04.125'])
+    drive.activeTime = 8
+    refresh()
+    refresh()
+    assert.equal(current.textContent, 'S20:00.875')
+
+    drive.checkpointTimes.push(9.25, 12.5, 14)
+    drive.activeTime = 14.125
+    race.observe(0)
+    refresh()
+    assert.equal(current.textContent, 'S50:00.125')
+    assert.deepEqual(frozen(), ['S10:04.125', 'S20:02.125', 'S30:03.250', 'S40:01.500'])
+
+    drive.finishedAt = 17.875
+    drive.activeTime = 17.9
+    race.observe(0)
+    hud.results(race.result)
+    assert.equal(find(view, 'total-time').textContent, '0:14.875')
+    assert.equal(current.hidden, true)
+    assert.deepEqual(frozen(), ['S10:04.125', 'S20:02.125', 'S30:03.250', 'S40:01.500', 'S50:03.875'])
+    hud.hide()
+    const retryDrive = createDrive(createCourse(circuit))
+    retryDrive.signalAt = 3
+    const retry = raceControl(retryDrive, entry.race.seconds)
+    hud.update(retry.frame())
+    assert.equal(current.hidden, false)
+    assert.equal(current.textContent, 'S10:00.000')
+    assert.deepEqual(frozen(), [])
+  }
+})
+
+test('a late crossing does not become a completed sector', t => {
+  const { hud, view } = mount(t)
+  const drive = createDrive(createCourse(track))
+  drive.signalAt = 3
+  const race = raceControl(drive, [5, 5])
+  drive.checkpointTimes.push(8.1)
+  drive.activeTime = 8.1
+  race.observe(0)
+  assert.equal(race.result.outcome, 'timeout')
+  hud.update(race.frame())
+  assert.equal(find(view, 'sector').textContent, 'S10:05.000')
+  assert.deepEqual(findAll(view, 'sector-split'), [])
 })
 
 test('the radio menu closes with the driving HUD and stays attached when the map changes', t => {
