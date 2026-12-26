@@ -105,7 +105,10 @@ const orbitRadius = 5.5
 const orbitHeight = 1.65
 const chaseRadius = 6.15
 const chaseHeight = 2.6
-const raceMusicUrl = new URL('./magical-sound-shower-cover.mp3', import.meta.url).href
+const raceMusicUrls = [
+  new URL('./magical-sound-shower-cover.mp3', import.meta.url).href,
+  new URL('./bad-times-cover.mp3', import.meta.url).href,
+] as const
 
 type Phase = 'menu' | 'party' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
 type Catalogue = { active: string; tracks: { id: string; name: string; difficulty: string; garage: GaragePlan; race: RacePlan }[] }
@@ -203,7 +206,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const { signal: active } = lifecycle
     const pedals = pedalHints(root, window, active)
     const sound = drivingSound(active)
-    const music = raceMusic(raceMusicUrl, active)
+    const music = raceMusic(raceMusicUrls, active)
     const volumes = { master: 1, music: 1, effects: 1 }
     let shiftSensitivity = 1
     function updateVolumes() {
@@ -572,7 +575,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (name === 'open' && phase === 'menu') {
         modes.hidden = true
         phase = 'party'
-        music.prepare()
         partyMenu.open()
         connection.command('poll')
       } else if (name === 'close') {
@@ -753,7 +755,6 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       phase = 'track'
       modes.hidden = true
       tracks.hidden = false
-      music.prepare()
       trackButton.focus({ preventScroll: true })
     }
     compete.addEventListener('click', chooseSolo, { signal: active })
@@ -845,6 +846,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       phase = 'pullout'
       pedals.show()
+      music.start()
       playSounds(event?.isTrusted)
       driver.group.visible = true
       canvas.focus({ preventScroll: true })

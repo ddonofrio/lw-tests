@@ -1,13 +1,14 @@
 const musicLevel = .18
 
-export function raceMusic(url: string, signal: AbortSignal) {
+export function raceMusic(urls: readonly [string, string], signal: AbortSignal, random = Math.random) {
+  let url: string | undefined
   let audio: HTMLAudioElement | undefined
   let source: MediaElementAudioSourceNode | undefined
   let gain: GainNode | undefined
   let volume = 1
 
   function prepare() {
-    if (signal.aborted) return
+    if (!url || signal.aborted) return
     if (audio) return audio
     try {
       const track = new Audio(url)
@@ -25,20 +26,22 @@ export function raceMusic(url: string, signal: AbortSignal) {
 
   function stop() {
     pause()
-    if (audio) audio.currentTime = 0
-  }
-
-  signal.addEventListener('abort', () => {
-    stop()
     source?.disconnect()
     gain?.disconnect()
     audio?.removeAttribute('src')
     audio?.load()
+    url = undefined
     audio = source = gain = undefined
-  }, { once: true })
+  }
+
+  signal.addEventListener('abort', stop, { once: true })
 
   return {
-    prepare,
+    start() {
+      if (signal.aborted) return
+      stop()
+      url = urls[random() < .5 ? 0 : 1]
+    },
     play(context: AudioContext | undefined) {
       if (!context) return
       const track = prepare()
