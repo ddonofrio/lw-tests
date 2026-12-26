@@ -14,6 +14,64 @@ import { audioLevels, boomLevels, drivingSound, louderBang, misfireLevels, popLe
 
 const gas = { throttle: true, brake: false, steer: 0 }
 
+test('Q tunes once per press and leaves text entry, shortcuts and driving controls alone', t => {
+  const window = new EventTarget(), document = new EventTarget(), abort = new AbortController()
+  class Element extends EventTarget {
+    constructor(tag, isContentEditable = false) {
+      super()
+      this.tag = tag
+      this.isContentEditable = isContentEditable
+    }
+    closest(selector) { return selector.includes(this.tag) ? this : null }
+  }
+  const original = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement }
+  Object.assign(globalThis, { window, document, HTMLElement: Element })
+  t.after(() => {
+    abort.abort()
+    for (const [name, value] of Object.entries(original)) {
+      if (value === undefined) delete globalThis[name]
+      else globalThis[name] = value
+    }
+  })
+  let channels = 0, escaped = false
+  let drivingInputs = 0
+  const controls = drivingControls(new EventTarget(), abort.signal, {
+    acceptsKeys: () => true,
+    inputChanged: () => { drivingInputs++ },
+    tuneRadio: () => { channels++ },
+    escape: () => { escaped = true },
+  })
+  const press = (code, modifiers = {}, target = null, consumed = false) => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), {
+      code,
+      composedPath: () => [target, window],
+      ...modifiers,
+    })
+    if (consumed) event.preventDefault()
+    window.dispatchEvent(event)
+    return event
+  }
+
+  press('KeyQ')
+  press('KeyQ', { repeat: true })
+  assert.equal(channels, 1)
+  for (const modifiers of [{ ctrlKey: true }, { altKey: true }, { metaKey: true }, { isComposing: true }]) {
+    press('KeyQ', modifiers)
+  }
+  for (const field of [new Element('input'), new Element('textarea'), new Element('[role="textbox"]'), new Element('div', true)]) {
+    assert.equal(press('KeyQ', {}, field).defaultPrevented, false)
+  }
+  press('KeyQ', {}, null, true)
+  assert.equal(drivingInputs, 0)
+  press('KeyW')
+  press('Escape')
+  assert.equal(channels, 1)
+  assert.equal(controls.read().throttle, true)
+  assert.equal(escaped, true)
+  press('KeyQ')
+  assert.equal(channels, 2)
+})
+
 test('the visible engine report accepts real steering and braking while its result stays frozen', () => {
   const gate = x => ({ point: [x, 0], direction: [1, 0] })
   const course = { start: gate(4), checkpoints: [], finish: gate(1000) }

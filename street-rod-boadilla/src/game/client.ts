@@ -109,6 +109,7 @@ const raceMusicUrls = [
   new URL('./magical-sound-shower-cover.mp3', import.meta.url).href,
   new URL('./bad-times-cover.mp3', import.meta.url).href,
 ] as const
+const radioTitles = ['Magical Sound Shower', 'Bad Times', null] as const
 
 type Phase = 'menu' | 'party' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
 type Catalogue = { active: string; tracks: { id: string; name: string; difficulty: string; garage: GaragePlan; race: RacePlan }[] }
@@ -706,6 +707,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     const controls = drivingControls(canvas, active, {
       acceptsKeys,
       inputChanged: queueInput,
+      tuneRadio: event => {
+        if (paused || document.hidden || !options.hidden || !(phase === 'pullout' || driving())) return
+        const station = music.cycle()
+        if (station === undefined) return
+        raceHud.showRadio(radioTitles[station])
+        if (event.isTrusted) playSounds(true)
+      },
       escape: () => {
         if (!options.hidden) {
           closeOptions()
@@ -857,7 +865,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function retryAudio(event: Event) {
       if (event.isTrusted && acceptsKeys()) playSounds(true)
     }
-    window.addEventListener('keydown', retryAudio, { signal: active })
+    window.addEventListener('keydown', event => {
+      if (event.code !== 'KeyQ') retryAudio(event)
+    }, { signal: active })
     root.addEventListener('pointerdown', retryAudio, { signal: active })
 
     function stopDriving() {

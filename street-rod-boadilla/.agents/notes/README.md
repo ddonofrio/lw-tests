@@ -6,6 +6,7 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Connect the car radio to Q](2026-12-26-radio-controls.md)
 - [Stage Claudia and the finish banner on both circuits](2026-12-26-finish-scene.md)
 - [Add the Valenoso Mirage monument](2026-12-26-valenoso-mirage-monument.md)
 - [Choose one music track per race](2026-12-26-race-music.md)

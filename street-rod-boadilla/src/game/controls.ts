@@ -8,6 +8,7 @@ export function canDriveReport(outcome: RaceResult['outcome'] | undefined, shown
 export function drivingControls(canvas: HTMLCanvasElement, signal: AbortSignal, options: {
   acceptsKeys: () => boolean
   inputChanged?: (input: DriveInput) => void
+  tuneRadio?: (event: KeyboardEvent) => void
   escape: () => void
 }) {
   const keys = new Set<string>()
@@ -30,6 +31,13 @@ export function drivingControls(canvas: HTMLCanvasElement, signal: AbortSignal, 
   }
 
   window.addEventListener('keydown', event => {
+    if (event.code === 'KeyQ' && options.tuneRadio) {
+      if (event.repeat || event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey) return
+      const target = event.composedPath()[0]
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return
+      options.tuneRadio(event)
+      return
+    }
     if (event.code === 'Escape' && !event.repeat) options.escape()
     if (!drivingKeys.has(event.code) || !options.acceptsKeys()) return
     event.preventDefault()
