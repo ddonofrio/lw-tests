@@ -1,0 +1,5 @@
+# Stage Claudia and the finish banner on both circuits
+
+The maintainer asked for a transparent finish banner and a marshal whose scarf signalled the nose of the car reaching the line. The [finish scene](../../src/game/finish-scene.ts) placed both using the painted finish crossing and sampled the road's height. The [finish cue](../../src/game/finish-cue.ts) used valid circuit progression to reveal Claudia with 200 m left and the local car's front bumper to time the gesture. The race controller and the HUD kept their existing behaviour.
+
+The [focused tests](../../tests/game-finish-cue.test.mjs) covered both routes around Track 1, Track 2, the reveal boundary, paint span, visibility, retries and all three car noses. Existing tests covered race timing, the HUD and multiplayer contacts. Three offline chase-camera captures in Chrome 159 on Windows with SwiftShader showed the approach and scarf drop on Track 1 and the approach on Track 2. The [character guide](../../docs/architecture/characters.md#claudia-signals-the-finish) described the arrangement.

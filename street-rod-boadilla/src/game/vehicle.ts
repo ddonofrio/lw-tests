@@ -196,6 +196,26 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
 
   // The parts that a blow tears off. The mesh of the car hides, and a copy of it flies away.
   const shell = order[0] as THREE.Mesh
+  const bumper = car.ranges[pieceIndex.frontBumper]
+  const nose = new THREE.Vector3(), worldNose = new THREE.Vector3(), noseTurn = new THREE.Quaternion()
+  let noseVersion = -1
+  function noseAt(drive: Drive): TrackPoint {
+    const position = shell.geometry.attributes.position as THREE.BufferAttribute
+    if (noseVersion !== position.version) {
+      // Take the centre of the frontmost face from the same vertices that the car draws.
+      let front = Infinity, bottom = Infinity, top = -Infinity
+      for (let i = bumper.start; i < bumper.start + bumper.count; i++) front = Math.min(front, position.getZ(i))
+      for (let i = bumper.start; i < bumper.start + bumper.count; i++) {
+        if (position.getZ(i) > front + .001) continue
+        bottom = Math.min(bottom, position.getY(i))
+        top = Math.max(top, position.getY(i))
+      }
+      nose.set(0, (bottom + top) / 2, front)
+      noseVersion = position.version
+    }
+    worldNose.copy(nose).multiply(car.group.scale).applyQuaternion(turnOf(drive, noseTurn))
+    return [drive.point[0] + worldNose.x, drive.point[1] + worldNose.z]
+  }
   function copyPiece(name: Piece | Panel) {
     if (name in car.parts) {
       const part = car.parts[name as Panel]
@@ -289,7 +309,7 @@ export function createDrivingCar(ground: Ground, shadowGround: Ground, car = cre
   }
 
   return {
-    group: car.group, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, char: car.char, polish: car.polish, skin: car.skin!, pieceOf: (name: Piece) => pieceIndex[name], copyPiece, copyWheel, setWheel: car.setWheel, mendWheels, hang, hide, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
+    group: car.group, noseAt, detach, setExhaustHeat, setExhaustDrop, setSoot, scratch, char: car.char, polish: car.polish, skin: car.skin!, pieceOf: (name: Piece) => pieceIndex[name], copyPiece, copyWheel, setWheel: car.setWheel, mendWheels, hang, hide, dent: car.dent, crush, beat, restore, carryEngine, setBonnet: car.setBonnet,
     takeOver(parked: THREE.Group) {
       restore()
       car.group.position.copy(parked.position)

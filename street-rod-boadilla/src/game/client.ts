@@ -29,6 +29,7 @@ import { recoveryVisible } from './recovery.ts'
 import { createTrackLimits } from './track-limits.ts'
 import { createRoadSurface } from './track-road-edge.ts'
 import { createCheckpointLight } from './checkpoint-light.ts'
+import { createFinishScene } from './finish-scene.ts'
 import { createRouteLight } from './route-light.ts'
 import { createRaceHud, trackPreview, trackDistance } from './race-hud.ts'
 import './frame-rate.css'
@@ -414,6 +415,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     })
     const terrain = createTerrainMap(map.surfaces, map.kerbs)
     const roadSurface = createRoadSurface(map.surfaces)
+    const finishSight = lineOfSight(obstacles, .05)
     const circuits = races.map(row => {
       const route = createRoute(row.track, terrain)
       const info = document.createElement('span')
@@ -426,12 +428,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       row.trackButton.append(info)
       const checkpointLight = createCheckpointLight(row.competition.checkpoints, surface, roadSurface)
       const guide = createRouteLight(row.track, surface)
-      map.scene.add(checkpointLight.group, guide.group)
+      const finishScene = createFinishScene(row.course, route, surface, map.surfaces, finishSight)
+      map.scene.add(checkpointLight.group, guide.group, finishScene.group)
       active.addEventListener('abort', checkpointLight.dispose, { once: true })
       active.addEventListener('abort', guide.dispose, { once: true })
-      return { ...row, route, checkpointLight, guide }
+      active.addEventListener('abort', finishScene.dispose, { once: true })
+      return { ...row, route, checkpointLight, guide, finishScene }
     })
-    let { route, checkpointLight, guide } = circuits.find(row => row.entry === entry)!
+    let { route, checkpointLight, guide, finishScene } = circuits.find(row => row.entry === entry)!
     let setLabTrack: ((id: string) => void) | undefined
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Object3D>()
@@ -535,6 +539,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let fadeTime = 0
     let travelled = 0
     let settling = 0
+    let finishSceneTime = 0
     let race: ReturnType<typeof raceControl>
     let limits: ReturnType<typeof createTrackLimits>
     let ending: ReturnType<typeof afterRace>
@@ -669,6 +674,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         menuState = ''
       }
       phase = 'returning'
+      finishScene.group.visible = false
       pedals.hide()
       stopDriving()
       music.stop()
@@ -756,7 +762,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (entry !== circuit.entry) {
         checkpointLight.group.visible = false
         guide.update(undefined)
-        ;({ entry, track, plan, competition, course, trackButton, route, checkpointLight, guide } = circuit)
+        ;({ entry, track, plan, competition, course, trackButton, route, checkpointLight, guide, finishScene } = circuit)
         checkpointLight.group.visible = true
         raceHud.setTrack(competition)
         setLabTrack?.(entry.id)
@@ -803,6 +809,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       limits = createTrackLimits(route, track, map.surfaces, plan.roundabout)
       settling = homeTime = homeDistance = 0
       reported = stagedScene = false
+      finishScene.reset()
       clearLab?.()
       exhaust.reset()
       effects.reset()
@@ -903,10 +910,17 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         selectedGear = drive.gear
         lastPose = capturePose(drive)
         chase.start(drive.heading)
+        finishScene.breakSweep()
       }
       const beep = startBeep(before, drive.activeTime)
       if (beep) sound.beep(beep)
       observeCar()
+      if (!stagedScene) observeFinish()
+    }
+
+    function observeFinish() {
+      if (!race.result || race.result.outcome === 'finish') finishScene.observe(drive, limits.position, car)
+      else finishScene.stop()
     }
 
     function observeCar() {
@@ -1094,6 +1108,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         seconds *= rate
       }
       if (phase === 'pullout' || phase === 'driving' || phase === 'finish' || phase === 'home') particles.advance(seconds)
+      if (phase === 'finish' || phase === 'home') finishSceneTime += seconds
       if (phase === 'finish') return finishDrive(seconds, shaking, real)
       if (phase === 'home') return driveHome(seconds)
       if (phase === 'returning') {
@@ -1189,6 +1204,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           if (online) connection.finish(race.result)
           rivals?.dispose()
           rivals = undefined
+          finishSceneTime = drive.activeTime
           phase = 'finish'
           pedals.hide()
           ending = afterRace(race.result.outcome)
@@ -1210,6 +1226,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const onCourse = phase === 'driving' && !stagedScene && !race.result
       guide.update(onCourse ? limits.position : undefined, drive.point)
       checkpointLight.update(onCourse ? drive.checkpoint : undefined, performance.now() / 1000, reducedMotion.matches)
+      finishScene.group.visible = !stagedScene && (phase === 'pullout' || phase === 'driving' || phase === 'finish' || phase === 'home')
+      if (finishScene.group.visible && phase !== 'pullout') {
+        const time = phase === 'driving' ? drive.activeTime - (1 - simulation.fraction) * tickSeconds : finishSceneTime
+        finishScene.update(time, car.group.position, reducedMotion.matches)
+      }
       view.render(map.scene, camera)
     }
 

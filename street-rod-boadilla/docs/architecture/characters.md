@@ -70,3 +70,9 @@ Every character is original, never the likeness of a real person. The maintainer
 | After | Jumps, turning in the air, and waves goodbye. She keeps facing the car with small steps |
 
 The start pose depends only on the time of the drive, so it matches the clock at any frame rate and stops when the game pauses. `signalAt` in the [drive](../../src/game/course.ts) is what starts the clock. She only shows it. The signal does not hold the car: the maintainer chose to leave the player free to go early. She is not drawn or updated beyond 150 m from the camera.
+
+## Claudia signals the finish
+
+The [finish scene](../../src/game/finish-scene.ts) reads the outer painted stripes at the crossing plane to position the banner and stand Claudia at its right end. The [finish cue](../../src/game/finish-cue.ts) reveals her at 200 m remaining along the active route, once the driver has passed every checkpoint. She starts waving when the car is moving toward her along the last 38 m of road and she has a clear view of it.
+
+The cue sweeps the nose sampled from each model's front bumper through the same directed gate as [race timing](../../src/game/course.ts). The interpolated nose crossing starts her lowering pose. The race clock keeps its existing centre-based timing. The animation continues as the car leaves the crossing and resets with the next run. In multiplayer the cue follows the local car, and reduced motion holds the scarf steady while keeping the raise and lower gestures.

@@ -13,7 +13,7 @@ export type Gear = -1 | 0 | 1 | 2 | 3 | 4 | 5
 export type DriveInput = { throttle: boolean; brake: boolean; steer: Steer; clutch?: boolean; handbrake?: boolean }
 type Gate = Track['start']
 
-const gateHalfWidth = 5.5
+export const gateHalfWidth = 5.5
 
 export function createCourse(track: Track) {
   const { start, checkpoints, finish } = track
@@ -46,13 +46,13 @@ export function createDrive(course: Course, ground: Elevation = () => 0, seed = 
   }
 }
 
-function along(gate: Gate, [x, z]: TrackPoint) {
+export function gateDistance(gate: Gate, [x, z]: TrackPoint) {
   return (x - gate.point[0]) * gate.direction[0] + (z - gate.point[1]) * gate.direction[1]
 }
 
-function crossing(gate: Gate, from: TrackPoint, to: TrackPoint) {
-  const before = along(gate, from)
-  const after = along(gate, to)
+export function gateCrossing(gate: Gate, from: TrackPoint, to: TrackPoint) {
+  const before = gateDistance(gate, from)
+  const after = gateDistance(gate, to)
   if (before >= 0 || after < 0) return undefined
 
   const fraction = -before / (after - before)
@@ -74,27 +74,27 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
   let latestCrossing = 0
   if (drive.startedAt === undefined && drive.signalAt !== undefined) {
     if (drive.falseStartAt === undefined) {
-      const start = crossing(course.start, from, to)
+      const start = gateCrossing(course.start, from, to)
       if (start !== undefined && time + start * seconds < drive.signalAt - 1e-6) drive.falseStartAt = time + start * seconds
     }
     // The margin absorbs the rounding of hundreds of added ticks.
     if (time >= drive.signalAt - 1e-6) drive.startedAt = drive.signalAt
   } else if (drive.startedAt === undefined) {
-    const start = crossing(course.start, from, to)
+    const start = gateCrossing(course.start, from, to)
     if (start === undefined) return travel
     drive.startedAt = time + start * seconds
     latestCrossing = start
   }
 
   while (drive.checkpoint < course.checkpoints.length) {
-    const checkpoint = crossing(course.checkpoints[drive.checkpoint], from, to)
+    const checkpoint = gateCrossing(course.checkpoints[drive.checkpoint], from, to)
     if (checkpoint === undefined || checkpoint < latestCrossing) return travel
     latestCrossing = checkpoint
     drive.checkpointTimes.push(time + checkpoint * seconds)
     drive.checkpoint++
   }
   if (drive.startedAt === undefined) return travel
-  const finish = crossing(course.finish, from, to)
+  const finish = gateCrossing(course.finish, from, to)
   if (finish === undefined || finish < latestCrossing) return travel
 
   drive.finishedAt = time + finish * seconds

@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { createGarment, sized } from '../characters/cloth.ts'
 import { buildFigure } from '../characters/figure.ts'
 import { jacket, pamela, poses } from '../characters/pamela.ts'
+import { createFootShadow } from '../characters/foot-shadow.ts'
 import { add, blend, tiptoe, type Footing, type Pose } from '../characters/pose.ts'
 import { angleBetween } from './chase.ts'
 import type { Course } from './course.ts'
@@ -98,15 +99,6 @@ function greetMoment(progress: number, time: number): Moment {
   return { pose: add(pose, { foreArmR: [0, 0, 24 * wave(2.2, time) * up], handR: [0, 0, 14 * wave(2.2, time - .06) * up] }), face: up > .3 ? 'laugh' : 'smile' }
 }
 
-function blobShadow() {
-  const geometry = new THREE.CircleGeometry(1, 16).rotateX(-Math.PI / 2)
-  const colors = new Float32Array(geometry.attributes.position.count * 4)
-  colors[3] = .5
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4))
-  const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false }))
-  return mesh
-}
-
 export type Act = { name: 'away' } | { name: 'wait' } | { name: 'home' } | { name: 'greet'; progress: number } | { name: 'start'; time: number }
 type FootName = 'footL' | 'footR'
 // Where the whole body would stand for a foot to be where it is. A planted foot keeps this while the body moves on.
@@ -128,7 +120,7 @@ export function createStarter(course: Course, ground: (x: number, z: number) => 
   const { point: [startX, startZ], direction: [dx, dz] } = course.start
   const x = startX - dz * across, z = startZ + dx * across, y = ground(x, z)
   const home = Math.atan2(-dx * Math.cos(turned) - dz * Math.sin(turned), -dz * Math.cos(turned) + dx * Math.sin(turned))
-  const figure = buildFigure(pamela), shadow = blobShadow()
+  const figure = buildFigure(pamela), shadow = createFootShadow()
   // The distances below were measured on her as she is drawn. They grow with her.
   const size = figure.scale
   const flag = createGarment(sized(jacket, size))
