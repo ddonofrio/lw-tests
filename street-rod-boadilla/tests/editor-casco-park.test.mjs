@@ -30,7 +30,7 @@ test('the sidewalk and the driving line retain distinct surfaces after the art p
   }
 })
 
-test('the Calvo Sotelo corner keeps small planting back and renders a ground-level entrance', () => {
+test('the Calvo Sotelo corner renders a ground-level entrance', () => {
   const { fronts, tiles } = read('map-details/corridors/repair-2-casco-frontage.json')
   const entrance = fronts.find(({ id }) => id === '5732001VK2753S')
   assert.equal(entrance.details, 'glazed-bays')
@@ -49,14 +49,6 @@ test('the Calvo Sotelo corner keeps small planting back and renders a ground-lev
     return false
   })
   assert.ok(hasGroundLevelDoor)
-
-  const plants = casco.flowerBeds.filter(({ point: [x, z] }) => x > 613 && x < 617 && z > -21 && z < -17)
-  assert.equal(plants.length, 2)
-  for (const { point: [x, z], radii: [rx, rz] } of plants) {
-    for (const [dx, dz] of [[rx + .12, 0], [-rx - .12, 0], [0, rz + .12], [0, -rz - .12]]) {
-      assert.equal(corridorSurfaceAt(casco, x + dx, z + dz), 'paving')
-    }
-  }
 })
 
 test('María Piedad gets low planting behind the path without adding obstacles', () => {

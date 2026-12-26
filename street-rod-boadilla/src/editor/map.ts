@@ -2,6 +2,7 @@ import { parkedRallyCar } from './parked-car.ts'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { TrackData } from '../track.ts'
+import { createCascoDecoration } from './casco-decoration.ts'
 import { streetBands } from './corridor-catalog.ts'
 import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
@@ -132,7 +133,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
         json<CorridorSurfaces>(`${exportDir}/corridors/${id}-surfaces.json`),
         json<StreetFrontage>(`${exportDir}/corridors/${id}-frontage.json`),
       ])
-      return { name, surfaces, frontage }
+      return { id, name, surfaces, frontage }
     })),
   ]).then(results => {
     signal.throwIfAborted()
@@ -181,9 +182,10 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground, footprints)
   const fixtureAnimations: FixtureAnimation[] = []
   const bollards: Bollard[] = []
-  const streetDetails = bands.flatMap(({ name, surfaces, frontage }) => {
+  const streetDetails = bands.flatMap(({ id, name, surfaces, frontage }) => {
     const posts: Omit<Bollard, 'corridor'>[] = []
     const details = createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations, posts, kerbs, barriers, fixtures)
+    if (id === 'repair-2-casco') details.add(createCascoDecoration(terrain.ground))
     for (const post of posts) bollards.push({ corridor: name, ...post })
     return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground, footprints), details]
   })
