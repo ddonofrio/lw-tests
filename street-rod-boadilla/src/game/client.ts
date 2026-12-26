@@ -731,7 +731,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
             music.cycle(command === 'previous' ? -1 : 1)
           }
           const station = music.station
-          if (station !== undefined) raceHud.showRadio(radioTitles[station], volumes.music)
+          if (station !== undefined) raceHud.showRadio(radioTitles[station], volumes.music, command)
         },
       },
       escape: () => {

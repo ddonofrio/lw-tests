@@ -120,10 +120,10 @@ test('the radio menu stays below the live map and keeps showing the current sele
   assert.equal(radio.getAttribute('aria-label'), 'Car radio')
   assert.equal(title.getAttribute('role'), 'status')
   assert.deepEqual(findAll(radio, 'radio-control').map(control => control.children.map(child => child.textContent)), [
-    ['1', 'Volume up'],
-    ['2', 'Volume down'],
-    ['3', 'Previous song'],
-    ['4', 'Next song'],
+    ['1', 'VOL+'],
+    ['2', 'VOL−'],
+    ['3', 'PREV'],
+    ['4', 'NEXT'],
   ])
 
   update()
@@ -131,24 +131,34 @@ test('the radio menu stays below the live map and keeps showing the current sele
   assert.equal(title.textContent, 'Magical Sound Shower')
   assert.equal(radio.dataset.visible, 'true')
   assert.equal(radio.dataset.playing, 'true')
-  assert.equal(find(radio, 'radio-notes').getAttribute('aria-hidden'), 'true')
+  assert.equal(find(radio, 'radio-tape').getAttribute('aria-hidden'), 'true')
+  const dial = find(radio, 'radio-dial')
+  assert.equal(dial.style.transform, 'rotate(27deg)')
   assert.equal(volume.getAttribute('aria-valuenow'), '60')
   assert.equal(find(radio, 'radio-percent').textContent, '60%')
   assert.equal(findAll(volume, 'radio-segment').filter(segment => segment.dataset.lit === 'true').length, 6)
   t.mock.timers.tick(10_000)
   assert.equal(radio.dataset.visible, 'true')
 
-  hud.showRadio(null, .6)
+  hud.showRadio(null, .6, 'next')
+  const keys = findAll(radio, 'radio-control')
+  assert.equal(keys[3].dataset.pressed, 'true')
+  hud.showRadio(null, .6, 'volumeDown')
+  assert.equal(keys[3].dataset.pressed, 'false')
+  assert.equal(keys[1].dataset.pressed, 'true')
   assert.equal(title.textContent, 'Radio Off')
   assert.equal(radio.dataset.playing, 'false')
   assert.equal(volume.getAttribute('aria-valuenow'), '60')
   t.mock.timers.tick(10_000)
+  assert.equal(keys[1].dataset.pressed, 'false')
   assert.equal(radio.dataset.visible, 'true')
   hud.showRadio('Bad Times', 0)
+  assert.equal(dial.style.transform, 'rotate(-135deg)')
   assert.equal(title.textContent, 'Bad Times')
   assert.equal(volume.getAttribute('aria-valuenow'), '0')
   assert.equal(findAll(volume, 'radio-segment').some(segment => segment.dataset.lit === 'true'), false)
   hud.showRadio('Bad Times', 1)
+  assert.equal(dial.style.transform, 'rotate(135deg)')
   assert.equal(volume.getAttribute('aria-valuenow'), '100')
   assert.equal(findAll(volume, 'radio-segment').every(segment => segment.dataset.lit === 'true'), true)
 

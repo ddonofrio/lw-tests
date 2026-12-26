@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Fit a cassette radio below the minimap](2026-12-26-cassette-radio.md)
+
 - [Anchor the race clocks at the top right](2026-12-26-sector-clock-anchor.md)
 
 - [Show live sector times in the race HUD](2026-12-26-sector-clocks.md)

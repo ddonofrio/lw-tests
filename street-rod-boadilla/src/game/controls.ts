@@ -1,7 +1,7 @@
 import type { DriveInput } from './course.ts'
 import type { RaceResult } from './race-hud.ts'
 
-type RadioCommand = 'toggle' | 'volumeUp' | 'volumeDown' | 'previous' | 'next'
+export type RadioCommand = 'toggle' | 'volumeUp' | 'volumeDown' | 'previous' | 'next'
 const radioKeys = new Map<string, RadioCommand>([
   ['KeyQ', 'toggle'],
   ['Digit1', 'volumeUp'],

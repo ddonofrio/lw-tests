@@ -1,4 +1,5 @@
 import type { Route } from './ai/route.ts'
+import type { RadioCommand } from './controls.ts'
 import type { Track, TrackPoint } from '../track.ts'
 import type { ShiftGrade } from './shift-grade.ts'
 import type { ScoreSummary } from './score.ts'
@@ -50,18 +51,17 @@ function createRadioHud() {
   radio.dataset.visible = 'false'
   radio.setAttribute('aria-label', 'Car radio')
 
-  const header = html('div', 'radio-header')
+  const deck = html('div', 'radio-deck')
+  deck.setAttribute('aria-hidden', 'true')
+  const dial = html('div', 'radio-dial')
+  const socket = html('div', 'radio-socket')
+  socket.append(dial)
+  const tape = html('div', 'radio-tape')
+  tape.setAttribute('aria-hidden', 'true')
+  deck.append(html('div', 'radio-brand', 'SRB'), socket, tape)
+  const display = html('div', 'radio-display')
   const title = html('span', 'radio-title')
   title.setAttribute('role', 'status')
-  const notes = svg('svg', 'radio-notes', { viewBox: '0 0 56 56', 'aria-hidden': 'true' })
-  notes.append(
-    svg('path', 'radio-rim', { d: 'M9 19a21 21 0 0 1 38 0M12 40a20 20 0 0 0 32 0' }),
-    svg('path', 'radio-ticks', { d: 'M16 15l2 3m3-7 1 3m6-4v3m6-2-1 3m7 1-2 3M7 26l4 1m34 0 4-1M8 33l4-1m32 0 4 1' }),
-    svg('path', 'radio-note-shape', {
-      d: 'M23 21l17-5v18a5 3.6-15 1 1-3-3V23l-11 3v12a5 3.6-15 1 1-3-3Z',
-    }),
-  )
-  header.append(notes, title)
 
   const volume = html('div', 'radio-volume')
   volume.setAttribute('role', 'meter')
@@ -78,22 +78,47 @@ function createRadioHud() {
 
   const controls = html('ul', 'radio-controls')
   controls.setAttribute('aria-label', 'Radio keys')
-  const actions = ['Volume up', 'Volume down', 'Previous song', 'Next song']
-  actions.forEach((action, index) => {
+  const actions = [
+    ['volumeUp', 'VOL+', 'Volume up'],
+    ['volumeDown', 'VOL−', 'Volume down'],
+    ['previous', 'PREV', 'Previous song'],
+    ['next', 'NEXT', 'Next song'],
+  ] as const
+  const keys = new Map<RadioCommand, HTMLElement>()
+  actions.forEach(([command, action, label], index) => {
     const control = html('li', 'radio-control')
+    control.setAttribute('aria-label', `${index + 1}: ${label}`)
     control.append(html('kbd', 'radio-key', String(index + 1)), html('span', 'radio-action', action))
     controls.append(control)
+    keys.set(command, control)
   })
-  radio.append(header, volume, controls)
+  display.append(title, volume)
+  radio.append(deck, display, controls)
+
+  let pressed: HTMLElement | undefined
+  let releaseTimer: ReturnType<typeof setTimeout> | undefined
+  function release() {
+    clearTimeout(releaseTimer)
+    if (pressed) pressed.dataset.pressed = 'false'
+    pressed = undefined
+  }
 
   return {
     element: radio,
     clear() {
+      release()
       radio.dataset.visible = 'false'
       title.textContent = ''
     },
-    show(song: string | null, level = 1) {
+    show(song: string | null, level = 1, command: RadioCommand = 'toggle') {
       const value = Math.round(Math.max(0, Math.min(1, level)) * 100)
+      release()
+      pressed = keys.get(command)
+      if (pressed) {
+        pressed.dataset.pressed = 'true'
+        releaseTimer = setTimeout(release, 180)
+      }
+      dial.style.transform = `rotate(${value * 27 / 10 - 135}deg)`
       const name = song ?? 'Radio Off'
       if (title.textContent !== name) title.textContent = name
       radio.dataset.playing = String(song !== null)
