@@ -12,6 +12,7 @@
 - [address-search.ts](address-search.ts) searches the local street index and lets the user move the camera to a result.
 - [map.ts](map.ts) loads the [map assets](../../public/README.md) and manages lighting, baked scenery and nearby glTF detail tiles.
 - [terrain.ts](terrain.ts) samples the elevation grid and switches the overview to the exported local surface images around the camera.
+- [calvo-park-ground.ts](calvo-park-ground.ts) blends the two painted water tints by San Babilés into the adjoining turf on the overview and detail materials for tile `1_0`. The correction runs before the corridor surface atlases.
 - [features.ts](features.ts) instances low-poly crowns with trunks and branches and uses the canopy atlas for outlying trees. The [Track 2 tree corridor](../../docs/architecture/track-2-trees.md) uses 3D meshes for exported trees along the route.
 - [corridor-profile.ts](corridor-profile.ts), [corridor-mesh.ts](corridor-mesh.ts) and [corridor-frontage.ts](corridor-frontage.ts) model street details and replacement blocks. The Nacedero bridge exposes its raised deck to the editor camera. Frontages can specify a roof finish per building.
 - [corridor-catalog.ts](corridor-catalog.ts) registers street surface and frontage pairs for the editor and game map packs in layer order.

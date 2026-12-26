@@ -49,6 +49,8 @@ The [Calvo Sotelo ground cleanup](../notes/2026-12-26-track-2-calvo-ground.md) c
 
 ### Route and game verification
 
+The [Calvo park ground correction](../notes/2026-12-26-track-2-calvo-park-ground.md) isolated the two turquoise tints in the original terrain image at the San Babilés approach. A local visual blend replaced the tints with nearby grass at both texture levels. The recorded export curb at Arco and the tile join through the old road margin remain candidates for post-corridor review.
+
 Both original fountain PNGs were reopened and their world positions matched the sampled Track 2 route at 900 and 923 m. The original and follow-up local map packs contained the checked-in `tracks/track-2.json` byte for byte. The fountain was about 20.76 m from the nearest Track 2 centerline and 185.94 m from Track 1. The capture at 900 m used a fixed chase pose; the 923 m camera was deliberately turned toward the island.
 
 A separate local production-mode capture entered **Quick Race** through the Track 2 card and used Sector best for normal steering, shifting and physics from the launch signal, without placing the car at the capture point. The native chase frame at 894.010 m showed the fountain ahead and to the left at 105.43 km/h, 32.008 s into the lap, after checkpoint 3. The on/off pair used the same pose: 482 versus 479 draw calls and 1,557 changed pixels within the fountain region at an RGB-channel threshold of 24. The comparison also used a close diagnostic camera. Windows, Chrome 159, ANGLE/D3D11 on the NVIDIA GeForce RTX 3050 Ti Laptop GPU, 1280 × 720.
