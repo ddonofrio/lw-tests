@@ -535,6 +535,21 @@ function prepareTrack2() {
   return { ...prepare(track, terrain1, undefined, surfaces1, race.roundabout), roundabout: race.roundabout }
 }
 
+test('the Track 2 overlook does not count as road for the two-second recovery', () => {
+  const setup = prepareTrack2(), { drive, limits, route } = setup
+  follow(setup, 0, 77.5)
+  const { point: [x, z], direction: [dx, dz] } = createTrack(read('public/tracks/track-2.json')).sample(77.75)
+  drive.point = [x - 17 * dz, z + 17 * dx]
+  drive.heading = Math.atan2(dz, dx)
+  assert.equal(limits.step(drive, 2 - tickSeconds), false)
+  assert.ok(limits.outside, 'the overlook is outside the racing surface')
+  assert.equal(limits.outside.side, 'outside')
+  assert.equal(Math.round(limits.outside.metres * 100) / 100, 5.25)
+  assert.equal(limits.step(drive, tickSeconds), true)
+  assert.equal(limits.outside, undefined)
+  assert.ok(limits.position.distance < route.locate([x, z]).distance)
+})
+
 test('Track 2 stays on road from the grid through Paseo and the northern roundabout to the finish', () => {
   for (const [speed, offset] of [[10, -1.25], [22, 0], [60, 1.25]]) {
     const { drive, limits, route, roundabout } = prepareTrack2()

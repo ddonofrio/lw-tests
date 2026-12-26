@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { corridorAppearance } from '../src/editor/corridor-surfaces.ts'
 import { createTrack } from '../src/track.ts'
 import { insideRing } from '../src/game/walls.ts'
 import { diskFiles } from '../tools/ai/node-world.mjs'
@@ -47,7 +48,7 @@ test('the Paseo overlook has two low stone seats with an open view between them'
   assert.ok(!nacedero.walls.some(({ points, width }) => points.some(point => near(point, gap, 1.5 + width / 2))))
   assert.ok(!(paseo.flowerBeds ?? []).some(({ point }) => near(point, gap, 1.5)), 'planted across the view')
   for (const anchor of anchors) {
-    assert.ok(paseo.stonePaving.some(ring => insideRing(anchor, ring)), `seat outside its stone pad at ${anchor}`)
+    assert.ok(corridorAppearance(paseo).stonePaving.some(ring => insideRing(anchor, ring)), `seat outside its stone pad at ${anchor}`)
   }
   for (const track of [first, second]) {
     for (const leg of createTrack(track).legs) {
