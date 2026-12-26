@@ -251,4 +251,5 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Correct the painted Calvo park water tints](2026-12-26-track-2-calvo-park-ground.md)
 - [Refine Calvo Sotelo after the frontage review](2026-12-26-track-2-calvo-facade-review.md)
 - [Close small sidewalk gaps at the Calvo joins](2026-12-26-track-2-calvo-join-finish.md)
+- [Remove two carried-through texture stains on Calvo Sotelo](2026-12-26-track-2-calvo-asphalt-finish.md)
 - [Consolidate the Calvo Sotelo scenery handoff](2026-12-26-track-2-calvo-sotelo.md)

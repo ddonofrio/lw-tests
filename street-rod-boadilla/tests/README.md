@@ -10,7 +10,7 @@ The [Calvo Sotelo ground suite](editor-calvo-ground.test.mjs) checks the removal
 
 The [Calvo park ground test](editor-calvo-park-ground.test.mjs) checks that the overview and detail materials correct only the park tile and keep its exported base texture and ground elevations.
 
-The [Calvo join finish test](editor-calvo-join-finish.test.mjs) checks sidewalk coverage and separation from the authored carriageways.
+The [Calvo join finish test](editor-calvo-join-finish.test.mjs) checks sidewalk coverage, the road texture underlays, and their clearance from the existing curb lines.
 
 The [editor location suite](editor-location.test.mjs) checks chunk coordinates, compass headings, street lookup across tile edges and water locations.
 
