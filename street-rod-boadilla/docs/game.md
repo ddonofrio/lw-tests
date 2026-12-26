@@ -18,12 +18,6 @@ Choose **Track 1** or **Track 2** below **QUICK RACE** to browse the standings f
 
 The **Rally Hatch** sits between the other cars in weight and acceleration. The red **Torino** has longer low gears, stronger brakes and more power at high speed. Its suspension settles sooner over bumps. The green **Mini Cooper** weighs 740 kg, accelerates quickest and turns more sharply at low speeds. Its quicker steering response tapers off between 35 and 75 km/h. Allow about 10% more stopping distance than in the Rally Hatch. The Mini jumps about 20% higher over the same test hump at 120 km/h. The chosen car pulls out of its own space while the other cars stay parked. Your car stops just behind the start crossing. Pamela stands at its left end. She raises her jacket, waves it and brings it down. Two short beeps count in, and the third, long one sounds as the jacket comes down and the clock starts. Track 1 crosses the Nacedero bridge, allows either direction around the Mártires roundabout and finishes on the painted pedestrian crossing by the Palace. Track 2 takes the tighter streets through the old town and finishes at the crossing on Calle de los Mártires.
 
-The first run without a remembered song starts with a random choice between the *Magical Sound Shower* cover and *Bad Times* by Imael Angel, covered by Саша Квашеная. Later runs, including retries and multiplayer, start with the song that differs from the most recent selection. The browser remembers that selection across reloads when local storage is available.
-
-After choosing a car, press **Q** to open the radio below the minimap. Press **Q** again to close it. This leaves playback and driving uninterrupted, during the pullout and throughout the race. With the radio open, **1** and **2** raise and lower the music level in steps of 10 percentage points. **3** and **4** cycle backwards and forwards through *Magical Sound Shower*, *Bad Times*, and **Radio Off**. Selecting a song updates what the radio remembers; **Radio Off** preserves the last song. The selection carries from the pullout into the race, and each newly selected song starts from the beginning and loops. It resumes from the same position after a pause and stops on return to the menu.
-
-The two songs are matched for loudness. The radio gently lifts the quieter opening and ending of *Bad Times* and keeps the dynamics within each section. The radio uses the **Music** slider level in **Sound** options and respects the **General** level. **Sound effects** controls the engine separately.
-
 | Input | Action |
 | --- | --- |
 | **W** or **↑** | Accelerate |
@@ -31,7 +25,7 @@ The two songs are matched for loudness. The radio gently lifts the quieter openi
 | **Space** | Pull the handbrake. Steer while holding it to bring the rear around, then release to regain grip. |
 | **A** / **D** or **←** / **→** | Steer left or right. Follow either branch at Mártires and steer through each turn. |
 | Hold left mouse, move and release | Grab the shifter and disengage the clutch, then select the indicated gear on release. |
-| **Q** | Open or close the car radio during the pullout or race. |
+| **Q** | Open or close the [car radio](#car-radio) during the pullout or race. |
 | **1** / **2** | Turn the music up or down when the radio is open. |
 | **3** / **4** | Select the previous or next station when the radio is open. |
 | **Escape** | Return from car selection to track selection, or from track selection or driving to the main menu |
@@ -67,6 +61,16 @@ Brake to a stop before changing direction. Select **R** in the bottom-right slot
 The outer tachometer follows engine RPM and the inner speedometer shows kilometres per hour. As the clutch engages, the revs follow wheel speed through the selected ratio. Build revs in neutral or with the clutch open before you select a gear to launch harder. At low revs under load, the engine shudders and loses pull. Shift down to bring the revs back up. On a long straight the Mini Cooper reaches 180 km/h, the Rally Hatch reaches 220 km/h in fifth and the Torino reaches 300 km/h.
 
 Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. See [when the engine blows](#when-the-engine-blows).
+
+## Car radio
+
+Press **Q** during the pullout or race to open or close the radio below the minimap. Opening or closing it leaves playback uninterrupted, and you can keep driving while it is open. With the radio open, **1** and **2** raise and lower the music level in steps of 10 percentage points. **3** and **4** cycle backwards and forwards through *Magical Sound Shower*, *Bad Times*, and **Radio Off**.
+
+The first run without a remembered song starts with a random choice between the *Magical Sound Shower* cover and *Bad Times* by Imael Angel, covered by Саша Квашеная. Later runs, including retries and multiplayer, start with the song that differs from the most recent selection. Selecting a song updates what the radio remembers; **Radio Off** preserves the last song. The browser remembers that selection across reloads when local storage is available.
+
+The selection carries from the pullout into the race. Each newly selected song starts from the beginning and loops. It resumes from the same position after a pause and stops on return to the menu.
+
+The two songs are matched for loudness. The radio gently lifts the quieter opening and ending of *Bad Times* and keeps the dynamics within each section. The radio uses the **Music** slider level in **Sound** options and respects the **General** level. **Sound effects** controls the engine separately.
 
 ## Starting and racing
 
