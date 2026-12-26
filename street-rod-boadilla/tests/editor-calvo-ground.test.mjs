@@ -27,5 +27,8 @@ test('warm stone reaches the sampled doorways and lateral returns', () => {
   for (const point of [[679.9, -52.3], [647.8, -68.6], [643.12, -47.33], [623.03, -8.14], [630.34, 1.07], [615.86, -21.93]]) {
     assert.equal(corridorSurfaceAt(finish(historic), ...point), 'paving', String(point))
   }
+  for (const point of [[631.86, -58.78], [634.06, -60.64], [635.8, -61.9], [637.24, -62.84]]) {
+    assert.equal(corridorSurfaceAt(finish(historic), ...point), 'paving', `exposed ground at the Arco return: ${point}`)
+  }
   assert.equal(corridorSurfaceAt(finish(ringRoad), 565.76, 13.22), 'paving')
 })
