@@ -705,8 +705,8 @@
 
 @media (max-width: 540px) and (max-height: 550px) {
   .srb-race-radio[data-visible='true'] {
-    grid-template-columns: 1em minmax(0, 1fr);
-    gap: 1px .25em;
+    grid-template-columns: .9em minmax(0, 1fr);
+    gap: 0 .25em;
     padding-top: 1px;
   }
   .srb-race-radio-header { display: contents; }
@@ -720,43 +720,55 @@
     grid-column: 1 / -1;
     gap: 2px .25em;
     margin: 0;
-    font-size: .94em;
+    font-size: .92em;
     font-weight: 700;
     letter-spacing: -.025em;
     white-space: nowrap;
   }
   .srb-race-radio-control { gap: .14em; }
   .srb-race-radio-key { flex-basis: 1.05em; }
+  .srb-race-radio-action {
+    transform: scaleX(.93);
+    transform-origin: left;
+  }
 }
 
-/* In short, near-square views the raised shifter leaves a strip beside the map and room below it. */
-@media (min-width: 340px) and (max-width: 540px) and (max-height: 640px) and (min-aspect-ratio: 7/10) {
+/* Keep the map beside the raised shifter and dock the radio just below the gate. */
+@media (min-width: 340px) and (max-width: 540px) and (min-aspect-ratio: 5/8) {
   .srb-race-map-area:has(.srb-race-radio[data-visible='true']) .srb-race-live-map {
     width: min(100%, max(4.25rem, 16.25vw + .65rem));
   }
   .srb-race-radio {
+    --shifter-bottom-offset: calc(var(--cluster-size) + max(2.2rem, env(safe-area-inset-bottom) + 1rem) + min(40vh, 42vw) / 4);
     position: fixed;
-    top: auto;
+    top: calc(100% - var(--shifter-bottom-offset) + .45rem);
     right: max(.7rem, env(safe-area-inset-right));
-    bottom: max(1.1rem, env(safe-area-inset-bottom));
     width: min(46vw, 12.5rem);
   }
 }
 
 @media (max-height: 420px) and (min-width: 541px) {
   .srb-race-map-area:has(.srb-race-radio[data-visible='true']) .srb-race-live-map {
-    width: min(100%, max(1.45rem, 57vh - 10rem));
+    width: min(100%, max(4.25rem, 57vh - 10rem));
   }
   .srb-race-radio {
     width: min(46vw, 16rem);
     font-size: .6875rem;
     align-items: center;
+    padding-top: 0;
   }
-  .srb-race-radio[data-visible='true'] { grid-template-columns: minmax(0, 1fr) 4.5em; gap: .2em .6em; }
-  .srb-race-radio-header { grid-template-columns: 2.35em minmax(0, 1fr); }
-  .srb-race-radio-volume { grid-template-columns: 1fr; gap: .23em; }
-  .srb-race-radio-controls { grid-column: 1 / -1; }
-  .srb-race-radio-key { flex-basis: 1.18em; }
+  .srb-race-radio[data-visible='true'] { grid-template-columns: minmax(0, 1fr) 4.5em; gap: 1px .6em; }
+  .srb-race-radio-header { grid-template-columns: 1.7em minmax(0, 1fr); }
+  .srb-race-radio-title { font-size: 1.35em; }
+  .srb-race-radio-volume { grid-template-columns: 1fr; gap: 1px; }
+  .srb-race-radio-controls { grid-column: 1 / -1; gap: 2px .46em; margin: 0; }
+  .srb-race-radio-key { flex-basis: 1.1em; }
+}
+
+@media (min-width: 541px) and (max-width: 690px) and (max-height: 420px) {
+  .srb-race-map-area:has(.srb-race-radio[data-visible='true']) {
+    top: calc(var(--timing-top, var(--race-top)) + 3 * var(--timer-scale, 1rem));
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
