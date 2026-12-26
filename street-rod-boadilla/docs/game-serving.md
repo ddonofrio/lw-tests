@@ -21,11 +21,18 @@ For production, run `npm run game:api` in the project checkout as an unprivilege
 ```nginx
 location ^~ /game/api/ {
     client_max_body_size 16k;
+    proxy_set_header Host $http_host;
     proxy_pass http://127.0.0.1:5175/api/;
 }
 ```
 
 The existing static publishing job only copies the web bundle. Install the API and proxy before publishing the new client and update the service with future changes to its code or track catalogue.
+
+## Multiplayer
+
+The [room service](../game/rooms.mjs) handles POST requests at `./api/rooms` on the same origin. Use one running API instance for all players. SQLite holds the records. The open rooms, driver presence and live positions stay in memory and disappear on restart. The server assigns public driver IDs for rooms. It keeps a fixed grid after launch. A disconnected driver leaves after 15 seconds of inactivity. Collision response runs on each client using the other drivers' recent positions.
+
+To test on a trusted LAN, run `npm run game:build` and then `npm run game:preview -- --host 0.0.0.0` on one machine. Open the same network URL printed by Vite on both PCs. Use the existing browser origin when migrating older records. Keep preview servers off the public Internet.
 
 ## Capture one calibration lap
 

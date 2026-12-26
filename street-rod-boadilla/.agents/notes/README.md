@@ -223,3 +223,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Match Track 2 training to the visible bridge](2026-12-26-bridge-training.md)
 - [Show one distance on each track card](2026-12-26-single-track-distance.md)
 - [Share race records across browser profiles](2026-12-26-shared-scores.md)
+- [Race together from a staggered grid](2026-12-26-multiplayer.md)

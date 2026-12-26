@@ -148,6 +148,8 @@ export const kinds = {
   fallenTree: { mass: 110, restitution: .1, heft: .4, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   branch: { mass: 30, restitution: .1, heft: .4, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
   hedge: { mass: Infinity, restitution: 0, soft: .05, lift: 0, outcomes: [outcome(0, 'flatten', 0, Infinity)] },
+  // Multiplayer resolves the contact with the mass of each actual model.
+  rival: { mass: carPhysics.hatch.collisionMass, restitution: .16, lift: 0, outcomes: [outcome(0, 'nudge', 0, Infinity)] },
 } as const satisfies Record<string, Kind>
 export type KindId = keyof typeof kinds
 
@@ -619,7 +621,7 @@ function comeDown(car: Body, body: Loose, dt: number, canStrike: boolean) {
 // The piece strikes the roof or the bonnet, and slides off to the side.
 function dent(car: Body, body: Loose, ahead: number, right: number, top: number, give: (closing: number) => void) {
   const closing = Math.max(0, car.verticalSpeed - body.vy), side = Math.sign(right) || 1
-  record(car, body, {
+  recordContact(car, body, {
     ahead, right: clamp(right, -.8, .8), up: top, zone: 'roof', bottom: top, top: top + .2, closing, sliding: 0, slideAhead: 0, slideRight: side, slideUp: 0,
     normalAhead: 0, normalRight: 0, normalUp: 1, aloft: true, tier: crashTier(closing), faceX: 0, faceZ: 0, x: body.x, z: body.z,
   })
@@ -707,7 +709,7 @@ function comeAcross(car: Body, body: LooseRod) {
   // What drops on to it slides along it, as fast as the car goes under it.
   const past = Math.hypot(car.vx - body.vx, car.vz - body.vz)
   const weight = (kinds[body.kind] as Kind).mass / carPhysics[car.model ?? 'hatch'].collisionMass
-  record(car, body, {
+  recordContact(car, body, {
     ahead: -z, right: x, up: top, zone: 'roof', bottom: top, top: top + .2, closing, sliding: past, slideAhead: -1, slideRight: 0, slideUp: 0,
     normalAhead: 0, normalRight: 0, normalUp: 1, aloft: true, tier: crashTier(closing, past), faceX: 0, faceZ: 0, x: body.x, z: body.z,
   })
@@ -934,7 +936,7 @@ function goesOn({ contacts, touchAge }: Body, tier: CrashTier, faceX: number, fa
 }
 
 // Note a new contact and draw what the obstacle does.
-function record(car: Body, obstacle: Obstacle, at: Omit<Contact, 'serial' | 'obstacle' | 'kind' | 'toAhead' | 'toRight' | 'band' | 'incidence' | 'outcome' | 'seed' | 'against' | 'rubbed' | 'pressed' | 'spanFrom' | 'spanTo'>) {
+export function recordContact(car: Body, obstacle: Pick<Obstacle, 'id' | 'kind'>, at: Omit<Contact, 'serial' | 'obstacle' | 'kind' | 'toAhead' | 'toRight' | 'band' | 'incidence' | 'outcome' | 'seed' | 'against' | 'rubbed' | 'pressed' | 'spanFrom' | 'spanTo'>) {
   const { closing, sliding, bottom, top, ahead, right, tier } = at
   const plan = (kinds[obstacle.kind].outcomes as readonly Outcome[]).find(({ bit }) => bit === car.crashPlan)
   // A bollard that already leans gives way sooner.
@@ -1121,7 +1123,7 @@ function strike(car: Body, obstacle: Obstacle | Loose, at: Probe) {
     const lift = obstacle.base - floorAt(car, ahead, right), top = lift + obstacle.top
     // The obstacle passes the car in the opposite direction to the car's own.
     const pace = sliding || 1
-    contact = record(car, obstacle, {
+    contact = recordContact(car, obstacle, {
       ahead, right, up: clamp(top - .1, .25, .6), zone: zoneAt(ahead, right), bottom: lift + obstacle.bottom, top, closing, sliding,
       slideAhead: -(slideX * cos + slideZ * sin) / pace, slideRight: -(slideZ * cos - slideX * sin) / pace,
       slideUp: 0, normalAhead, normalRight, normalUp: 0, aloft: false, tier,
@@ -1341,7 +1343,7 @@ function strikeAloft(car: Body, obstacle: Obstacle | Loose) {
     // The heights on the car that the stone covers beside the point of contact.
     const bottom = Math.max(Math.min(low.y, high.y) - reach, y - .35), top = Math.min(Math.max(low.y, high.y) + reach, y + .35)
     toCarWay(car, slideX, slideY, slideZ)
-    const contact = record(car, obstacle, {
+    const contact = recordContact(car, obstacle, {
       ahead, right: x, up: y, zone: oy > .7 ? 'roof' : oy < -.7 ? 'floor' : zoneAt(ahead, x), bottom, top, closing, sliding,
       slideAhead: aside.z / pace, slideRight: -aside.x / pace, slideUp: -aside.y / pace, normalAhead: -oz, normalRight: ox, normalUp: oy, aloft: true, tier,
       faceX: -nx, faceZ: -nz, x: flight.x + rx, z: flight.z + rz,

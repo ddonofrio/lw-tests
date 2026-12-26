@@ -1,13 +1,11 @@
+import { gameOrigin, token, validProfile } from './request.mjs'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { readHistory, updateHistory } from '../src/game/track-records.ts'
 
 const clock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid' })
-const chars = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
-const field = (s, max) => typeof s === 'string' && s.trim() && [...chars.segment(s)].length <= max
 const integer = (n, max) => Number.isSafeInteger(n) && n >= 0 && n <= max
-const token = s => typeof s === 'string' && /^\d{1,10}(-\d{1,10}){3}$/.test(s)
 const validMarks = row => integer(row?.time, 86400000) && row.time > 0 && integer(row.score, 1000000)
 
 function validRun(run, budgets) {
@@ -103,8 +101,7 @@ export function scoreService(filename, catalogue = new URL('../public/tracks/ind
         res.end(JSON.stringify(body))
       }
       if (req.method !== 'POST') return end(405)
-      const site = req.headers['sec-fetch-site']
-      if (site && site !== 'same-origin') return end(403)
+      if (!gameOrigin(req.headers)) return end(403)
       if (req.headers['content-type']?.split(';')[0] !== 'application/json') return end(415)
       let data
       try {
@@ -118,7 +115,7 @@ export function scoreService(filename, catalogue = new URL('../public/tracks/ind
         data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
       } catch { return end(400) }
       const { profile, track, legacy, run, remove } = data ?? {}
-      if (!token(profile?.id) || !field(profile.nickname, 16) || !field(profile.plate, 10)) return end(400)
+      if (!validProfile(profile)) return end(400)
       if (remove !== true && (!tracks.has(track) || (legacy && !validMarks(legacy)) ||
         (run && !validRun(run, tracks.get(track))))) return end(400)
       if (remove !== undefined && remove !== true) return end(400)

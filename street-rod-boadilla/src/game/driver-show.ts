@@ -17,7 +17,11 @@ export type DrivenCar = { group: THREE.Object3D; skin: { poses: THREE.Matrix4[] 
 
 const clamp = (value: number, min = 0, max = 1) => Math.max(min, Math.min(max, value))
 // The car is small next to the people of this world, so he sits in it a little smaller.
-const seated = .87
+export function seatFigure(group: THREE.Group) {
+  group.position.set(...cockpit.hips)
+  group.rotation.set(0, Math.PI, 0)
+  group.scale.setScalar(.87)
+}
 // Radians that the steering wheel turns for each one of the front wheels, and the places of his hands on it from the top.
 const rack = 2.7, grips = 1.25
 // How his body answers a push: a spring per s², its damping per s, and the furthest that he goes, in radians.
@@ -52,9 +56,7 @@ export function createDriver({ car, scene, ground, view, kerbs, particles, shado
   function sit() {
     if (frame.parent !== car.group) car.group.add(frame)
     if (group.parent !== car.group) car.group.add(group)
-    group.position.set(...cockpit.hips)
-    group.rotation.set(0, Math.PI, 0)
-    group.scale.setScalar(seated)
+    seatFigure(group)
   }
 
   // Back at the wheel, as if nothing had happened.

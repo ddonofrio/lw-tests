@@ -12,6 +12,11 @@ import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
 import './score-show.css'
 import './score-menu.css'
+import './multiplayer-menu.css'
+import { createMultiplayerMenu } from './multiplayer-menu.ts'
+import { drivingPose, gridArrival, raceConnection, type Party, type RoomState } from './multiplayer.ts'
+import { placeOnGrid } from './multiplayer-physics.ts'
+import { raceRivals } from './rivals.ts'
 import { scoreMenu } from './score-menu.ts'
 import { raceScore } from './score.ts'
 import './pedal-hints.css'
@@ -101,7 +106,7 @@ const chaseRadius = 6.15
 const chaseHeight = 2.6
 const raceMusicUrl = new URL('./magical-sound-shower-cover.mp3', import.meta.url).href
 
-type Phase = 'menu' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
+type Phase = 'menu' | 'party' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
 type Catalogue = { active: string; tracks: { id: string; name: string; difficulty: string; garage: GaragePlan; race: RacePlan }[] }
 
 function formatTime(seconds: number) {
@@ -524,6 +529,87 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     let stagedScene = false
     let inspect: (() => void) | undefined, clearLab: (() => void) | undefined, labTick: typeof tick | undefined, labCoast: (() => void) | undefined
 
+    let creating = false, menuState = ''
+    let online: { room: Party; self: string; start: number; index: number; onGrid: boolean } | undefined
+    let rivals: ReturnType<typeof raceRivals> | undefined
+    const partyMenu = createMultiplayerMenu(root, modes, active, partyAction)
+    const connection = raceConnection(active, {
+      identity: () => player.profile,
+      inMenu: () => partyMenu.visible,
+      pose: () => online && driving() ? drivingPose(online.self, drive) : undefined,
+      receive: receiveRoom,
+      error: message => partyMenu.error(message),
+    })
+    active.addEventListener('abort', () => rivals?.dispose(), { once: true })
+
+    function partyAction(name: string, value?: string) {
+      if (name === 'open' && phase === 'menu') {
+        modes.hidden = true
+        phase = 'party'
+        music.prepare()
+        partyMenu.open()
+        connection.command('poll')
+      } else if (name === 'close') {
+        partyMenu.close()
+        showModes(true)
+      } else if (name === 'create') {
+        creating = true
+        partyMenu.close()
+        phase = 'track'
+        tracks.hidden = false
+        trackButton.focus({ preventScroll: true })
+      } else if (phase === 'party') {
+        if (name === 'ready') {
+          // Unlock sound on a user gesture, before the host starts a remote race.
+          sound.play(drive, true)
+          sound.pause()
+        }
+        if (name === 'leave') online = undefined
+        connection.command(name, value)
+      }
+    }
+
+    function receiveRoom(state: RoomState, start?: number) {
+      if (state.notice) partyMenu.notice(state.notice.nickname)
+      if (state.kicked) partyMenu.error('Removed from race')
+      const { room, self } = state
+      if (online && phase !== 'party') {
+        if (room && room.id === online.room.id) {
+          online.room = room
+          rivals?.receive(room, state.now)
+        } else if (phase === 'driving' || phase === 'pullout') {
+          partyMenu.error('Race disconnected')
+          returnToMenu()
+        }
+        return
+      }
+      const label = (id: string) => races.find(row => row.entry.id === id)?.entry.name ?? id
+      const next = {
+        self, rooms: state.rooms.map(row => ({ ...row, track: label(row.track) })),
+        room: room && { ...room, track: label(room.track) },
+      }
+      const serialized = JSON.stringify(next)
+      if (serialized !== menuState) {
+        partyMenu.update(next)
+        menuState = serialized
+      }
+      if (phase !== 'party') return
+      if (!room || start === undefined) { online = undefined; return }
+      if (online) {
+        online.room = room
+        return
+      }
+      const index = room.players.findIndex(row => row.id === self)
+      const circuit = circuits.find(row => row.entry.id === room.track)
+      if (!circuit || index < 0 || performance.now() > start + pulloutSeconds * 1000) {
+        connection.command('leave')
+        return
+      }
+      selectCircuit(circuit)
+      void player.sync(room.track)
+      online = { room, self, start, index, onGrid: true }
+    }
+
     function menuRadius() {
       return orbitRadius * Math.max(1, .7 / camera.aspect)
     }
@@ -553,6 +639,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
 
     function returnToMenu() {
+      if (online) {
+        connection.command('leave')
+        rivals?.dispose()
+        rivals = online = undefined
+        partyMenu.update({ self: '', rooms: [] })
+        menuState = ''
+      }
       phase = 'returning'
       pedals.hide()
       stopDriving()
@@ -595,6 +688,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
           phase = 'track'
           tracks.hidden = false
           trackButton.focus({ preventScroll: true })
+        } else if (phase === 'party') partyMenu.back()
+        else if (phase === 'track' && creating) {
+          creating = false
+          tracks.hidden = true
+          phase = 'party'
+          partyMenu.open()
         } else if (phase === 'track') showModes(true)
         else if (phase === 'pullout' || phase === 'driving' || phase === 'finish' || phase === 'home') returnToMenu()
       },
@@ -631,8 +730,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       music.prepare()
       trackButton.focus({ preventScroll: true })
     }, { signal: active })
-    for (const circuit of circuits) circuit.trackButton.addEventListener('click', () => {
-      if (phase !== 'track') return
+    function selectCircuit(circuit: typeof circuits[number]) {
       if (entry !== circuit.entry) {
         checkpointLight.group.visible = false
         ;({ entry, track, plan, competition, course, trackButton, route, checkpointLight } = circuit)
@@ -640,28 +738,45 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         raceHud.setTrack(competition)
         setLabTrack?.(entry.id)
       }
+    }
+    for (const circuit of circuits) circuit.trackButton.addEventListener('click', () => {
+      if (phase !== 'track') return
       tracks.hidden = true
+      if (creating) {
+        creating = false
+        phase = 'party'
+        partyMenu.open()
+        connection.command('create', circuit.entry.id)
+        void player.sync(circuit.entry.id)
+        return
+      }
+      selectCircuit(circuit)
       phase = 'garage'
       void player.sync(entry.id)
       picker.open(parked.position)
     }, { signal: active })
 
-    async function startRace(bay: Bay, event: Event) {
-      if (phase !== 'garage') return
+    async function startRace(bay: Bay, event?: Event) {
+      if (phase !== 'garage' && !(phase === 'party' && online)) return
       const selected = entry
-      const unlimited = plan.unlimited || (import.meta.env.DEV && manual && await unlimitedCalibration(fetch, entry.id))
-      if (active.aborted || phase !== 'garage' || selected !== entry) return
-      pulloutAim.copy(picker.close())
+      const unlimited = !online && (plan.unlimited || (import.meta.env.DEV && manual && await unlimitedCalibration(fetch, entry.id)))
+      if (active.aborted || phase !== 'garage' && !online || selected !== entry) return
+      if (online) partyMenu.close()
+      else pulloutAim.copy(picker.close())
       garage.choose(bay)
       parked = bay.parked
       dials.replaceChildren()
       updateInstruments = drivingInstruments(dials, bay.model)
       controls.clear()
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain, bay.model)
+      if (online) {
+        placeOnGrid(drive, course, online.index)
+        rivals = raceRivals(map.scene, surface, course, online.room, online.self)
+      }
       drive.signalAt = signalSeconds
       race = raceControl(drive, plan.seconds, { unlimited })
       score = raceScore()
-      eligible = manual
+      eligible = !!online || manual
       limits = createTrackLimits(route, track, map.surfaces, plan.roundabout)
       settling = homeTime = homeDistance = 0
       reported = stagedScene = false
@@ -680,16 +795,27 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       selectedGear = drive.gear
       lastPose = capturePose(drive)
       const staging = sampleCar(drive)
-      departure = pullOut(parked, staging)
+      departure = online ? gridArrival(staging.point, staging.forward) : pullOut(parked, staging)
       pulloutTime = travelled = 0
       const { x, y, z } = camera.position.clone().sub(parked.position)
       pulloutRadius = Math.hypot(x, z)
       pulloutHeight = y
       pulloutAngle = Math.atan2(z, x)
       pulloutTurn = angleBetween(pulloutAngle, Math.atan2(-staging.forward[1], -staging.forward[0]))
+      if (online) {
+        const from = departure.sample(0)
+        rivals?.draw(0, 0)
+        car.move(from.point, from.forward, 0, 0)
+        pulloutAim.copy(car.group.position)
+        pulloutAim.y += .87
+        pulloutAngle = Math.atan2(-staging.forward[1], -staging.forward[0]) + .58
+        pulloutTurn = -.58
+        pulloutRadius = 9
+        pulloutHeight = 4.2
+      }
       phase = 'pullout'
       pedals.show()
-      playSounds(event.isTrusted)
+      playSounds(event?.isTrusted)
       driver.group.visible = true
       canvas.focus({ preventScroll: true })
     }
@@ -726,7 +852,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function tick(input: DriveInput, gear?: Gear) {
       if (race.result) return
       lastPose = capturePose(drive)
-      if (manual && !stagedScene) {
+      if ((online || manual) && !stagedScene) {
         const grade = shiftJudge.tick(drive, !!input.clutch, gear)
         if (grade && drive.activeTime >= signalSeconds) score.shift(grade)
         if (grade && !clutchHeld) raceHud.shift(grade)
@@ -737,8 +863,20 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (stagedScene) {
         stepMotion(drive, input, tickSeconds)
         drive.activeTime += tickSeconds
-      } else race.observe(stepDrive(course, drive, input, tickSeconds))
-      const recovered = !stagedScene && !race.result && limits.step(drive, tickSeconds)
+      } else {
+        const metres = stepDrive(course, drive, input, tickSeconds)
+        if (drive.finishedAt === undefined) rivals?.tick(drive, tickSeconds)
+        race.observe(metres)
+      }
+      if (online?.onGrid) {
+        // The last row is behind the normal solo recovery boundary. Only exempt
+        // the start straight, and permanently end the exemption at the line.
+        const { point: [x, z], direction: [dx, dz] } = course.start
+        const rx = drive.point[0] - x, rz = drive.point[1] - z
+        const along = rx * dx + rz * dz
+        if (along >= 0 || along < -23 || Math.abs(rx * dz - rz * dx) > 4) online.onGrid = false
+      }
+      const recovered = !online?.onGrid && !stagedScene && !race.result && limits.step(drive, tickSeconds)
       if (!stagedScene && drive.startedAt !== undefined) score.road(limits, recovered, sector, drive.contactCount)
       if (recovered) {
         shiftJudge.reset()
@@ -768,12 +906,15 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function pump() {
       clearTimeout(timer)
       if (!driving()) return
-      if (simulation.pump(performance.now(), labTick ?? tick) === 'paused') return pause()
+      if (simulation.pump(performance.now(), online ? tick : labTick ?? tick) === 'paused') return pause()
       if (!race.result) timer = window.setTimeout(pump, simulation.behind ? 0 : 10)
     }
 
     function startDriving() {
-      simulation.start(performance.now(), controls.read())
+      const now = performance.now()
+      const start = online ? online.start + pulloutSeconds * 1000 : now
+      if (online) drive.activeTime = Math.max(drive.activeTime, (now - start) / 1000)
+      simulation.start(now, controls.read())
       pump()
     }
 
@@ -803,7 +944,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function updateStarter(seconds: number) {
       // She is not there until the player has chosen a track.
-      let act: Act = { name: phase === 'menu' || phase === 'track' || phase === 'garage' ? 'away' : 'wait' }
+      let act: Act = { name: phase === 'menu' || phase === 'party' || phase === 'track' || phase === 'garage' ? 'away' : 'wait' }
       if (phase === 'home' || phase === 'returning' && homeTime > 0) act = { name: 'home' }
       else if (phase === 'pullout') act = { name: 'greet', progress: Math.min(1, pulloutTime / pulloutSeconds) }
       else if (phase === 'driving') act = { name: 'start', time: drive.activeTime + simulation.fraction * tickSeconds }
@@ -854,7 +995,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const ranked = eligible && (!race.unlimited || plan.unlimited === true)
       const summary = result.outcome === 'finish'
         ? player.finish(entry.id, score, result.elapsed, plan.seconds, result.splits, drive.finishSpeed, { ranked }) : undefined
-      if (import.meta.env.DEV) void captureLap(eligible, entry.id, result)
+      if (import.meta.env.DEV && !online) void captureLap(eligible, entry.id, result)
       raceHud.results(result, reducedMotion.matches, summary)
     }
 
@@ -865,7 +1006,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       // The race clock is frozen. The impact, engine failure, pilot and camera keep moving.
       for (settling += seconds; settling >= tickSeconds; settling -= tickSeconds) {
         const pose = capturePose(drive)
-        labCoast?.()
+        if (!online) labCoast?.()
         if (ending.playOut) {
           stepMotion(drive, input, tickSeconds)
           drive.activeTime += tickSeconds
@@ -925,7 +1066,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         if (cue) sound.tally(cue)
       }
       if (phase === 'driving' || phase === 'finish') {
-        const rate = director.pace(drive, seconds, reducedMotion.matches)
+        const rate = online && phase === 'driving' ? 1 : director.pace(drive, seconds, reducedMotion.matches)
         setPace(rate)
         shaking = seconds * (.4 + .6 * rate)
         seconds *= rate
@@ -961,7 +1102,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         }
         return
       }
-      if (phase === 'menu' || phase === 'track') {
+      if (phase === 'party' && online && performance.now() >= online.start) {
+        const bay = garage.bays.find(row => row.model === online!.room.players[online!.index].car)
+        if (bay) void startRace(bay)
+        return
+      }
+      if (phase === 'menu' || phase === 'party' || phase === 'track') {
         if (!player.profile) return
         orbitTime += seconds
         orbit()
@@ -969,8 +1115,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       }
       if (phase === 'garage') return picker.update(seconds)
       if (phase === 'pullout' && departure) {
-        pulloutTime += Math.min(.65, visibleSeconds)
+        pulloutTime = online ? (performance.now() - online.start) / 1000 : pulloutTime + Math.min(.65, visibleSeconds)
         const progress = Math.min(1, pulloutTime / pulloutSeconds)
+        rivals?.draw(seconds, progress)
         const blend = progress ** 2 * (3 - 2 * progress)
         const now = departure.sample(progress)
         raceHud.update({
@@ -1012,10 +1159,14 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         pump()
         if (paused) return
         showCar(race.result ? 1 : simulation.fraction)
+        rivals?.draw(seconds)
         car.group.visible = !!race.result || reducedMotion.matches || recoveryVisible(drive.collisionGrace)
         emitExhaust(drive.vx, drive.vz, seconds)
         renderDrive(seconds, shaking, real, simulation.fraction)
         if (race.result) {
+          if (online) connection.finish(race.result)
+          rivals?.dispose()
+          rivals = undefined
           phase = 'finish'
           pedals.hide()
           ending = afterRace(race.result.outcome)
@@ -1041,7 +1192,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function render() {
       frame = requestAnimationFrame(render)
-      if (document.hidden || contextLost || blurred) {
+      if (document.hidden || contextLost || (blurred && !online)) {
         previous = undefined
         return
       }
@@ -1198,7 +1349,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const nothing = 1 << 30
       inspect = () => {
         colliders.update(drive)
-        ghost.render(drive, phase === 'finish' ? settling / tickSeconds : simulation.fraction, phase === 'driving' ? car.group.position : undefined)
+        ghost.render(drive, phase === 'finish' ? settling / tickSeconds : simulation.fraction, !online && phase === 'driving' ? car.group.position : undefined)
         const due = cues.filter(({ at }) => at <= drive.activeTime)
         if (due.length) cues = cues.filter(cue => !due.includes(cue))
         for (const { play } of due) play()

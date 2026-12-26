@@ -122,6 +122,7 @@ const iron: Stuff = { dust: .35, tint: [.6, .52, .42], chips: 0, sparks: 1.5, ca
 const wood: Stuff = { dust: .6, tint: [.55, .43, .3], part: 'barkSlab', chips: .9, sparks: .12, camera: 1 }
 const stuffs: Partial<Record<Contact['kind'], Stuff>> = {
   sign: steel, fallenSign: steel, plate: steel, lamppost: iron, tallLamp: iron, mast: iron, fallenPole: iron, lantern: steel, tree: wood, youngTree: wood, fallenTree: wood, branch: wood,
+  rival: { dust: .08, tint: [.5, .5, .5], chips: 0, sparks: .7, camera: .8 },
 }
 
 // What comes out of the ground is a crash to look at, however little speed it took.

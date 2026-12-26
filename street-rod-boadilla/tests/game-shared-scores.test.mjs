@@ -27,7 +27,7 @@ function setup(t) {
   async function send(url, init) {
     const req = Object.assign(Readable.from([Buffer.from(init.body)]), {
       method: init.method, url: new URL(url, 'https://game.test/').pathname,
-      headers: { 'content-type': new Headers(init.headers).get('content-type'), 'sec-fetch-site': 'same-origin' },
+      headers: { 'content-type': new Headers(init.headers).get('content-type'), 'sec-fetch-site': 'same-origin', ...init.extraHeaders },
     })
     let result
     await service.handle(req, {
@@ -132,8 +132,10 @@ test('a timed-out reply retries the same finish once and cannot overwrite a fast
 test('the score endpoint rejects invalid tracks, late crossings and invalid identity tokens', async t => {
   const { send } = setup(t)
   const profile = { id: '1-2-3-4', nickname: 'Pilot', plate: 'X' }
-  const submit = data => send('./api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profile, track, ...data }) })
+  const submit = (data, extraHeaders) => send('./api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ profile, track, ...data }), extraHeaders })
+  assert.equal((await submit({}, { 'sec-fetch-site': undefined, host: 'game.test', origin: 'https://other.test' })).status, 403)
+  assert.equal((await submit({}, { 'sec-fetch-site': undefined, host: 'game.test:5174', origin: 'http://game.test:5174' })).status, 200)
   assert.equal((await submit({ track: 'unavailable' })).status, 400)
   assert.equal((await submit({ profile: { ...profile, id: 'bad' } })).status, 400)
   const run = { id: '4-3-2-1', splits: [19000, 30000, 40000, 50000], time: 65111, score: 200,

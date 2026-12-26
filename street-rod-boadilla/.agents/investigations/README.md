@@ -30,3 +30,4 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 | [SHIFT-01](shift-01.md) | When should the player upshift for the best acceleration? | Confirmed | Manual shifts |
 | [SCORE-01](score-01.md) | How can a time trial reward skill independently of lap time? | Confirmed | Shared competition |
 | [AI-01](ai-01.md) | Can a sector policy reproduce one continuous race under the player's rules? | Confirmed | Both tracks, Lab driver and ghost |
+| [NET-01](net-01.md) | Can six cars share a start and collide on both courses? | Confirmed locally | Multiplayer |
