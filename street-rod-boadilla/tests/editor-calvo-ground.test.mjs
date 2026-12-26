@@ -32,3 +32,21 @@ test('warm stone reaches the sampled doorways and lateral returns', () => {
   }
   assert.equal(corridorSurfaceAt(finish(ringRoad), 565.76, 13.22), 'paving')
 })
+
+test('the 383 m left sidewalk reaches the plinth without covering the carriageway', () => {
+  const finish = { asphalt: [], paving: historic.stonePaving, islands: [] }
+  const outline = [[590.340, 14.325], [588.976, 15.469], [588.678, 15.212], [590.101, 13.977]]
+  const blend = ([ax, az], [bx, bz], t) => [ax + (bx - ax) * t, az + (bz - az) * t]
+  assert.equal(corridorSurfaceAt(finish, 589.632, 14.634), 'paving', 'green wedge beside the plinth')
+  for (const t of [0, .25, .5, .75, 1]) {
+    const wall = blend(outline[0], outline[1], t)
+    const sidewalk = blend(outline[3], outline[2], t)
+    for (const across of [0, .25, .5, .75, 1]) {
+      const point = blend(wall, sidewalk, across)
+      assert.equal(corridorSurfaceAt(finish, ...point), 'paving', String(point))
+      assert.notEqual(corridorSurfaceAt(casco, ...point), 'asphalt', String(point))
+    }
+  }
+  assert.equal(corridorSurfaceAt(casco, 586.1, 11), 'asphalt')
+  assert.equal(corridorSurfaceAt(finish, 586.1, 11), undefined)
+})
