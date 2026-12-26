@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { bridgeCoordinates, type BridgeSurvey } from './corridor-profile.ts'
 import type { Point } from './roads.ts'
 
+export type KerbJoin = { ends: [Point, Point]; point: Point }
+
 export type CorridorSurfaces = {
   asphalt: Point[][]
   blockPaving?: Point[][]
@@ -19,6 +21,7 @@ export type CorridorSurfaces = {
   verge?: Point[][]
   islandLights?: Point[]
   kerbs?: Point[][]
+  kerbJoins?: KerbJoin[]
   hedges?: Point[][]
   brickWalls?: Point[][]
   treeZone?: Point[][]

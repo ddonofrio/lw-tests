@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { createJunctionFixtures, createRoundaboutFurniture, type Bollard, type Fixture, type FixtureAnimation } from './corridor-furniture.ts'
 import { bridgeCoordinates, correctedRoadElevation, kerbSize, type Barrier, type Drawn, type CorridorSurvey, type Elevation, type Kerb, type RoadVertex } from './corridor-profile.ts'
-import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces } from './corridor-surfaces.ts'
+import { applyCorridorSurfaceLayers, remainingKerbSpans, type CorridorSurfaceLayer, type CorridorSurfaces, type KerbJoin } from './corridor-surfaces.ts'
 import { createPavementMaterial } from './pavement.ts'
 import type { Point } from './roads.ts'
 import { terrainSpacing } from './terrain.ts'
@@ -171,10 +171,14 @@ function blocksOf(batch: CorridorMeshes, materials: readonly THREE.Material[], a
   return Array.from({ length: count }, (_, i) => batch.track(materials, () => draw(point(i), point(i + 1), slope, i)))
 }
 
-function addKerb(batch: CorridorMeshes, material: THREE.Material, a: Point, b: Point, ground: Elevation, kerbs?: Kerb[]) {
+function addKerb(batch: CorridorMeshes, material: THREE.Material, a: Point, b: Point, ground: Elevation, kerbs?: Kerb[], joins: KerbJoin[] = []) {
   kerbs?.push([a, b])
-  const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 1.5)
-  const point = (t: number): Point => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+  // Keep the wheel-contact line; only align the visible stone at a layer join.
+  const visualEnd = ([x, z]: Point): Point =>
+    joins.find(({ ends }) => ends.some(([ex, ez]) => Math.hypot(ex - x, ez - z) < .001))?.point ?? [x, z]
+  const [ax, az] = visualEnd(a), [bx, bz] = visualEnd(b)
+  const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 1.5)
+  const point = (t: number): Point => [ax + (bx - ax) * t, az + (bz - az) * t]
   for (let i = 0; i < steps; i++) wall(batch, material, point(i / steps), point((i + 1) / steps), kerbSize.width, ground, kerbSize.height)
 }
 
@@ -246,7 +250,7 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   const border = lit(0xa19277)
   const foliage = [0x5d7342, 0x667845, 0x71834d].map(color => lit(color))
   for (const kerbRun of surfaces.kerbs ?? []) {
-    for (const [a, b] of segments(kerbRun)) addKerb(batch, kerb, a, b, ground, kerbs)
+    for (const [a, b] of segments(kerbRun)) addKerb(batch, kerb, a, b, ground, kerbs, surfaces.kerbJoins)
   }
   if (surfaces.brickWalls?.length) {
     const brick = lit(0xc78665, brickTexture())
@@ -288,7 +292,7 @@ export function createStreetDetails(name: string, surfaces: CorridorSurfaces, gr
   return group
 }
 
-export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][], kerbs?: Kerb[], barriers?: Barrier[], fixtures?: Fixture[]) {
+export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, surfaces: CorridorSurfaces, streetSurface: CorridorSurfaceLayer, kerbClearings: Point[][], kerbs?: Kerb[], barriers?: Barrier[], fixtures?: Fixture[], kerbJoins?: KerbJoin[]) {
   const group = new THREE.Group()
   group.name = 'Nacedero streets and bridge'
   const batch = new CorridorMeshes()
@@ -330,7 +334,7 @@ export function createCorridorMesh(survey: CorridorSurvey, ground: Elevation, su
       if (Math.abs(frame.project(x, z).distance - frame.length / 2) < 13 ||
         x > 1006 || z < -295 || (x > 760 && z < -255) || (x < 793 && z > 0) ||
         (x < 687 && z > -125 && z < -90) || (x > 857 && z < 12)) continue
-      for (const [from, to] of remainingKerbSpans(a, b, kerbClearings)) addKerb(batch, stoneCap, from, to, ground, kerbs)
+      for (const [from, to] of remainingKerbSpans(a, b, kerbClearings)) addKerb(batch, stoneCap, from, to, ground, kerbs, kerbJoins)
     }
   }
 

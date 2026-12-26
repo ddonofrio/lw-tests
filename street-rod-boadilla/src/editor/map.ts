@@ -178,7 +178,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const terrain = createTerrain(elevations, catalog.terrain, groundImage, corridorSurvey.bridge, surfaceLayers)
   const kerbs: Kerb[] = [], barriers: Barrier[] = [], footprints: Footprint[] = [], fixtures: Fixture[] = []
   const corridor = createCorridorMesh(corridorSurvey, terrain.ground, nacederoSurfaces, streetSurface,
-    bands.flatMap(band => band.surfaces.oldKerbClear ?? []), kerbs, barriers, fixtures)
+    bands.flatMap(band => band.surfaces.oldKerbClear ?? []), kerbs, barriers, fixtures,
+    bands.flatMap(band => band.surfaces.kerbJoins ?? []))
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground, footprints)
   const fixtureAnimations: FixtureAnimation[] = []
   const bollards: Bollard[] = []
