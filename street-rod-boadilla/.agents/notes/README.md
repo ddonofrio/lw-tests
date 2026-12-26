@@ -228,3 +228,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Restore the screen after closing Options](2026-12-26-options-screen-return.md)
 - [Delay the second Track 2 turn cue](2026-12-26-track-two-second-turn-cue.md)
 - [Practice either circuit in Warm Up](2026-12-26-warm-up.md)
+- [Light the next 100 metres of the local course](2026-12-26-route-light.md)

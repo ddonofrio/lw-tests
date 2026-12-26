@@ -83,3 +83,5 @@ The [network driver suite](ai-driver.test.mjs) covers both route branches, obser
 The [room tests](game-rooms.test.mjs) cover host permissions, grid order and session lifetime. The [menu tests](game-multiplayer-menu.test.mjs) exercise driver choices and readiness. The [client tests](game-multiplayer.test.mjs) cover clock alignment, remote drivers and stale positions. The [grid tests](game-multiplayer-physics.test.mjs) check both actual start straights and collisions.
 
 The [race control tests](game-race-control.test.mjs) cover Warm Up on each circuit and check that Quick Race restores its deadlines. The [HUD tests](game-hud.test.mjs) check the solo menu order and default selection.
+
+The [route light tests](game-route-light.test.mjs) check road height, distance around a bend, the starting grid, the finish and both ways around the Track 1 roundabout.

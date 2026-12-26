@@ -29,6 +29,7 @@ import { recoveryVisible } from './recovery.ts'
 import { createTrackLimits } from './track-limits.ts'
 import { createRoadSurface } from './track-road-edge.ts'
 import { createCheckpointLight } from './checkpoint-light.ts'
+import { createRouteLight } from './route-light.ts'
 import { createRaceHud, trackPreview, trackDistance } from './race-hud.ts'
 import './frame-rate.css'
 import * as THREE from 'three'
@@ -425,11 +426,13 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       info.append(difficulty, distance)
       row.trackButton.append(info)
       const checkpointLight = createCheckpointLight(row.competition.checkpoints, surface, roadSurface)
-      map.scene.add(checkpointLight.group)
+      const guide = createRouteLight(row.track, surface)
+      map.scene.add(checkpointLight.group, guide.group)
       active.addEventListener('abort', checkpointLight.dispose, { once: true })
-      return { ...row, route, checkpointLight }
+      active.addEventListener('abort', guide.dispose, { once: true })
+      return { ...row, route, checkpointLight, guide }
     })
-    let { route, checkpointLight } = circuits.find(row => row.entry === entry)!
+    let { route, checkpointLight, guide } = circuits.find(row => row.entry === entry)!
     let setLabTrack: ((id: string) => void) | undefined
     // The model of everything that a crash can move, by the id of its obstacle.
     const standing = new Map<number, THREE.Object3D>()
@@ -752,7 +755,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     function selectCircuit(circuit: typeof circuits[number]) {
       if (entry !== circuit.entry) {
         checkpointLight.group.visible = false
-        ;({ entry, track, plan, competition, course, trackButton, route, checkpointLight } = circuit)
+        guide.update(undefined)
+        ;({ entry, track, plan, competition, course, trackButton, route, checkpointLight, guide } = circuit)
         checkpointLight.group.visible = true
         raceHud.setTrack(competition)
         setLabTrack?.(entry.id)
@@ -1206,8 +1210,9 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       const { x, y, z } = camera.position
       map.update(x, y, z)
       inspect?.()
-      const activeCheckpoint = phase === 'driving' && !stagedScene && !race.result ? drive.checkpoint : undefined
-      checkpointLight.update(activeCheckpoint, performance.now() / 1000, reducedMotion.matches)
+      const onCourse = phase === 'driving' && !stagedScene && !race.result
+      guide.update(onCourse ? limits.position : undefined, drive.point)
+      checkpointLight.update(onCourse ? drive.checkpoint : undefined, performance.now() / 1000, reducedMotion.matches)
       view.render(map.scene, camera)
     }
 

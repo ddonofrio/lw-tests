@@ -20,7 +20,7 @@ export const wrap = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angl
 type Leg = Track['legs'][number] & { from?: string; to?: string }
 
 // Every way from the start to the finish, as the legs that it takes.
-function waysOf(legs: readonly Leg[]) {
+export function waysOf(legs: readonly Leg[]) {
   const ways: Leg[][] = []
   const walk = (way: Leg[]) => {
     const { to } = way[way.length - 1], next = to === undefined ? [] : legs.filter(leg => leg.from === to)
