@@ -8,6 +8,8 @@ The creation viewport streams the rendered map exports as images, an elevation g
 
 The [Nacedero corridor](../../public/README.md#nacedero-corridor) adds localized surfaces and street details over the streamed map. The editor samples its raised bridge surface for walking and street selection. The underlying terrain retains the stream channel.
 
+The [Track 2 roadside trees](track-2-trees.md) page describes where the map uses 3D meshes instead of canopy cards. See [Track 2 scenery](../../public/README.md#track-2-scenery) for the locations and geographic references for the authored features.
+
 A [track](../../src/track.ts) has a start, a finish and directed legs in the map's metre grid. A junction can split into multiple legs or join them again. A branched definition stores its ordered checkpoints as junction IDs. A linear definition stores checkpoints as increasing distances from the start. The [track selector](../../src/editor/track-view.ts) loads definitions from the [track catalog](../../public/tracks/index.json) and projects arrows along each leg half a metre above the road.
 
 The [competition controller](../../src/game/race-control.ts) reads sector budgets from the track catalog. A race can use the checkpoints in the track or sample distances along a shared leg. Track 1 uses the road after the roundabout. The [course](../../src/game/course.ts) interpolates crossings inside each physics tick. The controller freezes the outcome before the client advances a wreck or starts the [return drive](../../src/game/home-drive.ts). The [road limits](../../src/game/track-limits.ts) track the current road locally so the nearby finish cannot attract a driver entering the roundabout.

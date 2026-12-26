@@ -6,7 +6,7 @@ Each entry also defines its garage. The forward vector points from the bays towa
 
 Both selection cards use the same OpenStreetMap geography and Catastro building footprints as the local map. Run `node tools/build-track-backdrop.mjs` from the project root after changing those tiles or the course extent to refresh both backdrops.
 
-[Track 2](tracks/track-2.json) follows the [112 saved street sections](../editor/selections/street-track-2.json). The [road surfaces](map-details/corridors/san-sebastian-surfaces.json) and [frontage](map-details/corridors/san-sebastian-frontage.json) connect Pedro González and Radio Peninsular through San Sebastián. The local street geography guides the road edges. Junction widths, crossings and kerbs are approximations for driving.
+[Track 2](tracks/track-2.json) follows the [112 saved street sections](../editor/selections/street-track-2.json). The [road surfaces](map-details/corridors/san-sebastian-surfaces.json) and [frontage](map-details/corridors/san-sebastian-frontage.json) connect Pedro González and Radio Peninsular through San Sebastián. The local street geography guides the road edges. Junction widths, crossings and kerbs are approximations for driving. See [Track 2 scenery](#track-2-scenery) for the roadside treatments and their references.
 
 Vite serves these files from the app's public base. The map includes a municipal boundary, an elevation grid, a painted overview and tiled layers with 400 m cells.
 
@@ -78,3 +78,15 @@ The [repair-2 selection](../editor/selections/street-repair-2.json) covers 101 s
 The editor and downloadable game map use the same [corridor catalog](../src/editor/corridor-catalog.ts). The later surface layers can open a kerb or clear a superseded Nacedero stripe at a junction.
 
 Each treatment uses a separate, bounded material atlas sampled by the terrain and original road paint only in intersecting tiles. Paint follows the terrain mesh. Small clearings suppress exported props where the edited street details take over. Reference imagery stays separate from the modeled world and procedural materials.
+
+## Track 2 scenery
+
+Distances are metres from the racing start. The game and creation viewport share these treatments.
+
+- **Start to Paseo de Madrid (0–138 m).** Low planting and warm verges frame the launch and riverbanks. Two low stone seats on pads frame the overlook, with an open view between them. The seats are solid and set back more than 10 m from both racing lines. [Nacedero details](map-details/corridors/nacedero.json) · [Bank finishes](map-details/corridors/nacedero-surfaces.json) · [Paseo surfaces and planting](map-details/corridors/repair-2-paseo-surfaces.json)
+- **Enrique Calabia and Calvo Sotelo (138–405 m).** Low planting behind the footway at Parque de María Piedad García Revuelta leaves the path fork open. On Calvo Sotelo, two internal block-paving seams are filled with the same finish, and one existing corner frontage has warmer stone, divided glazing and a timber entrance. [Casco surfaces](map-details/corridors/repair-2-casco-surfaces.json) · [Casco frontage](map-details/corridors/repair-2-casco-frontage.json)
+- **Northern Majadahonda roundabout (approach around 900 m, alongside around 923 m).** A decorative stone fountain stands on the central gravel apron. Its base follows the grade and its blue-green pools stay level. [Fountain model](../src/editor/roundabout-fountain.ts)
+- **Calle de los Mártires finish.** Warm roof and façade finishes, dry verges and low flower groups frame the crossing. [Mártires surfaces and planting](map-details/corridors/martires-surfaces.json) · [Mártires frontage](map-details/corridors/martires-frontage.json)
+- **Throughout the course.** Within 40 m of the Track 2 route, visible exported trees use 3D meshes while keeping their mapped positions and collision dimensions. [Roadside tree architecture](../docs/architecture/track-2-trees.md)
+
+The [Track 2 scenery journal](../.agents/investigations/map-06.md#sources-and-art-direction) separates mapped geography and consulted imagery from authored scenery. The seats, planting arrangements, palette and northern fountain are artistic choices. Municipal photographs and Google Maps imagery were consulted as references and are not bundled or licensed for reuse by their citation. The [geographic data](#geographic-data) and [texture](#textures) notices above cover the separate source assets.

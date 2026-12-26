@@ -6,6 +6,8 @@ Run `npm run game:dev` and open the URL printed by Vite in a desktop browser wit
 
 Choose **WARM UP** for the same track selection, garage, start and automatic return as Quick Race. Time shows infinity. Follow the route through every checkpoint at your own pace. The lap clock and splits are for reference only. Warm Up leaves scores, records and Lab calibration untouched.
 
+On Track 2, look for the planted overlook near the start, the gardens along Enrique Calabia and the stone fountain on the northern Majadahonda roundabout. The [Track 2 scenery guide](../public/README.md#track-2-scenery) locates these features along the course.
+
 Choose **MULTIPLAYER** on the [same game server](game-serving.md#multiplayer). Choose **CREATE** and pick a track, or **JOIN** and pick an open race. Connected drivers receive a notice at the top. In the room, select a car and press **READY**. Changing cars clears your ready status. The host can use **KICK** before launch and **START** once everyone is ready. Two to six drivers can race. Press Escape to leave.
 
 The cars roll into two staggered columns in joining order before the countdown. Cars can push, spin and damage one another. A car blinking after recovery is temporarily protected. Each driver races against the same checkpoint limits as in Quick Race.

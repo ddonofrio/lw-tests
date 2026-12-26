@@ -30,3 +30,5 @@ The [municipal phase-two announcement](https://ayuntamientoboadilladelmonte.org/
 ## Next step
 
 Revisit individual finishes and frontages if newer imagery shows further changes to the renovated streets.
+
+[MAP-06](map-06.md) follows up on Track 2 scenery, including the Enrique Calabia park edge, Calvo Sotelo paving joins and the northern roundabout fountain.

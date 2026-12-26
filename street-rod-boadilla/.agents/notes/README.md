@@ -230,3 +230,7 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Practice either circuit in Warm Up](2026-12-26-warm-up.md)
 - [Light the next 100 metres of the local course](2026-12-26-route-light.md)
 - [Stop the stream of bricks after a wall impact](2026-12-26-wall-brick-fall.md)
+- [Render Track 2 roadside trees as 3D meshes](2026-12-26-track-2-roadside-trees.md)
+- [Polish the Track 2 historic streets and park frontage](2026-12-26-track-2-casco-park.md)
+- [Frame the Track 2 start and finish](2026-12-26-track-2-start-finish.md)
+- [Add the northern roundabout fountain](2026-12-26-track-2-roundabout-fountain.md)
