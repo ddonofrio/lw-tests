@@ -2,7 +2,7 @@
 
 The [track catalogue](tracks/index.json) stores the initial countdown followed by the seconds added at each checkpoint. Each course uses the rounded-up differences between successive crossings in its own manual calibration lap, starting from the signal. The difficulty comes from the catalogue. Each card shows the distance of the shortest playable route.
 
-Each entry also defines its garage. The forward vector points from the bays toward the road. Each bay gives the vehicle model, its display name and its centre in map coordinates. Both tracks space the Torino, Rally Hatch and Mini Cooper across the diagonal markings beside the start to leave room for the wide Torino.
+Each entry also defines its garage. The forward vector points from the bays toward the road. Each bay gives the vehicle model, its display name and its centre in map coordinates. The shared garage uses the three bays nearest the crossing in the six-space row beside the start. The [paint layout](map-details/corridors/nacedero-surfaces.json) follows the parked cars' heading, with divider centres 3.41 m apart, 5.80 m nominal depth and 15 cm lines. The existing tapered kerb closes the back of the Mini's bay and shortens its outside stripe.
 
 Both selection cards use the same OpenStreetMap geography and Catastro building footprints as the local map. Run `node tools/build-track-backdrop.mjs` from the project root after changing those tiles or the course extent to refresh both backdrops.
 
