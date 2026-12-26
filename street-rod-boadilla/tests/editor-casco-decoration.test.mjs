@@ -77,6 +77,22 @@ test('Calvo Sotelo portals stay against the cadastral buildings, outside the roa
   }
 })
 
+test('the visible portal at 360 m covers the original first window bay', () => {
+  const portals = scene().getObjectByName('Calvo Sotelo portals')
+  const from = [599.65, -6.5], to = [587.98, 3.13]
+  const x = from[0] + (to[0] - from[0]) * .1
+  const z = from[1] + (to[1] - from[1]) * .1
+  const matrix = new Matrix4(), position = new Vector3(), size = new Vector3()
+  const doors = Array.from({ length: portals.count }, (_, index) => {
+    portals.getMatrixAt(index, matrix)
+    return {
+      position: position.setFromMatrixPosition(matrix).clone(),
+      height: size.setFromMatrixScale(matrix).y,
+    }
+  }).filter(({ height }) => Math.abs(height - 2.11) < .001)
+  assert.ok(doors.some(({ position }) => Math.hypot(position.x - x, position.z - z) < .12))
+})
+
 test('only the visual map adds the decorative group', () => {
   const map = readFileSync(new URL('../src/editor/map.ts', import.meta.url), 'utf8')
   assert.match(map, /id === 'repair-2-casco'[^\n]+details\.add\(createCascoDecoration\(terrain\.ground\)\)/)

@@ -15,16 +15,16 @@ const stone = 0xcbaf91
 
 const benches: { point: Point; angle: number }[] = [
   { point: [766.8, -9.15], angle: -.45 },
-  { point: [738.2, -17], angle: -.34 },
+  { point: [737.05, -16.95], angle: -.34 },
 ]
 
-// Intervals are measured from the first cadastral point, facing the street.
-const portals: { from: Point; to: Point; along: number; wall: number; door: number }[] = [
-  { from: [599.65, -6.5], to: [587.98, 3.13], along: 2.45, wall: 0xb49b7e, door: 0x3d5750 },
-  { from: [599.65, -6.5], to: [587.98, 3.13], along: 12.7, wall: 0xb49b7e, door: 0x614132 },
-  { from: [587.98, 3.13], to: [576.03, 12.99], along: 2.35, wall: 0xc1a991, door: 0x425360 },
-  { from: [587.98, 3.13], to: [576.03, 12.99], along: 12.8, wall: 0xc1a991, door: 0x745142 },
-  { from: [576.03, 12.99], to: [569.49, 18.38], along: 4.45, wall: 0xb89779, door: 0x4c6052 },
+// Each fraction centers a portal on a baked window bay of the cadastral face.
+const portals: { from: Point; to: Point; fraction: number; wall: number; door: number }[] = [
+  { from: [599.65, -6.5], to: [587.98, 3.13], fraction: .1, wall: 0xb49b7e, door: 0x3d5750 },
+  { from: [599.65, -6.5], to: [587.98, 3.13], fraction: .9, wall: 0xb49b7e, door: 0x614132 },
+  { from: [587.98, 3.13], to: [576.03, 12.99], fraction: .1, wall: 0xc1a991, door: 0x425360 },
+  { from: [587.98, 3.13], to: [576.03, 12.99], fraction: .9, wall: 0xc1a991, door: 0x745142 },
+  { from: [576.03, 12.99], to: [569.49, 18.38], fraction: .5, wall: 0xb89779, door: 0x4c6052 },
 ]
 
 function instances(name: string, geometry: THREE.BufferGeometry, blocks: Box[], shadows: boolean) {
@@ -76,8 +76,10 @@ function furniture(ground: Elevation) {
 
 function frontage(ground: Elevation) {
   const boxes: Box[] = []
-  for (const { from, to, along, wall, door } of portals) {
-    const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
+  for (const { from, to, fraction, wall, door } of portals) {
+    const dx = to[0] - from[0], dz = to[1] - from[1]
+    const angle = Math.atan2(dz, dx)
+    const along = Math.hypot(dx, dz) * fraction
     const at = offsets(from, angle)
     // These apertures cover the baked ground-floor motif, with no step or canopy.
     const sill = Math.max(ground(...at(along - .9, 0)), ground(...at(along + .9, 0)))
@@ -86,7 +88,7 @@ function frontage(ground: Elevation) {
       const [x, z] = at(along + across, -depth)
       boxes.push({ position: [x, sill + height, z], size, angle: -angle, color })
     }
-    box(0, (2.62 + base - sill) / 2, .018, [2.02, 2.62 + sill - base, .042], wall)
+    box(0, (2.76 + base - sill) / 2, .018, [2.02, 2.76 + sill - base, .042], wall)
     box(0, 1.13, .045, [1.3, 2.26, .04], stone)
     box(0, 1.09, .061, [1.12, 2.11, .04], door)
     box(0, 1.87, .082, [.83, .36, .022], 0x6a7b76)
