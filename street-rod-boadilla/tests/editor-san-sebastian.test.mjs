@@ -115,3 +115,24 @@ test('the photographed portals, junction and garden paths have defined ground fi
     assert.equal(corridorSurfaceAt(appearance, ...point), 'verge', point.join(', '))
   }
 })
+
+test('Camino San Sebastián has two low planting pockets outside the footway', () => {
+  const hearts = [[492.18, -428.18], [499.45, -423.12]]
+  const pockets = hearts.map(([x, z]) => appearance.flowerBeds.filter(({ point }) =>
+    Math.hypot(x - point[0], z - point[1]) < 2))
+  const underlyingFinish = { ...appearance, planters: [] }
+  for (const pocket of pockets) {
+    assert.ok(pocket.length >= 2)
+    for (const { point, radii } of pocket) {
+      assert.equal(corridorSurfaceAt(appearance, ...point), 'verge')
+      for (let direction = 0; direction < 8; direction++) {
+        const angle = direction * Math.PI / 4
+        const x = point[0] + Math.cos(angle) * (radii[0] + .25)
+        const z = point[1] + Math.sin(angle) * (radii[1] + .25)
+        assert.equal(corridorSurfaceAt(surfaces, x, z), undefined)
+        assert.notEqual(corridorSurfaceAt(underlyingFinish, x, z), 'paving')
+      }
+    }
+  }
+  assert.equal(corridorSurfaceAt(appearance, 496, -425.8), undefined, 'leave a break between the pockets')
+})
