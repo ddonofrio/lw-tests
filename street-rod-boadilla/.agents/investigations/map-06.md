@@ -48,19 +48,19 @@ The geometry audit used baseline `664f233` on Windows with Node.js 26.7.0. It sa
 
 ### Calvo Sotelo comparisons
 
-The [consolidated development note](../notes/2026-12-26-track-2-calvo-sotelo.md) links the four commits, their attribution and the local reproduction records. Each comparison isolated one treatment against `a605a9f`:
+The [consolidated development note](../notes/2026-12-26-track-2-calvo-sotelo.md) links the commits, attribution and local reproduction records. The initial comparisons isolated one treatment against `a605a9f`; the follow-ups used the combined scenery as their context.
 
 | Treatment | Recorded comparison |
 | --- | --- |
 | Building envelopes, `06a4193` | 152 matched offline production poses, including 19 handoff frames. At 1280 × 720 in Chrome 159 on Windows, ANGLE/D3D11 on an NVIDIA GeForce RTX 3050 Ti Laptop GPU, the difference ranged from eight fewer to three more draw calls. Frame time was not measured. The headless comparison matched 7,940 obstacles and 54,665 ground, grip and kerb samples. |
 | Corridor ground, `d118076` and `5bd326d` | 140 fixed driven poses and shadowless ground views separated inlays and baked terrain from flower meshes and projected shadows. The final 281 m right-facing crop at the far Arco wall went from 786 green pixels to zero. The paired world check matched 7,940 obstacles, checkpoint coordinates and grip and elevation at all 236,321 samples from 230 to 440 m. |
 | Park tints P03 and P04, `e1b2bd5` | 12 matched poses. At an RGB-channel threshold of 8, 50,434 detail pixels and 65,819 overview pixels changed inside the two bounds, with zero changed pixels outside in either plan. The grass blend runs below the corridor atlas; the source geography, terrain images and elevations were preserved. |
+| [Façade refinement](../notes/2026-12-26-track-2-calvo-facade-review.md), `85888a8` | 37 matched poses against `5bd326d` with the same park and paving files. A synthetic shallow-casing fixture and added rays checked the solid returns and clear doorway and shopfront reveals. The headless comparison matched 7,940 obstacles and 54,665 ground, surface and kerb samples. |
+| [Sidewalk join finish](../notes/2026-12-26-track-2-calvo-join-finish.md), `9b91c9b` | Chase, driver-height, oblique and plan views located three pedestrian gaps. At 434 m, the close oblique and plan controls were unchanged, and both driver-height controls varied by at most one RGB level. The focused test checked sidewalk coverage and carriageway clearance. |
 
-Integrated review remains open. The ground captures used the original building geometry, so door alignment and wall-to-paving joins still need checking against the rebuilt envelopes. The far-wall green strip is distinct from the retained export curb at Arco (J05, near `(642.38, -67.87)`) and the baked side-road margin contrast at the `1_-1` / `1_0` join (J11, `z = 0`). The 434 m ground plan still shows the latter contrast; the park blend did not align the road textures.
+The later checks kept the exported curb at Arco (J05, near `(642.38, -67.87)`) after a removal diagnostic showed that it meets the next piece. They also kept the pale streak across the Arco carriageway and the baked side-road margin contrast at the `1_-1` / `1_0` join (J11, `z = 0`). The Vega fork halo was obscured at car height. The local finish covered only the two Arco sidewalk cutouts and the pedestrian strip at the San Babilés exit. Maintainer visual sign-off on the combined result remains open.
 
 ### Route and game verification
-
-The [integrated Calvo joins review](../notes/2026-12-26-track-2-calvo-join-finish.md) compared chase, driver-height, and close oblique views. It retained the continuous exported Arco curb, left the remaining carriageway blends in place, and closed three visible sidewalk gaps with a separate terrain finish.
 
 Both original fountain PNGs were reopened and their world positions matched the sampled Track 2 route at 900 and 923 m. The original and follow-up local map packs contained the checked-in `tracks/track-2.json` byte for byte. The fountain was about 20.76 m from the nearest Track 2 centerline and 185.94 m from Track 1. The capture at 900 m used a fixed chase pose; the 923 m camera was deliberately turned toward the island.
 
@@ -82,8 +82,10 @@ A browser debugger independently stepped through the compiled fountain update in
 
 2026-12-26 — Consolidated the Calvo Sotelo envelope, paving, park tint and Arco wall-base checks against `a605a9f`. Kept the integrated façade and join review open.
 
+2026-12-26 — Added the matched façade and sidewalk follow-up comparisons and recorded the retained curb and carriageway blends.
+
 ## Next step
 
-Review the integrated Calvo Sotelo façade and paving joins from the driven poses, including the door thresholds, the remaining Arco curb and the side-road texture transition near San Babilés.
+Obtain maintainer visual sign-off on the integrated Calvo Sotelo façades and joins from the driven poses, including the thresholds and the retained carriageway transitions.
 
 Reconcile the full shared-world obstacle inventory and verify the integrated physical map. The snapshot in the San Sebastián follow-up still differed; the isolated comparison identified extra wall segments in Nacedero and extra parapet and hedge segments in Ronda. Recheck the integrated result independently of the visual captures and isolated timing tests. Repeat the paired tree views if visual coverage needs review beyond the asset comparison.
