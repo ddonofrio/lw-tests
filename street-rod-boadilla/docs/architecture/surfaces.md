@@ -17,9 +17,9 @@ On `asphalt` and `none` no number of the drive changes. A test compares both wit
 
 ## Finding the surface
 
-`createTerrainMap` paints the polygons of the seven corridors once, when the map loads, into a raster with cells of 25 cm. The raster is split into chunks of 32 m, and only the 307 that a corridor touches exist. That takes 5 MB and about 0.1 s. A lookup reads one byte, whatever the size of the polygons.
+`createTerrainMap` paints the physical corridor polygons once when the map loads, into a raster with cells of 25 cm. The raster is split into chunks of 32 m and allocates only the chunks touched by the physical corridors. A lookup reads one byte, whatever the size of the polygons.
 
-The order is that of the picture. A later corridor covers an earlier one. Within a corridor islands lie over planters, paving, carriageways, shoulders and verges, as in `corridorSurfaceAt` of [corridor-surfaces.ts](../../src/editor/corridor-surfaces.ts). The dry verges of the Pozuelo road count as grass too, because the map draws them.
+The simulation applies its corridor layers in catalog order, so a later layer can cover an earlier one. Within a corridor islands lie over planters, paving, carriageways, shoulders and verges, as in `corridorSurfaceAt` of [corridor-surfaces.ts](../../src/editor/corridor-surfaces.ts). The dry verges of the Pozuelo road count as grass. San Sebastián supplies a separate render treatment for the new footway finishes, planting and frontage; the simulation reads the original surface fields and source-building collision geometry for that corridor.
 
 ## What it does to the car
 
@@ -35,7 +35,7 @@ The tyres squeal and leave rubber only on firm ground.
 
 ## Kerbs
 
-The kerbs of the map are 21 cm wide and rise 10.5 cm above the ground on both sides. Their 1,440 pieces go into a grid of 4 m cells of their own, next to the raster, because only the wheels feel them and a kerb is never a contact. The [map](../../src/editor/map.ts) hands over exactly the pieces that it draws. `liftAt` looks into the one cell that holds the wheel.
+The kerbs of the map are 21 cm wide and rise 10.5 cm above the ground on both sides. The [map](../../src/editor/map.ts) supplies physical kerb spans to a grid of 4 m cells next to the raster. Only the wheels feel them; a kerb is never a contact. `liftAt` looks into the one cell that holds the wheel.
 
 A tyre of 34 cm climbs the edge in a curve that starts 25 cm before it, and rolls down on the other side. A wheel that would pass a whole kerb within a tick is still lifted.
 

@@ -24,7 +24,7 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 | [MAP-03](map-03.md) | Which road and frontage changes does the historic-center selection need? | Confirmed | repair-2 |
 | [MAP-04](map-04.md) | Where should a timed drive end and rejoin the starting road? | Confirmed | Track 1 |
 | [MAP-05](map-05.md) | How can the second street selection return to the shared garage? | Confirmed | Track 2 |
-| [MAP-06](map-06.md) | Where can roadside scenery improve the Track 2 view while preserving the racing line? | Confirmed for sampled geometry; visual review partial | Track 2 trees, Casco, start and finish, northern fountain |
+| [MAP-06](map-06.md) | Where can roadside scenery improve the Track 2 view while preserving the racing line? | Local visual checks confirmed; full physics audit open | Track 2 scenery and driving checks |
 | [FX-01](fx-01.md) | How can engine failures look like film scenes in real time? | Open | Driving effects |
 | [FX-02](fx-02.md) | How should the car collide, and how can every crash look different? | Open | Driving, collisions |
 | [LOAD-01](load-01.md) | How can the browser download and reuse the driving map? | Confirmed | Game web client |

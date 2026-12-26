@@ -234,3 +234,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Polish the Track 2 historic streets and park frontage](2026-12-26-track-2-casco-park.md)
 - [Frame the Track 2 start and finish](2026-12-26-track-2-start-finish.md)
 - [Add the northern roundabout fountain](2026-12-26-track-2-roundabout-fountain.md)
+- [Replace the Radio Peninsular water stain with a garden](2026-12-26-track-2-radio-garden.md)
+- [Rebuild the San Sebastián street fronts and retain the original driving inputs](2026-12-26-track-2-san-sebastian.md)
+- [Dress Calvo Sotelo and the María Piedad park edge](2026-12-26-track-2-casco-decoration.md)
+- [Dress the northern roundabout and its approach](2026-12-26-track-2-ronda-scenery.md)
+- [Align the Mártires kerb edges and group the finish flowers](2026-12-26-track-2-martires-finish.md)

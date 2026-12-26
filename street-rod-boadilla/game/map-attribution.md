@@ -8,7 +8,7 @@ Terrain, aerial references and elevations are derived from PNOA 2023, MDT05-cob1
 
 Poly Haven's CC0 materials include Coast Sand Rocks 02, Sand 01 and Asphalt 02. The sky uses Kloofendal 48d Partly Cloudy (Pure Sky) by Greg Zaal and Jarod Guest. [Poly Haven license](https://polyhaven.com/license) · [Sky source](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) · [Coast Sand Rocks 02](https://polyhaven.com/a/coast_sand_rocks_02) · [Sand 01](https://polyhaven.com/a/sand_01) · [Asphalt 02](https://polyhaven.com/a/asphalt_02)
 
-Track 2's planting arrangements, stone seats, warm finishes and northern roundabout fountain are authored scenery. Municipal photographs and Google Maps views were consulted as references; their images are not included in the build. The data and texture licenses above apply to their respective sources.
+Track 2's planting arrangements, seats, decorative portals, Radio Peninsular garden, warm finishes and northern roundabout fountain are authored scenery. Municipal and property photographs and Google Maps views were consulted as references; their images are not included in the build. The data and texture licenses above apply to their respective sources.
 
 The world assets were imported from gta-boadilla at revision 003baa8. [Source project](https://github.com/ddonofrio/lw-tests/tree/003baa8/gta-boadilla) · [Regeneration guide](https://github.com/ddonofrio/lw-tests/tree/003baa8/gta-boadilla/scripts)
 

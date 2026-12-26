@@ -26,6 +26,8 @@ The [corridor suite](editor-corridor.test.mjs) checks the Nacedero bridge elevat
 
 The Track 2 scenery suites check [3D tree coverage and preserved placement](editor-track-trees.test.mjs), [Casco paving joins, frontage and path clearance](editor-casco-park.test.mjs), [start and finish planting, verge clearance and overlook seats](editor-track-2-bookends.test.mjs), and the [roundabout fountain's footprint, level water, batching and animated spray](editor-roundabout-fountain.test.mjs).
 
+The follow-up suites check [Casco benches and portal alignment](editor-casco-decoration.test.mjs), [Ronda planting, pavement, bus-bay paint and lamp recesses](editor-ronda-scenery.test.mjs), [San Sebastián render finishes and retained collision inputs](editor-san-sebastian.test.mjs), and [Radio Peninsular garden coverage and clearance](editor-radio-peninsular-garden.test.mjs).
+
 The [garage tests](game-garage.test.mjs) check pointer targets at four aspect ratios and clearance on the way out and back. The [Torino tests](torino.test.mjs) check the silhouette, lamps, plain boot, plate, bonnet, steering, scaled wheel contact, single exhaust and damage. The [Mini tests](mini.test.mjs) cover the shorter shell, roof, steering, registration, lights and damage. The [vehicle comparisons](game-car-physics.test.mjs) check the original hatch against numerical reference samples and compare acceleration, speed, braking, rebound, rejoining and shift windows.
 
 The [rally car suite](rally-car.test.mjs) checks signed travel, front steering, the twin tailpipes, the opening bonnet, parking orientation and tyre contact on the map.
