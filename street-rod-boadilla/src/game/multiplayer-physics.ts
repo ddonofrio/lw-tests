@@ -23,6 +23,13 @@ export function gridSlot({ start: { point: [x, z], direction: [dx, dz] } }: Cour
   return { point: [x - dx * back - dz * side, z - dz * back + dx * side] as [number, number], heading: Math.atan2(dz, dx) }
 }
 
+export function onStartStraight(drive: Drive, course: Course) {
+  const { point: [x, z], direction: [dx, dz] } = course.start
+  const rx = drive.point[0] - x, rz = drive.point[1] - z
+  const along = rx * dx + rz * dz
+  return along < 0 && along >= -23 && Math.abs(rx * dz - rz * dx) <= 4
+}
+
 export function placeOnGrid(drive: Drive, course: Course, index: number) {
   const { point, heading } = gridSlot(course, index)
   Object.assign(drive, createSuspension(point, heading, drive.ground, drive.terrain, drive.model), {

@@ -6,6 +6,9 @@ import type { RivalPose } from './multiplayer-physics.ts'
 import type { Profile } from './player.ts'
 import type { RaceResult } from './race-hud.ts'
 
+export type AiUpdate = {
+  room: string; id: string; poseAt: number; pose: RivalPose; result?: { outcome: string; elapsed: number }
+}
 type Driver = Omit<NonNullable<LobbyState['room']>['players'][number], 'car'> & {
   car: CarModel; pose?: RivalPose; poseAt?: number; result?: { outcome: string; elapsed: number }
 }
@@ -13,7 +16,9 @@ export type Party = Omit<NonNullable<LobbyState['room']>, 'players'> & { players
 export type RoomState = Omit<LobbyState, 'room'> & {
   room?: Party; now: number; notice?: { id: string; nickname: string }; kicked?: boolean
 }
-type Command = { action: string; value?: string; pose?: RivalPose; result?: Pick<RaceResult, 'outcome' | 'elapsed'> }
+type Command = { action: string; value?: string; pose?: RivalPose; result?: Pick<RaceResult, 'outcome' | 'elapsed'>; udp?: boolean }
+
+export const pulloutSeconds = 2.5
 
 export function gridArrival(target: TrackPoint, forward: TrackPoint) {
   return {
@@ -56,6 +61,7 @@ type Connection = {
   inMenu(): boolean
   pose(): RivalPose | undefined
   receive(state: RoomState, start: number | undefined): void
+  correction?(packet: AiUpdate, age: number): void
   error(message: string): void
 }
 
@@ -63,6 +69,34 @@ type Connection = {
 export function raceConnection(signal: AbortSignal, host: Connection) {
   const commands: Command[] = []
   let busy = false, inRoom = false, offline = false
+  let link: RTCPeerConnection | undefined, party: string | undefined, clockOffset = 0
+  const received = new Map<string, number>()
+  async function connect(profile: Profile, id: string) {
+    if (typeof RTCPeerConnection === 'undefined') return
+    try {
+      const peer = link = new RTCPeerConnection({ iceServers: [] })
+      const channel = peer.createDataChannel('ai', { negotiated: true, id: 0, ordered: false, maxRetransmits: 0 })
+      channel.onmessage = event => {
+        if (link !== peer || signal.aborted) return
+        const packet = JSON.parse(event.data) as AiUpdate
+        if (packet.room !== id || packet.poseAt <= (received.get(packet.id) ?? -Infinity)) return
+        received.set(packet.id, packet.poseAt)
+        host.correction?.(packet, Math.max(0, performance.now() + clockOffset - packet.poseAt))
+      }
+      const offer = await peer.createOffer()
+      await peer.setLocalDescription(offer)
+      if (link !== peer) return
+      const response = await fetch('./api/rooms', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, mode: 'same-origin',
+        body: JSON.stringify({ profile, action: 'rtc', value: offer.sdp }), signal: AbortSignal.timeout(8000),
+      })
+      if (!response.ok) throw Error('Channel unavailable')
+      await peer.setRemoteDescription({ type: 'answer', sdp: (await response.json()).answer })
+    } catch {
+      // The room snapshots still carry corrections when UDP is unavailable.
+      if (party === id) link?.close()
+    }
+  }
   let timer: ReturnType<typeof setTimeout>
   function schedule(ms: number) {
     clearTimeout(timer)
@@ -77,9 +111,21 @@ export function raceConnection(signal: AbortSignal, host: Connection) {
     busy = true
     const from = performance.now()
     try {
-      const { state, start } = await sendRoom(profile, command)
+      const udp = link?.connectionState === 'connected' && received.size > 0 &&
+        [...received.values()].every(at => from + clockOffset - at < 500)
+      const { state, start } = await sendRoom(profile, udp ? { ...command, udp } : command)
       if (signal.aborted || host.identity() !== profile) return
       inRoom = !!state.room
+      clockOffset = state.now - (performance.now() + from) / 2
+      const next = state.room?.players.some(p => p.ai) ? state.room.id : undefined
+      if (next !== party) {
+        link?.close()
+        received.clear()
+        link = undefined
+        party = next
+        if (next) void connect(profile, next)
+      }
+      for (const driver of state.room?.players ?? []) if (driver.result) received.delete(driver.id)
       offline = false
       host.receive(state, start)
     } catch (error) {
@@ -98,6 +144,7 @@ export function raceConnection(signal: AbortSignal, host: Connection) {
     }
   }
   function leave() {
+    link?.close()
     const profile = host.identity()
     if (inRoom && profile) void sendRoom(profile, { action: 'leave' }).catch(() => {})
   }

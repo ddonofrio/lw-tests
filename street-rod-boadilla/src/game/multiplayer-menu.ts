@@ -5,7 +5,7 @@ export interface LobbyState {
     id: string
     host: string
     track: string
-    players: { id: string; nickname: string; plate: string; ready: boolean; car: string }[]
+    players: { id: string; nickname: string; plate: string; ready: boolean; car: string; ai?: boolean }[]
     startAt?: number
   }
 }
@@ -103,8 +103,9 @@ export function createMultiplayerMenu(root: HTMLElement, modes: HTMLElement, sig
         const identity = element('span', 'identity')
         identity.append(element('bdi', 'name', player.nickname), element('bdi', 'plate', player.plate))
         if (player.id === room.host) identity.append(element('span', 'host', 'HOST'))
+        if (player.ai) identity.append(element('span', 'ai', 'AI'))
         row.append(identity, element('span', 'model', cars.get(player.car)),
-          element('span', player.ready ? 'confirmed' : 'waiting', player.ready ? 'READY' : 'WAITING'))
+          element('span', player.ready ? 'confirmed' : 'waiting', player.ready ? 'READY' : player.ai ? 'LOADING' : 'WAITING'))
         if (host && player.id !== self) {
           const kick = control('kick', 'KICK', player.id)
           kick.setAttribute('aria-label', 'Kick ' + player.nickname)
@@ -126,9 +127,11 @@ export function createMultiplayerMenu(root: HTMLElement, modes: HTMLElement, sig
       commands.replaceChildren(ready)
       first = ready
       if (host) {
+        const add = control('addAI', '+ ADD AI')
+        add.disabled = locked || room.players.length >= 6
         const start = control('start', 'START')
         start.disabled = locked || !me || room.players.length < 2 || !room.players.every(player => player.ready)
-        commands.append(start)
+        commands.append(add, start)
       }
       commands.append(control('leave', 'LEAVE'))
     } else if (browsing) {

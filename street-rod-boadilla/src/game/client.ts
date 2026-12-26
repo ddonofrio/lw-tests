@@ -14,8 +14,8 @@ import './score-show.css'
 import './score-menu.css'
 import './multiplayer-menu.css'
 import { createMultiplayerMenu } from './multiplayer-menu.ts'
-import { drivingPose, gridArrival, raceConnection, type Party, type RoomState } from './multiplayer.ts'
-import { placeOnGrid } from './multiplayer-physics.ts'
+import { drivingPose, gridArrival, pulloutSeconds, raceConnection, type Party, type RoomState } from './multiplayer.ts'
+import { onStartStraight, placeOnGrid } from './multiplayer-physics.ts'
 import { raceRivals } from './rivals.ts'
 import { scoreMenu } from './score-menu.ts'
 import { raceScore } from './score.ts'
@@ -99,7 +99,6 @@ import { createWreckEffects } from './wreck-effects.ts'
 import { createWreckFire } from './wreck-fire.ts'
 import { renewWreck, stepWreck, wreckHere } from './wreck.ts'
 
-const pulloutSeconds = 2.5
 const returnSeconds = .28
 const orbitRadius = 5.5
 const orbitHeight = 1.65
@@ -559,6 +558,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       inMenu: () => partyMenu.visible,
       pose: () => online && driving() ? drivingPose(online.self, drive) : undefined,
       receive: receiveRoom,
+      correction: (packet, age) => rivals?.correct(packet, age),
       error: message => partyMenu.error(message),
     })
     active.addEventListener('abort', () => rivals?.dispose(), { once: true })
@@ -794,7 +794,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       drive = createDrive(course, surface, crypto.getRandomValues(new Uint32Array(1))[0], obstacles, terrain, bay.model)
       if (online) {
         placeOnGrid(drive, course, online.index)
-        rivals = raceRivals(map.scene, surface, course, online.room, online.self)
+        rivals = raceRivals(map.scene, surface, course, online.room, online.self, { track, terrain, route, obstacles })
       }
       drive.signalAt = signalSeconds
       race = raceControl(drive, plan.seconds, { unlimited, warmup })
@@ -894,10 +894,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (online?.onGrid) {
         // The last row is behind the normal solo recovery boundary. Only exempt
         // the start straight, and permanently end the exemption at the line.
-        const { point: [x, z], direction: [dx, dz] } = course.start
-        const rx = drive.point[0] - x, rz = drive.point[1] - z
-        const along = rx * dx + rz * dz
-        if (along >= 0 || along < -23 || Math.abs(rx * dz - rz * dx) > 4) online.onGrid = false
+        online.onGrid = onStartStraight(drive, course)
       }
       const recovered = !online?.onGrid && !stagedScene && !race.result && limits.step(drive, tickSeconds)
       if (!stagedScene && drive.startedAt !== undefined) score.road(limits, recovered, sector, drive.contactCount)

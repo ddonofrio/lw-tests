@@ -106,7 +106,8 @@ export async function createWorld({ json, bytes }: WorldFiles, trackId = 'track-
     ray.ray.origin.set(x, y + .5, z)
     return ray.intersectObjects([group, roadway])[0]?.point.y ?? y
   } : undefined)
-  const terrain = createTerrainMap([nacedero, ...bands.map(band => band.surfaces)], kerbs)
+  const surfaces = [nacedero, ...bands.map(band => band.surfaces)]
+  const terrain = createTerrainMap(surfaces, kerbs)
   const built = new Set(buildingTiles)
   const houses = (await Promise.all(tiles.filter(id => built.has(id)).map(id => json<SourceBuilding[]>(`buildings/${id}.json`)))).flat()
   const obstacles = createObstacles(), onTheRoad: string[] = []
@@ -116,7 +117,7 @@ export async function createWorld({ json, bytes }: WorldFiles, trackId = 'track-
   addBuildings(obstacles, [...footprints, ...sourceFootprints(houses, replaced, mapGround)], road, building => onTheRoad.push(building))
   addBarriers(obstacles, barriers, ground)
   addPosts(obstacles, { fixtures, lamps, walls, trees }, road, ground)
-  return { trackId, track, course, ground, terrain, obstacles, bridge: survey.bridge, onTheRoad }
+  return { trackId, track, course, ground, terrain, obstacles, surfaces, bridge: survey.bridge, onTheRoad }
 }
 export type World = Awaited<ReturnType<typeof createWorld>>
 

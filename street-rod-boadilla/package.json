@@ -16,11 +16,13 @@
     "game:build": "npm run check && vite build --config vite.game.config.ts",
     "game:preview": "vite preview --config vite.game.config.ts",
     "ai:train": "node tools/ai/train.mjs",
+    "ai:grid": "node tools/ai/train-grid.mjs",
     "ai:watch": "node tools/ai/watch.mjs",
     "ai:robust": "node tools/ai/robust.mjs"
   },
   "dependencies": {
-    "three": "0.184.0"
+    "three": "0.184.0",
+    "werift": "^0.29.4"
   },
   "devDependencies": {
     "@types/three": "0.184.0",

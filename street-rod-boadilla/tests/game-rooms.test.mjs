@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { Readable } from 'node:stream'
+import { EventEmitter } from 'node:events'
 import test from 'node:test'
 import { roomService } from '../game/rooms.mjs'
 
@@ -14,7 +15,10 @@ const pose = {
 
 function setup(t) {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
-  const service = roomService(new URL('../public/tracks/index.json', import.meta.url))
+  const worker = new EventEmitter(), messages = []
+  worker.postMessage = data => messages.push(data)
+  worker.terminate = () => {}
+  const service = roomService(new URL('../public/tracks/index.json', import.meta.url), () => worker)
   t.after(() => service.close())
   async function send(data, options = {}) {
     const body = options.body ?? JSON.stringify(data)
@@ -36,8 +40,60 @@ function setup(t) {
     if (expected !== 200) assert.equal(typeof response.data.error, 'string')
     return response.data
   }
-  return { send, act, advance: ms => t.mock.timers.setTime(Date.now() + ms) }
+  return { send, act, worker, messages, advance: ms => t.mock.timers.setTime(Date.now() + ms) }
 }
+
+test('AI drivers share capacity and the grid but never own a room or a human session', async t => {
+  const { act, worker, messages, advance } = setup(t)
+  const { room: { id } } = await act(host, 'create', { value: track })
+  const added = await act(host, 'addAI')
+  await act(host, 'rtc', { value: 'not an offer' }, 400)
+  const bot = added.room.players[1]
+  assert.ok(bot.ai && bot.plate && bot.nickname)
+  assert.equal(bot.ready, false)
+  assert.equal(bot.car, 'mini')
+  assert.ok(messages.some(message => message.type === 'prepare' && message.track === track))
+  const joined = await act(guest, 'join', { value: id })
+  await act(guest, 'addAI', {}, 403)
+  await act(guest, 'kick', { value: bot.id }, 403)
+  await act(host, 'leave')
+  const transferred = await act(guest, 'poll')
+  assert.equal(transferred.room.host, joined.self)
+  await act(guest, 'ready')
+  await act(guest, 'start', {}, 409)
+  worker.emit('message', { type: 'ready', track })
+  for (let i = 0; i < 4; i++) await act(guest, 'addAI')
+  await act(guest, 'addAI', {}, 409)
+  const full = await act(guest, 'poll')
+  assert.equal(new Set(full.room.players.map(p => p.plate)).size, 6)
+  for (const extra of full.room.players.slice(2)) await act(guest, 'kick', { value: extra.id })
+  const grid = await act(guest, 'start')
+  assert.deepEqual(grid.room.players.map(p => p.id), [joined.self, bot.id])
+  await act(guest, 'addAI', {}, 409)
+  await act(guest, 'kick', { value: bot.id }, 409)
+  advance(9000)
+  await act(guest, 'drive', { pose })
+  assert.ok(messages.some(p => p.type === 'human' && p.driver === joined.self && p.pose.id === joined.self))
+  const result = { outcome: 'finish', elapsed: 60 }
+  worker.emit('message', { type: 'update', id, players: [{ id: bot.id, pose: { ...pose, id: bot.id }, poseAt: Date.now(), result }] })
+  const end = await act(guest, 'poll')
+  assert.deepEqual(end.room.players[1].result, result)
+  assert.equal(end.room.players[1].pose.id, bot.id)
+  const live = await act(guest, 'poll', { udp: true })
+  assert.equal(live.room.players[1].pose, undefined)
+  assert.deepEqual(live.room.players[1].result, result)
+  assert.equal((await act(guest, 'poll')).room.players[1].pose.id, bot.id)
+  await act(guest, 'leave')
+  assert.ok(messages.some(message => message.type === 'stop' && message.id === id))
+})
+
+test('an unattended AI lobby closes with its last human', async t => {
+  const { act } = setup(t)
+  await act(host, 'create', { value: track })
+  await act(host, 'addAI')
+  await act(host, 'leave')
+  assert.deepEqual((await act(guest, 'poll')).rooms, [])
+})
 
 test('only present players receive new-room news and lobby operations preserve the grid', async t => {
   const { act } = setup(t)

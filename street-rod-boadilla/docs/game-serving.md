@@ -32,6 +32,10 @@ The existing static publishing job only copies the web bundle. Install the API a
 
 The [room service](../game/rooms.mjs) handles POST requests at `./api/rooms` on the same origin. Use one running API instance for all players. SQLite holds the records. The open rooms, driver presence and live positions stay in memory and disappear on restart. The server assigns public driver IDs for rooms. It keeps a fixed grid after launch. A disconnected driver leaves after 15 seconds of inactivity. Collision response runs on each client using the other drivers' recent positions.
 
+When the host adds an AI, the [worker](../game/ai-worker.mjs) loads the circuit from the checkout. Install dependencies with `npm ci` and run the updated API alongside the matching client. Keep `tools/ai/node-world.mjs`, `src/` and the unpacked `public/` map available to the service. The server and browsers use the [same driving policy](architecture/ai-driver.md#multiplayer). Only the server records the AI results.
+
+The [WebRTC channel](../game/ai-channel.mjs) uses ICE Lite and unordered UDP data with zero retransmissions. The API exchanges the offer and answer over the existing room endpoint. Allow UDP ports 5180 through 5279 directly to the API machine for this transport. Behind NAT, forward the same ports and set `STREET_ROD_ICE_IP` to the reachable public IPv4 address. The HTTPS reverse proxy handles signalling. The channel uses no external STUN service. If UDP fails, the browser obtains corrections from the room snapshots.
+
 To test on a trusted LAN, run `npm run game:build` and then `npm run game:preview -- --host 0.0.0.0` on one machine. Open the same network URL printed by Vite on both PCs. Use the existing browser origin when migrating older records. Keep preview servers off the public Internet.
 
 ## Capture one calibration lap

@@ -8,7 +8,9 @@ Choose **WARM UP** for the same track selection, garage, start and automatic ret
 
 On Track 2, look for the planted overlook near the start, the benches at María Piedad park and the stone fountain ahead and to the left on the approach to the northern Majadahonda roundabout. The [Track 2 scenery guide](../public/README.md#track-2-scenery) locates the fountain, the Radio Peninsular garden and the finish planting along the course.
 
-Choose **MULTIPLAYER** on the [same game server](game-serving.md#multiplayer). Choose **CREATE** and pick a track, or **JOIN** and pick an open race. Connected drivers receive a notice at the top. In the room, select a car and press **READY**. Changing cars clears your ready status. The host can use **KICK** before launch and **START** once everyone is ready. Two to six drivers can race. Press Escape to leave.
+Choose **MULTIPLAYER** on the [same game server](game-serving.md#multiplayer). Choose **CREATE** and pick a track, or **JOIN** and pick an open race. Connected drivers receive a notice at the top. In the room, select a car and press **READY**. Changing cars clears your ready status. Press Escape to leave.
+
+The host can fill any of the six grid slots with **+ ADD AI** and remove a rival with **KICK**. Each AI drives a Mini Cooper. The first AI waits while the server loads the circuit, then becomes ready automatically. Press **START** once all drivers are ready. One human and one AI are enough to race. AI cars can collide, pass, defend their line and lose the race. Their results stay in the room and never enter the shared record tables.
 
 The cars roll into two staggered columns in joining order before the countdown. Cars can push, spin and damage one another. A car blinking after recovery is temporarily protected. Each driver races against the same checkpoint limits as in Quick Race.
 

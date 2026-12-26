@@ -80,6 +80,26 @@ test('only the host can kick or start, with two or more ready drivers including 
   assert.deepEqual(commands, [['kick', 'b'], ['start']])
 })
 
+test('only the host can fill open grid slots with AI before launch', t => {
+  const { menu, button, commands, root } = mount(t)
+  menu.open()
+  menu.update({ self: host.id, rooms, room })
+  button('addAI').click()
+  const ai = { ...guest, id: 'ai', ai: true, ready: true }
+  menu.update({ self: host.id, rooms, room: { ...room, players: [host, ai] } })
+  const labels = node => [node.textContent, ...node.children.flatMap(labels)]
+  assert.ok(labels(root).includes('AI'))
+  assert.equal(button('start').disabled, false)
+  button('kick', ai.id).click()
+  assert.deepEqual(commands, [['addAI'], ['kick', ai.id]])
+  menu.update({ self: host.id, rooms, room: { ...room, players: [host, guest, ai, ai, ai, ai] } })
+  assert.ok(button('addAI').disabled)
+  menu.update({ self: host.id, rooms, room: { ...room, startAt: 123 } })
+  assert.ok(button('addAI').disabled)
+  menu.update({ self: guest.id, rooms, room })
+  assert.equal(button('addAI'), undefined)
+})
+
 test('guests can change car, confirm readiness and leave without gaining host controls', t => {
   const { menu, button, commands, document } = mount(t)
   menu.open()

@@ -123,7 +123,7 @@ function pastEnd(route: Route, track: Track, point: TrackPoint, { branch, distan
   return Math.max(0, distance <= precision ? -along - 4 : along)
 }
 
-function rejoin(drive: Drive, route: Route, { branch, distance }: Hint) {
+export function rejoin(drive: Drive, route: Route, { branch, distance }: Hint) {
   const point = route.pointAt(branch, distance), heading = route.headingAt(branch, distance)
   const { speed, ground, terrain, frontDrop, kerbCount, landingCount, flight } = drive
   const suspension = createSuspension(point, heading, ground, terrain, drive.model), gear = gearAtSpeed(speed, drive.model)

@@ -2,6 +2,20 @@
 
 **Sector best** drives both tracks in the development Lab. It uses one set of steering, braking and shifting parameters for each of the five sectors. The car drives the entire race at 120 ticks per second. It carries its speed, gear, suspension and damage through the four checkpoints. The ghost runs the same policy in its own car.
 
+## Multiplayer
+
+The [grid simulation](../../game/ai-grid.mjs) loads the same course, timing gates, terrain, contact physics and road limits as a race. A [worker](../../game/ai-worker.mjs) runs fixed 120 Hz steps in batches and sends corrections every 200 ms. Each browser runs a [local driver](../../src/game/ai/pack-prediction.ts) between corrections. It rejects old updates, eases small discrepancies over 65 ms and resets large differences and recoveries. See [server setup](../game-serving.md#multiplayer) for the UDP transport and HTTP fallback.
+
+The [pack driver](../../src/game/ai/pack-driver.ts) reads the current line, grip, speed and other cars on every tick. It can leave its line to pass, cover an approaching rival or brake behind traffic. It shifts in the Mini's perfect window and aims for the same downshift band as the player's shift judge. A grounded, drivable car that spins after contact can rejoin after 0.35 s. A stalled car gets 0.65 s. The rejoin places it two metres back along the route with temporary collision grace. A wreck still ends the race.
+
+### Train packs
+
+Run `npm run ai:grid -- 48 1 6` from the project directory. The numbers are trials per size and the first and last group sizes. The [trainer](../../tools/ai/train-grid.mjs) runs full races on Track 2, starting with the trained solo Mini. Sizes one to five leave the host slot empty. Six Minis occupy the full grid in training. Each trial carries the cars and damage across every gate. The best parameters from each sector seed further trials. Every selected model represents a complete run.
+
+The objective weights the fastest car's sector time at 70% and the group mean at 30%. Missing a gate costs 500 seconds per car in the mean. A lead over 5% of the leader's cumulative time at a gate earns 0.18 seconds. Competitive candidates face a second run with a pursuing Mini that gets an extra 1.8 m/s² under acceleration in training only. Covering its approach and staying ahead at the next gate earns 0.02 seconds. The fastest full lap breaks ties at millisecond precision.
+
+The six files in `.tmp/pack-N.json` contain the controls, trial index, sector times and pressure checks. For an additional search, pass the seed offset as the fourth argument. For example, `npm run ai:grid -- 36 4 4 17` writes `.tmp/pack-4-17.json`. To install the winners, assemble the lowest loss for each size in ascending order in [track-2-packs.json](../../src/game/ai/models/track-2-packs.json). Run `node --test tests/game-ai-grid.test.mjs` to verify every pack against its saved mean and the client prediction against the server.
+
 ## Watch it in the game
 
 1. Run `npm run game:dev` and open the game.

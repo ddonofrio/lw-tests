@@ -17,13 +17,14 @@ function measure(track: Road) {
 }
 const roads = new WeakMap<Road, ReturnType<typeof measure>>()
 
-export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: SectorModel): (drive: Drive) => Frame {
+export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: Pick<SectorModel, 'sectors'>): (drive: Drive, passing?: number) => Frame {
   const road = roads.get(track) ?? measure(track)
   roads.set(track, road)
   const { route, radii } = road
   let hint: Hint | undefined, sector = -1
-  return drive => {
-    const [look, base, damping, dead, lateral, braking, lead, rpm, offset] = model.sectors[drive.checkpoint]
+  return (drive, passing = 0) => {
+    const [look, base, damping, dead, lateral, braking, lead, rpm, line] = model.sectors[drive.checkpoint]
+    const offset = line + passing
     const { point, gear, forwardSpeed: speed } = drive
     // Match a trial restored at a gate, even where both routes share the road.
     const place = route.locate(point, drive.checkpoint === sector ? hint : undefined)
