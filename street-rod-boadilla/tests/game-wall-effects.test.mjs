@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { Group } from 'three'
 import { createObstacles, footprint, kinds, outcomeOf } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
+import { endingBit, endings } from '../src/game/endings.ts'
+import { createSetPieces } from '../src/game/set-pieces.ts'
+import { falls } from '../src/game/wreck.ts'
 import { createWallEffects } from '../src/game/wall-effects.ts'
 import { createWallMarks } from '../src/game/wall-marks.ts'
 
@@ -111,11 +115,47 @@ test('the harder the blow, the more of the wall comes off', () => {
   assert.ok(broken[3] < 96, 'it fits the pool')
 })
 
-test('a hole keeps shedding bricks for a moment, and a cornice is as likely as the table says', () => {
-  const early = rub(90, 170, { seconds: .5, plan: bits.breach }).thrown.length, late = rub(90, 170, { seconds: 3, plan: bits.breach }).thrown.length
-  assert.ok(late > early + 10)
+test('a cornice is as likely as the table says', () => {
   const { weight } = kinds.wall.outcomes.find(({ id }) => id === 'cornice')
   assert.equal(weight, 1)
+})
+
+test('only the initial impact ejects bricks and the loose rim drops once', () => {
+  for (const plan of [bits.breach, bits.embed]) {
+    const { car, effects, thrown } = rub(90, 170, { seconds: .2, plan })
+    assert.ok(thrown.some(({ part, vy }) => part === 'brick' && vy > 0))
+    const initial = thrown.length, drops = []
+    for (let frame = 0; frame < 600; frame++) {
+      const before = thrown.length
+      effects.render(car, 1 / 60)
+      if (thrown.length > before) drops.push(frame)
+    }
+    assert.equal(drops.length, 1)
+    assert.ok(drops[0] < 36 && thrown.length > initial + 10)
+    assert.ok(thrown.slice(initial).every(({ vy }) => vy < 0))
+  }
+})
+
+test('the buried finale drops masonry only on the two blows that crush the bonnet', () => {
+  const { car } = rub(90, 170, { seconds: .2, plan: bits.embed })
+  const index = endings.find(({ id }) => id === 'buried').index
+  car.wreck.endings = endingBit.buried
+  const thrown = [], noop = () => {}
+  const pieces = createSetPieces({
+    car: { anchor: (point, target) => target.fromArray(point) }, scene: new Group(), models: new Map(), ground: () => 0,
+    debris: { throw: chunk => thrown.push(chunk) }, camera: { direct: noop }, particles: { emit: noop },
+    sound: { bang: noop, thud: noop, clang: noop, glass: noop, knock: noop }, random: () => .1,
+  })
+  for (const age of falls) {
+    const before = thrown.length
+    car.wreck.ages[index] = age
+    pieces.render(car, 1 / 60)
+    const after = thrown.length
+    assert.ok(after > before)
+    for (let frame = 0; frame < 60; frame++) pieces.render(car, 1 / 60)
+    assert.equal(thrown.length, after)
+  }
+  pieces.dispose()
 })
 
 test('a piece of cornice comes down on the car or beside it a moment later, once', () => {

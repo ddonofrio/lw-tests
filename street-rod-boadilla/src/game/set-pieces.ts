@@ -167,16 +167,12 @@ export function createSetPieces({ car, scene, models, ground, particles, debris,
         const age = ages[at.buried]
         while (lots < falls.length && age >= falls[lots]) rain(drive, lots++)
         if (lots) {
-          // The rest slides down and stays, over the nose and in front of the hole.
+          // Only rain() drops masonry. Let the pile settle between and after the blows.
           const share = Math.min(1, (age - falls[0]) / 2.4), grown = share * (2 - share), { x, z } = car.anchor([0, .4, -1.05], spot), floor = ground(x, z)
           heap.visible = true
           heap.position.set(x, (Number.isFinite(floor) ? floor : 0) - .05, z)
           heap.rotation.y = Math.atan2(-wreck.wayX, -wreck.wayZ)
           heap.scale.set(1.2 + .5 * grown, 4.1 * grown + .01, 1.2 + .5 * grown)
-          if (share < 1 && random() < seconds * 13) {
-            debris.throw({ x: x + spread(1) + .4 * wreck.wayX, y: 1.7 + heap.position.y, z: z + spread(1) + .4 * wreck.wayZ, vx: -wreck.wayX * random(), vy: -1, vz: -wreck.wayZ * random(), part: random() < .5 ? 'halfBrick' : 'brick', spin: 5, life: 120 })
-            sound.knock(.4)
-          }
         }
       }
       if (now & endingBit.teeterOver && ages[at.teeterOver] < 3) {

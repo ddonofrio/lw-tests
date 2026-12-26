@@ -67,7 +67,7 @@ The outcome is drawn like that of a bollard, from the table of the kind. The spe
 | `scuff` | below 20 km/h | A smear of paint. A tap leaves nothing. |
 | `chip` | 20 to 60 km/h | The plaster comes off and the brick shows. |
 | `crack` | 60 to 120 km/h | A larger patch, with cracks that run out from it, and bricks and slabs on the pavement. |
-| `breach` | from 120 km/h | A hole. Bricks burst out, more follow for 1.3 s, a heap grows below and the dust hangs for a few seconds. |
+| `breach` | from 120 km/h | The blow ejects bricks. After 0.42 s the loose rim drops once along the wall and the heap settles below it. |
 | `embed` (rare) | from 120 km/h and straight in, 1 in 10 | The nose goes 0.8 m into the hole and stays there. At any other angle it is a `breach`. |
 | `cornice` (rare) | from 120 km/h, 1 in 10 | A hole, and 0.6 to 1 s later a piece of the roof edge falls, two times in three on the car. |
 

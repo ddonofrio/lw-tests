@@ -40,9 +40,9 @@ looks.cornice = looks.embed = looks.breach
 // m/s at which each of them has reached its most.
 const fullest: Record<Harm, number> = { scuff: 6, chip: 17, crack: 33, breach: 58 }
 
-// Bricks that keep coming out of a hole for a while, on to a heap that grows.
-type Slide = { spot: Spot; ground: number; hole: number; wide: number; age: number; owed: number }
-const sliding = { bricks: 26, seconds: 1.3, dust: 16 }
+// The loose rim falls once, then the pile settles underneath it.
+type Slide = { spot: Spot; ground: number; hole: number; wide: number; age: number }
+const sliding = { bricks: 12, drop: .42, settled: 1.1 }
 
 export function createWallEffects({ marks, skins, car, particles, debris, sound, breakOff = () => [], random = Math.random }: {
   marks: Pick<WallMarks, 'strokes' | 'harm' | 'heap' | 'leave'>
@@ -205,7 +205,7 @@ export function createWallEffects({ marks, skins, car, particles, debris, sound,
     cloud(spot, dust, .5 + radius, vx, vz, harm === 'breach' ? 1.5 : .8 + .4 * radius, harm === 'breach' ? 3.4 : harm === 'crack' ? 2 : 1.3)
     if (hole < 0) return
     const ground = drive.ground(spot.x + .5 * spot.outX, spot.z + .5 * spot.outZ)
-    slides.push({ spot, ground: Number.isFinite(ground) ? ground : wall.base, hole, wide: radius, age: 0, owed: 0 })
+    slides.push({ spot, ground: Number.isFinite(ground) ? ground : wall.base, hole, wide: radius, age: 0 })
   }
 
   // The top of a low wall comes off in blocks, which the car pushes on ahead.
@@ -251,16 +251,22 @@ export function createWallEffects({ marks, skins, car, particles, debris, sound,
     })
   }
 
-  // The wall above a hole goes on crumbling.
+  // Only the impact throws material outwards. The rest falls along the wall.
   function crumble(slide: Slide, seconds: number) {
-    const { spot, wide } = slide, before = slide.age / sliding.seconds
+    const { spot, wide, age } = slide
     slide.age += seconds
-    const share = Math.min(1, slide.age / sliding.seconds)
-    slide.owed += (share - before) * sliding.bricks
-    for (; slide.owed >= 1; slide.owed--) {
-      shower(spot, random() < .3 ? 'plasterSlab' : random() < .5 ? 'halfBrick' : 'brick', 1, 1.3 * wide, .08, 0, 0)
-      if (random() < sliding.dust / sliding.bricks) cloud(spot, 1, wide, 0, 0, 1.5, 3.2)
+    if (age < sliding.drop && slide.age >= sliding.drop) {
+      for (let i = 0; i < sliding.bricks; i++) {
+        const aside = spread(.65 * wide), out = .16 + .22 * random()
+        debris.throw({
+          x: spot.x + out * spot.outX - aside * spot.outZ, y: spot.y + wide * (.35 + .5 * random()), z: spot.z + out * spot.outZ + aside * spot.outX,
+          vx: out * spot.outX, vy: -.5 - 1.8 * random(), vz: out * spot.outZ,
+          part: random() < .5 ? 'halfBrick' : 'brick', spin: 3 + 5 * random(), life: 16 + 8 * random(),
+        })
+      }
+      cloud(spot, 5, wide, 0, 0, .8, 1.2)
     }
+    const share = Math.min(1, slide.age / sliding.settled)
     marks.heap(slide.hole, spot, slide.ground - .03, .8 * wide, share * (2 - share))
     return share < 1
   }

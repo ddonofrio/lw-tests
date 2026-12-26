@@ -229,3 +229,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Delay the second Track 2 turn cue](2026-12-26-track-two-second-turn-cue.md)
 - [Practice either circuit in Warm Up](2026-12-26-warm-up.md)
 - [Light the next 100 metres of the local course](2026-12-26-route-light.md)
+- [Stop the stream of bricks after a wall impact](2026-12-26-wall-brick-fall.md)
