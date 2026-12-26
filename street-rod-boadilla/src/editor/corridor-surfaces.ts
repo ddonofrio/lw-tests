@@ -34,6 +34,14 @@ export type CorridorSurfaces = {
   flagRoundabout?: { kerb: Point[]; pole: Point }
   signs?: { point: Point; facing: Point; kind: 'crossing' | 'yield' }[]
   transitions?: { inner: Point; outer: Point; width: number }[]
+  appearance?: StreetAppearance
+}
+
+// Finishes painted over the ground, without changing grip, kerbs or standing objects.
+type StreetAppearance = Partial<Pick<CorridorSurfaces, 'paving' | 'stonePaving' | 'gravel' | 'verge' | 'planters' | 'flowerBeds'>>
+
+export function corridorAppearance(surfaces: CorridorSurfaces): CorridorSurfaces {
+  return surfaces.appearance ? { ...surfaces, ...surfaces.appearance } : surfaces
 }
 
 const ringBounds = new WeakMap<Point[], [number, number, number, number]>()

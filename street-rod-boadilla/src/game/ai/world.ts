@@ -2,13 +2,11 @@
 // It calls the same builders in the same order as the map and the client, so that the obstacles get the same numbers. The models that some
 // of them draw on the way are thrown away.
 import { streetBands } from '../../editor/corridor-catalog.ts'
-import { createCorridorFrontage, type CorridorBlocks } from '../../editor/corridor-frontage.ts'
+import { createCorridorFrontage, type CorridorBlocks, type StreetFrontage } from '../../editor/corridor-frontage.ts'
 import { bollardSize, type Bollard, type Fixture } from '../../editor/corridor-furniture.ts'
 import { createCorridorMesh, createStreetDetails } from '../../editor/corridor-mesh.ts'
-import type { Barrier, CorridorSurvey, Footprint, Frontage, Kerb } from '../../editor/corridor-profile.ts'
+import type { Barrier, CorridorSurvey, Footprint, Kerb } from '../../editor/corridor-profile.ts'
 import { createCorridorSurfaceLayer, remainingRoadPaint, type CorridorSurfaces } from '../../editor/corridor-surfaces.ts'
-import type { PlantedTree } from '../../editor/features.ts'
-import type { Point } from '../../editor/roads.ts'
 import { coversTree, readFurniture, readTrees } from '../../editor/standing.ts'
 import { createTerrain, tileCoordinates } from '../../editor/terrain.ts'
 import * as THREE from 'three'
@@ -26,7 +24,6 @@ export type WorldFiles = {
   bytes(path: string): Promise<ArrayBuffer>
 }
 
-type StreetFrontage = { axis: Point; fronts: Frontage[]; tiles: CorridorBlocks; trees: PlantedTree[] }
 const details = 'map-details', corridorDir = `${details}/corridors`
 
 // Some builders paint textures next to the obstacles. Nobody looks at them here, so they paint on nothing.
@@ -81,12 +78,12 @@ export async function createWorld({ json, bytes }: WorldFiles, trackId = 'track-
     createCorridorFrontage('Nacedero blocks', survey.fronts, blocks, bare, footprints)
     for (const { name, surfaces, frontage } of bands) {
       createStreetDetails(name, surfaces, bare, [], bollards, kerbs, barriers, fixtures)
-      createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, bare, footprints)
+      if (!frontage.useSourceCollision) createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, bare, footprints)
     }
     return corridor
   })
   const corridors = { nacedero, roundabout: survey.roundabout.center, bands: bands.map(band => band.surfaces) }
-  const replaced = new Set([blocks, ...bands.map(band => band.frontage.tiles)]
+  const replaced = new Set([blocks, ...bands.filter(band => !band.frontage.useSourceCollision).map(band => band.frontage.tiles)]
     .flatMap(tiles => Object.values(tiles)).flatMap(({ buildings }) => buildings.map(({ id }) => id)))
   // The order of `standing` in the map: tile by tile, then what the corridors planted.
   const lamps: Standing['lamps'][number][] = [], walls: Standing['walls'][number][] = [], trees: Standing['trees'][number][] = []

@@ -4,12 +4,12 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { TrackData } from '../track.ts'
 import { createCascoDecoration } from './casco-decoration.ts'
 import { streetBands } from './corridor-catalog.ts'
-import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks } from './corridor-frontage.ts'
+import { createCorridorFrontage, removeSourceBuildings, type CorridorBlocks, type StreetFrontage } from './corridor-frontage.ts'
 import { createCorridorMesh, createStreetDetails } from './corridor-mesh.ts'
-import type { Barrier, CorridorSurvey, Footprint, Frontage, Kerb } from './corridor-profile.ts'
+import type { Barrier, CorridorSurvey, Footprint, Kerb } from './corridor-profile.ts'
 import { removeOverlappingRoadFurniture, type Bollard, type Fixture, type FixtureAnimation } from './corridor-furniture.ts'
-import { applyCorridorSurfaceLayers, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
-import { createTreeLayer, type PlantedTree } from './features.ts'
+import { applyCorridorSurfaceLayers, corridorAppearance, createCorridorSurfaceLayer, isCorridorTreeZone, remainingRoadPaint, surfaceOverlapsTile, type CorridorSurfaces } from './corridor-surfaces.ts'
+import { createTreeLayer } from './features.ts'
 import { createLocationLookup } from './location.ts'
 import { createRoadIndex, type Point, type ReadJson } from './roads.ts'
 import { createRoundaboutFountain } from './roundabout-fountain.ts'
@@ -23,7 +23,6 @@ type Lighting = {
   sky: string; ground: string; ambientIntensity: number
 }
 type Tile = { model: THREE.Group | null; trees: THREE.InstancedMesh[] }
-type StreetFrontage = { axis: Point; fronts: Frontage[]; tiles: CorridorBlocks; trees: PlantedTree[] }
 type MapAssets = (path: string, signal: AbortSignal) => Promise<Response>
 
 const baseUrl = import.meta.env.BASE_URL
@@ -143,10 +142,13 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     for (const texture of initialTextures) texture.dispose()
     throw error
   })
-  const bands = bandData.map(band => ({
-    ...band,
-    layer: createCorridorSurfaceLayer(band.surfaces, undefined, band.frontage.axis, Math.min(8, anisotropy), maxTextureSize),
-  }))
+  const bands = bandData.map(band => {
+    const appearance = corridorAppearance(band.surfaces)
+    return {
+      ...band, appearance,
+      layer: createCorridorSurfaceLayer(appearance, undefined, band.frontage.axis, Math.min(8, anisotropy), maxTextureSize),
+    }
+  })
   groundImage.anisotropy = waterImage.anisotropy = canopy.anisotropy = Math.min(8, anisotropy)
 
   const scene = new THREE.Scene()
@@ -183,12 +185,13 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const frontage = createCorridorFrontage('Nacedero blocks', corridorSurvey.fronts, blocks, terrain.ground, footprints)
   const fixtureAnimations: FixtureAnimation[] = []
   const bollards: Bollard[] = []
-  const streetDetails = bands.flatMap(({ id, name, surfaces, frontage }) => {
+  const streetDetails = bands.flatMap(({ id, name, appearance, frontage }) => {
     const posts: Omit<Bollard, 'corridor'>[] = []
-    const details = createStreetDetails(name, surfaces, terrain.ground, fixtureAnimations, posts, kerbs, barriers, fixtures)
+    const details = createStreetDetails(name, appearance, terrain.ground, fixtureAnimations, posts, kerbs, barriers, fixtures)
     if (id === 'repair-2-casco') details.add(createCascoDecoration(terrain.ground))
     for (const post of posts) bollards.push({ corridor: name, ...post })
-    return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground, footprints), details]
+    return [createCorridorFrontage(`${name} blocks`, frontage.fronts, frontage.tiles, terrain.ground,
+      frontage.useSourceCollision ? undefined : footprints), details]
   })
   const readJson: ReadJson = path => json(path)
   const roads = createRoadIndex(readJson)
@@ -487,8 +490,9 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   // Every traced surface, in the order in which one covers another.
   const surfaces = [corridorSurfaces, ...bands.map(band => band.surfaces)]
 
-  // The exported buildings that a corridor has replaced with its own.
-  const replaced = new Set([blocks, ...bands.map(band => band.frontage.tiles)].flatMap(tiles => Object.values(tiles)).flatMap(({ buildings }) => buildings.map(({ id }) => id)))
+  // The exported building collisions that a corridor has replaced with its own.
+  const replaced = new Set([blocks, ...bands.filter(band => !band.frontage.useSourceCollision).map(band => band.frontage.tiles)]
+    .flatMap(tiles => Object.values(tiles)).flatMap(({ buildings }) => buildings.map(({ id }) => id)))
 
   return { scene, bollards, fixtures, standing, lift, tree: treesLayer.single, surfaces, kerbs, barriers, footprints, replaced, refreshShadows, ground: corridor.surface, rallyCar, roads, locate, highlight: highlight.show, terrainAt, readJson, update, whenReady, dispose }
 }

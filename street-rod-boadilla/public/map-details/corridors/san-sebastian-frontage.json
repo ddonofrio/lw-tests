@@ -1,5 +1,6 @@
 {
   "sourceSelection": "track-2",
+  "useSourceCollision": true,
   "axis": [0.92,0.39],
   "fronts": [
     {"tile":"0_-2","id":"5535401VK2753N","color":"#c4a27f","trim":"#e2d4bc","roofColor":"#876753","style":"stone","details":"solid-balconies"},

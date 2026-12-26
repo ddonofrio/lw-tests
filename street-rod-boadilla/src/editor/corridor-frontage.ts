@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import type { Elevation, Footprint, Frontage } from './corridor-profile.ts'
+import type { PlantedTree } from './features.ts'
 import type { Point } from './roads.ts'
 
 type BuildingPart = { rings: Point[][]; floors: number; roof?: [number, number, number][][]; portalEdge?: number }
@@ -9,6 +10,13 @@ type BlockTile = {
   remove: { count: number; ranges: [number, number][] }[]
 }
 export type CorridorBlocks = Record<string, BlockTile>
+export type StreetFrontage = {
+  axis: Point
+  fronts: Frontage[]
+  tiles: CorridorBlocks
+  trees: PlantedTree[]
+  useSourceCollision?: boolean
+}
 
 // The exporter batches triangles by finish, preserving cadastral order inside each batch.
 export function removeSourceBuildings(model: THREE.Group, ...tiles: BlockTile[]) {
