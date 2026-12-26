@@ -6,4 +6,5 @@ export const streetBands = [
   ['repair-2-paseo', 'Paseo de Madrid'],
   ['repair-2-ronda', 'San Babilés and northern junction'],
   ['san-sebastian', 'San Sebasti\u00e1n'],
+  ['radio-peninsular-garden', 'Radio Peninsular garden'],
 ] as const

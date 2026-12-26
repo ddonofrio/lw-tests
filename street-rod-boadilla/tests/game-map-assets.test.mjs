@@ -253,9 +253,11 @@ test('production packs reconstruct every indexed file, including gzipped self-co
   }
   assert.ok(paths.has('map-details/corridors/san-sebastian-surfaces.json'))
   assert.ok(paths.has('map-details/corridors/san-sebastian-frontage.json'))
+  assert.ok(paths.has('map-details/corridors/radio-peninsular-garden-surfaces.json'))
+  assert.ok(paths.has('map-details/corridors/radio-peninsular-garden-frontage.json'))
   assert.ok(paths.has('tracks/track-2.json'))
   assert.ok(paths.has('buildings/0_-1.json'))
-  assert.equal(paths.size, 1143)
+  assert.equal(paths.size, 1145)
   assert.ok(paths.has('buildings/1_-1.json'))
   assert.ok(paths.has('tracks/index.json'))
   assert.ok(paths.has('tracks/track-1-v1-draft.json'))
