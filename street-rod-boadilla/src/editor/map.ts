@@ -11,6 +11,7 @@ import { applyCorridorSurfaceLayers, createCorridorSurfaceLayer, isCorridorTreeZ
 import { createTreeLayer, type PlantedTree } from './features.ts'
 import { createLocationLookup } from './location.ts'
 import { createRoadIndex, type Point, type ReadJson } from './roads.ts'
+import { createRoundaboutFountain } from './roundabout-fountain.ts'
 import { coversTree, lampColors, lampFootOf, readFurniture, readTrees, type GardenWall, type TileLamp, type TileTree } from './standing.ts'
 import { createStreetHighlight } from './street-highlight.ts'
 import { createTerrain, mapBounds, tileCoordinates, tileOrigin, tileSize } from './terrain.ts'
@@ -192,7 +193,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const highlight = createStreetHighlight(scene, corridor.surface)
   const rallyCar = showParkedCar ? parkedRallyCar(terrain.ground) : undefined
   if (rallyCar) scene.add(rallyCar)
-  scene.add(terrain.group, corridor.group, frontage, ...streetDetails)
+  const fountain = createRoundaboutFountain(terrain.ground)
+  scene.add(terrain.group, corridor.group, frontage, fountain.group, ...streetDetails)
   const width = mapBounds.max - mapBounds.min
   const center = (mapBounds.min + mapBounds.max) / 2
   const water = new THREE.Mesh(new THREE.PlaneGeometry(width, width), new THREE.MeshBasicMaterial({ map: waterImage }))
@@ -307,6 +309,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     if (disposed || signal.aborted) return
     const seconds = performance.now() / 1000
     for (const animate of fixtureAnimations) animate(seconds)
+    fountain.update(seconds, x, z)
     const [col, row] = tileCoordinates(x, z)
     const aboveGround = y - terrain.ground(x, z)
     fog.density = .00135 / Math.pow(1 + Math.max(0, aboveGround - 85) / 370, 1.15)
@@ -380,6 +383,7 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
     disposeModel(corridor.group)
     if (rallyCar) disposeModel(rallyCar)
     disposeModel(frontage)
+    disposeModel(fountain.group)
     for (const detail of streetDetails) disposeModel(detail)
     for (const surface of [water, ocean]) {
       surface.geometry.dispose()
