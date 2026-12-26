@@ -39,6 +39,7 @@ The geometry audit used baseline `664f233` on Windows with Node.js 26.7.0. It sa
 | [Mártires window planters](../notes/2026-12-26-track-2-martires-window-planters.md), `99d3c46` | The fixed left view at 1,439 m showed both groups beside the windows. The paired world comparison found 18 additional parapet colliders and 10 additional hedge pieces, with no differences in 77,129 sampled tyre materials and kerb lifts along the racing corridor. |
 | [Camino San Sebastián planting pockets](../notes/2026-12-26-track-2-san-sebastian-pockets.md), `aade2e3` | The fixed right view at 1,142 m showed two flower pockets with open lawn and clear door approaches. Tests checked the original physical finish, spacing and footway clearance; the recorded Lab and ghost results matched their Track 2 references. |
 | [Calvo Sotelo left sidewalk](../notes/2026-12-26-track-2-calvo-left-sidewalk.md), `42b16b0` | The isolated 360 m before/after pair matched the camera pose. Closer views at 368 and 375 m showed the fired-brick fronts returning around the planting ends without obscuring the 1.80 m pedestrian strip. Sampled conditions on the racing line were unchanged in the focused comparison. |
+| [Camino San Sebastián timber bench](../notes/2026-12-26-track-2-san-sebastian-bench.md), `458bd84` | Matched production pairs at 1,142 and 1,174 m showed the bench beyond the lamp, with one extra draw call in each right-facing view and no change in the left-facing views. The focused tests checked the visual apron, unchanged physical surface and single low obstacle set back from the footway. The recorded Lab and ghost runs retained the three car times. |
 
 ### Route and game verification
 
@@ -55,6 +56,8 @@ A browser debugger independently stepped through the compiled fountain update in
 2026-12-26 — Rechecked the fountain in a running Quick Race and consolidated the confirmed visual follow-ups. Recorded the San Sebastián timing regression and its corridor-specific correction separately from the full obstacle audit.
 
 2026-12-26 — Reviewed the three sidewalk treatments at their fixed poses and recorded their local tests. The Calvo Sotelo and Mártires furniture used solid corridor fixtures; the Camino San Sebastián pockets changed appearance only.
+
+2026-12-26 — Verified the separate Camino San Sebastián bench in matched captures and with focused clearance, obstacle and timing checks.
 
 ## Next step
 

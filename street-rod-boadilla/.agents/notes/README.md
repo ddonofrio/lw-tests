@@ -242,3 +242,4 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Set ochre planters by the Mártires windows](2026-12-26-track-2-martires-window-planters.md)
 - [Plant two low garden pockets along Camino San Sebastián](2026-12-26-track-2-san-sebastian-pockets.md)
 - [Warm the left sidewalk on Calvo Sotelo](2026-12-26-track-2-calvo-left-sidewalk.md)
+- [Seat the San Sebastián garden beside the footway](2026-12-26-track-2-san-sebastian-bench.md)
