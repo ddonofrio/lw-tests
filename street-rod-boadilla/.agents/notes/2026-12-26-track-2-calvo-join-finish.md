@@ -1,0 +1,5 @@
+# Closed small sidewalk gaps at the Calvo joins
+
+After the integrated paving and frontage passes, the street-height review still showed two small green cutouts in the Arco sidewalk and a strip next to the façade across the San Babilés exit. The [visual-only finish](../../src/editor/calvo-join-finish.ts) put matching warm stone beneath the authored sidewalk atlases at those spots. The ground heights, driving and collision inputs, source textures and corridor data files were unchanged.
+
+The m281 curb removal diagnostic showed the exported curb joining the next piece along Arco, so it was retained. The Vega fork was hidden from car height. The light ribbon across Arco and the remaining Vega–Ronda transition crossed the carriageway and were left as they were. The [focused test](../../tests/editor-calvo-join-finish.test.mjs) checked the covered sidewalk points and clearance from the authored carriageways. Matched driver-height, close oblique and plan captures were saved in `.tmp/calvo-join-review`.

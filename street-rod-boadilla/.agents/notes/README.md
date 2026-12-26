@@ -247,6 +247,7 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 - [Give Calvo Sotelo a distinct checkpoint frontage](2026-12-26-track-2-calvo-checkpoint-facades.md)
 - [Build a planted pocket at the first Track 2 checkpoint](2026-12-26-track-2-calvo-checkpoint-pocket.md)
 - [Correct the painted Calvo park water tints](2026-12-26-track-2-calvo-park-ground.md)
+- [Close small sidewalk gaps at the Calvo joins](2026-12-26-track-2-calvo-join-finish.md)
 - [Clean the Calvo Sotelo ground through the thresholds](2026-12-26-track-2-calvo-ground.md)
 - [Rebuild the Calvo Sotelo building envelopes](2026-12-26-track-2-calvo-building-envelopes.md)
 - [Refine Calvo Sotelo after the frontage review](2026-12-26-track-2-calvo-facade-review.md)

@@ -2,6 +2,7 @@ import { parkedRallyCar } from './parked-car.ts'
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { TrackData } from '../track.ts'
+import { calvoJoinFinish } from './calvo-join-finish.ts'
 import { createCascoDecoration } from './casco-decoration.ts'
 import { createCalvoBuildings } from './calvo-buildings.ts'
 import { streetBands } from './corridor-catalog.ts'
@@ -177,7 +178,8 @@ export async function loadMap(signal: AbortSignal, anisotropy: number, maxTextur
   const paintClearings = bands.flatMap(band => band.surfaces.oldPaintClear ?? [])
   const nacederoSurfaces = { ...corridorSurfaces, paint: remainingRoadPaint(corridorSurfaces.paint, paintClearings) }
   const streetSurface = createCorridorSurfaceLayer(nacederoSurfaces, corridorSurvey.bridge, [endX - startX, endZ - startZ], Math.min(8, anisotropy), maxTextureSize)
-  const surfaceLayers = [streetSurface, ...bands.map(band => band.layer)]
+  const joinFinish = createCorridorSurfaceLayer(calvoJoinFinish, undefined, [1, 0], Math.min(8, anisotropy), maxTextureSize)
+  const surfaceLayers = [streetSurface, joinFinish, ...bands.map(band => band.layer)]
   const terrain = createTerrain(elevations, catalog.terrain, groundImage, corridorSurvey.bridge, surfaceLayers)
   const kerbs: Kerb[] = [], barriers: Barrier[] = [], footprints: Footprint[] = [], fixtures: Fixture[] = []
   const corridor = createCorridorMesh(corridorSurvey, terrain.ground, nacederoSurfaces, streetSurface,
