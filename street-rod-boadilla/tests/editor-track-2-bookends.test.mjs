@@ -59,6 +59,17 @@ test('the Paseo overlook has two low stone seats with an open view between them'
   }
 })
 
+test('the nearest finish beds form compact planting pockets on both sides of the crossing', () => {
+  for (const anchor of [[686.5, -263.9], [702.4, -267.3]]) {
+    const pair = (martires.flowerBeds ?? []).filter(({ point }) => near(point, anchor, 1.65))
+    assert.equal(pair.length, 2, `expected two lobes in the planting pocket at ${anchor}`)
+    const [a, b] = pair
+    const [dx, dz] = a.point.map((value, i) => value - b.point[i])
+    assert.ok((dx / (a.radii[0] + b.radii[0])) ** 2 + (dz / (a.radii[1] + b.radii[1])) ** 2 < 1,
+      `the finish blooms should read as one planted pocket at ${anchor}`)
+  }
+})
+
 test('the warm frontage and soft ground finishes frame the drive outside the shared lane', () => {
   const front = (data, id) => data.fronts.find(building => building.id === id)
   for (const [data, id] of [
