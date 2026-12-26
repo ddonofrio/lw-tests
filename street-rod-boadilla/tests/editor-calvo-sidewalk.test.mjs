@@ -36,15 +36,19 @@ test('Calvo Sotelo has a continuous warm border on the left sidewalk only', asyn
 })
 
 test('fired-clay planter fronts and planting have collision while the sidewalk stays open', async () => {
-  assert.equal(surfaces.brickWalls?.length, 2, 'two ceramic planter fronts are missing')
-  assert.equal(surfaces.hedges?.length, 2, 'two planted recesses are missing')
-  assert.ok(surfaces.brickWalls.every(run => run.length === 4), 'the clay fronts must wrap both planter ends')
-  const baseline = { ...surfaces, brickWalls: [], hedges: [], appearance: undefined }
+  const isExit = run => run[0][0] < 604 && run[0][1] > 0
+  const fronts = surfaces.brickWalls?.filter(isExit)
+  const hedges = surfaces.hedges?.filter(isExit)
+  assert.equal(fronts?.length, 2, 'two ceramic planter fronts are missing')
+  assert.equal(hedges?.length, 2, 'two planted recesses are missing')
+  assert.ok(fronts.every(run => run.length === 4), 'the clay fronts must wrap both planter ends')
+  const baseline = { ...surfaces, brickWalls: surfaces.brickWalls.filter(run => !isExit(run)),
+    hedges: surfaces.hedges.filter(run => !isExit(run)), appearance: undefined }
   const beforeFiles = { ...diskFiles, json: file => file === path ? Promise.resolve(baseline) : diskFiles.json(file) }
   const [after, before] = await Promise.all([createWorld(diskFiles, 'track-2'), createWorld(beforeFiles, 'track-2')])
   const obstacles = listObstacles(after)
   const samePosition = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < .001
-  const fixtures = [['parapet', surfaces.brickWalls], ['hedge', surfaces.hedges]].flatMap(([kind, rows]) =>
+  const fixtures = [['parapet', fronts], ['hedge', hedges]].flatMap(([kind, rows]) =>
     rows.map(run => {
       const start = run[0], end = run.at(-1)
       const first = obstacles.find(({ kind: candidate, ax, az }) => candidate === kind && samePosition([ax, az], start))
