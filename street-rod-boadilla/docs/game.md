@@ -2,7 +2,7 @@
 
 On the first visit, enter a nickname of up to 16 characters and a plate of up to 10 on the driver's license. The plate accepts spaces, punctuation and emoji. It stays on all three cars in their parking bays, during the race and on the way home. Your browser remembers the license. The server keeps separate records for each track. Other players see your nickname, plate and marks. Clearing site data loses your link to the license.
 
-Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. The standings and the WARM UP, QUICK RACE and MULTIPLAYER buttons appear as soon as the game is ready and you have a license. The camera moves around the last car you chose behind them. The [game serving guide](game-serving.md) covers the separate game build and map cache.
+Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. Once you have a license, choose **ARCADE MODE** to open the standings and the WARM UP, QUICK RACE and MULTIPLAYER buttons. The camera moves around the last car you chose behind them. Press Escape here to return to the main menu. **STORY MODE** and **OPTIONS** are disabled. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
 Choose **WARM UP** for the same track selection, garage, start and automatic return as Quick Race. Time shows infinity. Follow the route through every checkpoint at your own pace. The lap clock and splits are for reference only. Warm Up leaves scores, records and Lab calibration untouched.
 

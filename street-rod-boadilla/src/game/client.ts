@@ -6,12 +6,14 @@ import { garagePicker } from './garage-picker.ts'
 import { carPhysics } from './car-physics.ts'
 import './driver-license.css'
 import { showDriverLicense } from './driver-license.ts'
+import { createModeSelect } from './mode-select.ts'
 import { sharedPlayer } from './player.ts'
 import { captureLap, unlimitedCalibration } from './dev/capture-lap.ts'
 import { setCarRegistration } from '../car-registration.ts'
 import './race-hud.css'
 import './score-show.css'
 import './score-menu.css'
+import './mode-select.css'
 import './multiplayer-menu.css'
 import { createMultiplayerMenu } from './multiplayer-menu.ts'
 import { drivingPose, gridArrival, pulloutSeconds, raceConnection, type Party, type RoomState } from './multiplayer.ts'
@@ -219,17 +221,16 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       if (key !== 'music') sound.setVolume(volumes.master * volumes.effects)
       if (key !== 'effects') music.setVolume(volumes.master * volumes.music)
     }
-    let optionsReturnToLab = false
-    let optionsReturnModesHidden = true
-    let optionsReturnTracksHidden = true
-    function showOptions(section = 'sound', fromLab = false) {
+    const modeSelect = createModeSelect(root, active, () => showModes(true))
+    let optionsOrigin: 'main' | 'arcade' | 'tracks' | 'canvas'
+    function showOptions(section = 'sound') {
       closeRadio()
       if (options.hidden) {
-        optionsReturnToLab = fromLab
-        optionsReturnModesHidden = Boolean(modes.hidden)
-        optionsReturnTracksHidden = Boolean(tracks.hidden)
+        optionsOrigin = modeSelect.visible ? 'main' : !modes.hidden ? 'arcade' : !tracks.hidden ? 'tracks' : 'canvas'
+        modeSelect.hide()
+        modes.hidden = true
+        tracks.hidden = true
       }
-      modes.hidden = true
       options.hidden = false
       for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
         const selected = tab.dataset.section === section
@@ -240,21 +241,21 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     }
     function closeOptions() {
       options.hidden = true
-      if (!optionsReturnToLab) {
-        showModes(true)
-        return
-      }
-      modes.hidden = optionsReturnModesHidden
-      tracks.hidden = optionsReturnTracksHidden
-      if (!modes.hidden) compete.focus({ preventScroll: true })
-      else if (!tracks.hidden) template.focus({ preventScroll: true })
-      else canvas.focus({ preventScroll: true })
+      if (optionsOrigin === 'main') modeSelect.show()
+      else if (optionsOrigin === 'arcade') {
+        modes.hidden = false
+        showTrackScores(browsing)
+        compete.focus({ preventScroll: true })
+      } else if (optionsOrigin === 'tracks') {
+        tracks.hidden = false
+        trackButton.focus({ preventScroll: true })
+      } else canvas.focus({ preventScroll: true })
     }
     options.querySelector<HTMLButtonElement>('.srb-game-options-back')!.addEventListener('click', () => {
       closeOptions()
     }, { signal: active })
     for (const tab of options.querySelectorAll<HTMLButtonElement>('[data-section]')) {
-      tab.addEventListener('click', () => showOptions(tab.dataset.section, optionsReturnToLab), { signal: active })
+      tab.addEventListener('click', () => showOptions(tab.dataset.section), { signal: active })
     }
     for (const slider of options.querySelectorAll<HTMLInputElement>('[data-volume]')) {
       slider.addEventListener('input', () => updateVolume(slider), { signal: active })
@@ -371,12 +372,12 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     modes.querySelector('.srb-score-menu')!.prepend(boardSwitcher)
     let browsing = entry
     async function refreshStandings(chosen: Catalogue['tracks'][number]) {
-      if (await player.sync(chosen.id) && !active.aborted && phase === 'menu' && browsing === chosen) {
+      if (await player.sync(chosen.id) && !active.aborted && !modes.hidden && browsing === chosen) {
         showStandings(player.menu(chosen.id, chosen.race.seconds))
       }
     }
     const refresh = window.setInterval(() => {
-      if (phase === 'menu' && !document.hidden && player.profile) void refreshStandings(browsing)
+      if (!modes.hidden && !document.hidden && player.profile) void refreshStandings(browsing)
     }, 10000)
     active.addEventListener('abort', () => clearInterval(refresh), { once: true })
     function showTrackScores(chosen: Catalogue['tracks'][number]) {
@@ -664,8 +665,8 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       warmup = false
       tracks.hidden = true
       options.hidden = true
-      showTrackScores(entry)
       modes.hidden = false
+      showTrackScores(entry)
       if (focus) compete.focus({ preventScroll: true })
     }
 
@@ -737,8 +738,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
       escape: () => {
         if (!options.hidden) {
           closeOptions()
-        }
-        else if (phase === 'garage') {
+        } else if (phase === 'menu' && !modes.hidden) {
+          modes.hidden = true
+          modeSelect.show()
+        } else if (phase === 'garage') {
           picker.close()
           phase = 'track'
           tracks.hidden = false
@@ -1269,7 +1272,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function render() {
       frame = requestAnimationFrame(render)
-      if (document.hidden || contextLost || (blurred && !online)) {
+      if (modeSelect.visible || document.hidden || contextLost || (blurred && !online)) {
         previous = undefined
         return
       }
@@ -1719,7 +1722,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
         },
         repair,
         boom: effects.boom,
-        openOptions: () => showOptions('sound', true),
+        openOptions: () => showOptions(),
         aiDrive(on) {
           ai.enable(on)
           manual = !on
@@ -1752,10 +1755,10 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
     draw()
     ready = true
     if (phase !== 'photo') {
-      if (player.profile) showModes(true)
+      if (player.profile) modeSelect.show()
       else showDriverLicense(root, active, (nickname, plate) => {
         personalizeCar(player.register(nickname, plate).plate)
-        showModes(true)
+        modeSelect.show()
       })
     }
     frame = requestAnimationFrame(render)

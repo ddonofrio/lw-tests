@@ -31,11 +31,13 @@ test('Warm Up precedes Quick Race and both open the same track selector', async 
   assert.equal(lock[1].replace(/<[^>]*>/g, '').trim(), '')
 })
 
-test('returning drivers and newly registered drivers reach the standings without the intro or a canvas click', async () => {
+test('returning drivers and newly registered drivers reach the mode select without the intro or a canvas click', async () => {
   const client = await source('client.ts')
   assert.doesNotMatch(client, /introOrbit|introTimer|canvas\.addEventListener\('click'/)
-  assert.match(client, /if \(player\.profile\) showModes\(true\)/)
-  assert.match(client, /personalizeCar\(player\.register\(nickname, plate\)\.plate\)\s+showModes\(true\)/)
+  assert.match(client, /if \(player\.profile\) modeSelect\.show\(\)/)
+  assert.match(client, /personalizeCar\(player\.register\(nickname, plate\)\.plate\)\s+modeSelect\.show\(\)/)
+  assert.match(client, /createModeSelect\(root, active, \(\) => showModes\(true\)\)/)
+  assert.match(client, /else if \(phase === 'menu' && !modes\.hidden\) \{\s*modes\.hidden = true\s*modeSelect\.show\(\)/)
 })
 
 test('the starting view has no written driving instructions', async () => {

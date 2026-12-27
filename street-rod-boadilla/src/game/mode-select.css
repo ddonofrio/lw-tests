@@ -1,0 +1,27 @@
+.srb-mode-select {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-content: center;
+  gap: min(3.5dvh, 2.4rem);
+  background: #0b292c url('../../game/loading.png') center / contain no-repeat;
+  animation: srb-game-enter .24s ease-out both;
+}
+
+.srb-game .srb-mode-select button {
+  width: 12em;
+  padding: .24em .55em .29em;
+  font-size: min(6vw, 10dvh, 5rem);
+  white-space: nowrap;
+}
+
+.srb-game .srb-mode-select button:disabled {
+  cursor: default;
+  filter: saturate(.25) brightness(.78);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .srb-mode-select { animation: none; }
+  .srb-game .srb-mode-select button { transition: none; }
+}
