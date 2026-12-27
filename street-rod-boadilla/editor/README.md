@@ -1,5 +1,7 @@
 # Saved editor selections
 
+Save from the computer running the editor. Both localhost and the computer’s own network address work when Vite listens on that interface.
+
 The [creation viewport](../docs/editor.md) saves each named street selection as one JSON file in `editor/selections/`. Open the editor using `npm run dev` or `npm run preview` to save files into the local project. The directory is created with the first save.
 
 Look up a saved selection by its `name`. Each record contains `kind`, `streetNames` and `sections`. Each section gives its source tile, road and segment indexes, road type, width in metres and the coordinates of both endpoints. Coordinates are `[x, z]` in the same metre grid as the [map assets](../public/README.md). The endpoints let a reader inspect the selection independently of the current render.

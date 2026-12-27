@@ -19,6 +19,7 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 | ID | Question | Status | Scope |
 | --- | --- | --- | --- |
 | [EDIT-01](edit-01.md) | Which Minecraft Creative controls suit the creation viewport? | Confirmed | Desktop editor |
+| [EDIT-02](edit-02.md) | Why did the local editor reject a selected street through its own network address? | Confirmed | Selection saving |
 | [MAP-01](map-01.md) | Where does the marked Avenida de España route cross the Nacedero? | Confirmed | Easy Track 1 First part |
 | [MAP-02](map-02.md) | What road geometry and markings does the M-513 section of Track 1 need? | Confirmed | Flag Roundabout to the palace approach |
 | [MAP-03](map-03.md) | Which road and frontage changes does the historic-center selection need? | Confirmed | repair-2 |

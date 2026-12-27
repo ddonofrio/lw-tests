@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Save selections through the editor machine’s network address](2026-12-27-editor-local-save.md)
+
 - [Lower and animate the main menu buttons](2026-12-27-menu-motion.md)
 
 - [Use Golden Hour on the main menu and group game assets](2026-12-27-menu-assets.md)

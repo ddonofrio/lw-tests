@@ -24,6 +24,8 @@ The square minimap opens in the lower-left corner at a fixed 5× zoom. It shows 
 
 ## Select and save streets
 
+Open the editor on the same computer that runs Vite. Use the editor URL printed by `npm run dev`, normally on port 5173. If you start it with `npm run dev -- --host`, you can also use its network URL on that computer.
+
 Turn on **Selection mode** in the **Esc** controls, then capture the mouse. Aim the center dot at a street and left-click to select it. Left-click farther along to add the connected sections between the last selection and the new point, including across street name and chunk boundaries. The editor follows the same street when a continuous route exists there. It otherwise follows the shortest connected route it finds. Left-click a disconnected street to add that section on its own or a highlighted section to remove it. Clicking away from the roads keeps the current selection. Selection mode starts off each time the editor loads.
 
 Press **Esc**, enter a name and choose **Save**. The editor saves a [JSON record](../editor/README.md) in the project. **Clear** removes the current highlight and lets you start a new selection. The save operation preserves any existing record with that name.

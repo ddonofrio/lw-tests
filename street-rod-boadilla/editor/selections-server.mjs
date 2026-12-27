@@ -84,6 +84,19 @@ async function readRequest(request) {
   }
 }
 
+function localSave({ socket, headers }) {
+  // Browsing through this machine's network address puts it on both ends of the socket.
+  const remote = socket.remoteAddress?.replace(/^::ffff:/i, '')
+  const local = socket.localAddress?.replace(/^::ffff:/i, '')
+  const loopback = remote === '127.0.0.1' || remote === '::1'
+  if (!remote || (!loopback && remote !== local)) return false
+  const site = headers['sec-fetch-site']
+  if (site && site !== 'same-origin') return false
+  if (headers.origin === undefined) return loopback
+  const scheme = socket.encrypted ? 'https' : 'http'
+  return Boolean(headers.host) && headers.origin === `${scheme}://${headers.host}`
+}
+
 export function editorSelections() {
   function install(server) {
     const base = server.config.base === './' ? '/' : server.config.base
@@ -91,12 +104,7 @@ export function editorSelections() {
       if (request.method !== 'POST') return next()
       response.setHeader('Content-Type', 'application/json; charset=utf-8')
       try {
-        const remote = request.socket.remoteAddress
-        if (remote !== '::1' && remote !== '127.0.0.1' && remote !== '::ffff:127.0.0.1') {
-          throw new RequestError(403, 'Use the local editor to save selections.')
-        }
-        const origin = request.headers.origin
-        if (origin && URL.parse(origin)?.host !== request.headers.host) throw new RequestError(403, 'Use the local editor to save selections.')
+        if (!localSave(request)) throw new RequestError(403, 'Use the local editor to save selections.')
         const saved = await saveStreetSelection(server.config.root, await readRequest(request))
         response.statusCode = 201
         response.end(JSON.stringify({ filename: saved.filename }))
