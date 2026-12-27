@@ -5,7 +5,7 @@
   display: grid;
   place-content: center;
   gap: min(3.5dvh, 2.4rem);
-  background: #0b292c url('../../game/loading.png') center / contain no-repeat;
+  background: #0b292c url('../../game/assets/images/boadilla-drive-at-golden-hour.png') center / contain no-repeat;
   animation: srb-game-enter .24s ease-out both;
 }
 

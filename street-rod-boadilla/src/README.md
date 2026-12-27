@@ -4,7 +4,7 @@
 
 The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), which downloads the map and mounts the [driving client](game/client.ts).
 
-The [main menu](game/mode-select.ts) opens after registration or loading a saved license. Arcade opens the [standings](game/score-menu.ts) and race choices. Story and Options are disabled.
+The [main menu](game/mode-select.ts) uses the [Golden Hour artwork](../game/assets/images/boadilla-drive-at-golden-hour.png) and opens after registration or loading a saved license. Arcade opens the [standings](game/score-menu.ts) and race choices. Story and Options are disabled.
 
 The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [Rally Hatch](rally-car.ts), [Torino](torino.ts) and [Mini Cooper](mini.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
 
@@ -20,7 +20,7 @@ The HUD derives the live sector and frozen sector durations from the local race 
 
 The [local timing client](game/dev/capture-lap.ts) checks for an [unlimited calibration](../docs/game-serving.md#capture-one-calibration-lap) at track selection. The lap clock and checkpoint times still run and practice finishes show the daily tables without updating records.
 
-The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). The [race HUD](game/race-hud.ts) shows the [piston supplied by the maintainer](game/angry-broken-piston.png) once the failure starts. The [powertrain](game/dynamics.ts) preserves the cause through delayed shutdowns. See the [acceleration measurements](../.agents/investigations/shift-01.md).
+The [shift judge](game/shift-grade.ts) records the first clutch tick and grades accepted manual shifts. The popup shares the gate position in [client styles](game/client.css). The [race HUD](game/race-hud.ts) shows the [piston supplied by the maintainer](../game/assets/images/angry-broken-piston.png) once the failure starts. The [powertrain](game/dynamics.ts) preserves the cause through delayed shutdowns. See the [acceleration measurements](../.agents/investigations/shift-01.md).
 
 The [pullout hints](game/pedal-hints.ts) pair the controls with [animated pedals and a radio dial](game/pedal-hints.css). The [race HUD](game/race-hud.ts) shows the [cassette radio](game/car-radio.css) below the map on demand. Its dial follows the music level and its keys respond to radio commands. After the finish the [return drive](game/home-drive.ts) follows the road back to the original bay.
 

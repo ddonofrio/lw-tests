@@ -333,7 +333,7 @@ export function createRaceHud(root: HTMLElement, track: Track) {
   const piston = html('img', 'broken-piston')
   piston.decoding = 'async'
   piston.alt = ''
-  piston.src = new URL('./angry-broken-piston.png', import.meta.url).href
+  piston.src = new URL('../../game/assets/images/angry-broken-piston.png', import.meta.url).href
 
   const mapArea = html('div', 'map-area')
   const radio = createRadioHud()

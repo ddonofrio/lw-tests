@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Use Golden Hour on the main menu and group game assets](2026-12-27-menu-assets.md)
+
 - [Add the main menu before Arcade](2026-12-26-mode-select.md)
 
 - [Fit a cassette radio below the minimap](2026-12-26-cassette-radio.md)

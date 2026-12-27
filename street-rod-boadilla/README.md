@@ -29,6 +29,7 @@ Choose **MULTIPLAYER** to join or host a race with two to six drivers. For a sol
 
 - [Source](src/README.md) explains the browser entry point.
 - [Saved selections](editor/README.md) explains where the editor writes named streets and how to read their geometry.
+- [Game assets](game/assets/) contains [images](game/assets/images/) and [audio](game/assets/audio/) bundled by Vite.
 - [Map assets and attribution](public/README.md) lists the world layers and their sources.
 - [Documentation](docs/README.md) holds current guides and architecture decisions.
 - [Tools](tools/README.md) lists the sector trainer, network experiments and track preview generator.

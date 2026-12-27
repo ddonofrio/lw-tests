@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict'
+import { access, readFile } from 'node:fs/promises'
 import test from 'node:test'
 import { createModeSelect } from '../src/game/mode-select.ts'
+
+test('the menu fits the complete Golden Hour image and keeps the original loading art separate', async () => {
+  const styles = new URL('../src/game/mode-select.css', import.meta.url)
+  const css = await readFile(styles, 'utf8')
+  const menu = css.match(/\.srb-mode-select\s*\{([^}]+)\}/)[1]
+  const image = menu.match(/url\(['"]?([^'")]+)['"]?\)/)[1]
+  assert.match(image, /\/assets\/images\/boadilla-drive-at-golden-hour\.png$/)
+  assert.match(menu, /\bcontain\b/)
+  assert.doesNotMatch(menu, /\b(?:scale|transform|zoom)\s*:/)
+  await access(new URL(image, styles))
+  const entry = new URL('../game/index.html', import.meta.url)
+  const html = await readFile(entry, 'utf8')
+  assert.match(html, /class="loading-image" src="\.\/assets\/images\/loading\.png"/)
+  await access(new URL('./assets/images/loading.png', entry))
+})
 
 function mount(t) {
   const life = new AbortController()

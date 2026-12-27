@@ -108,8 +108,8 @@ const orbitHeight = 1.65
 const chaseRadius = 6.15
 const chaseHeight = 2.6
 const raceMusicUrls = [
-  new URL('./magical-sound-shower-cover.mp3', import.meta.url).href,
-  new URL('./bad-times-cover.mp3', import.meta.url).href,
+  new URL('../../game/assets/audio/magical-sound-shower-cover.mp3', import.meta.url).href,
+  new URL('../../game/assets/audio/bad-times-cover.mp3', import.meta.url).href,
 ] as const
 const radioTitles = ['Magical Sound Shower', 'Bad Times', null] as const
 
