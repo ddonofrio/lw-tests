@@ -68,9 +68,9 @@ Press **Q** during the pullout or race to open or close the radio below the mini
 
 The first run without a remembered song starts with a random choice between the *Magical Sound Shower* cover and *Bad Times* by Imael Angel, covered by Саша Квашеная. Later runs, including retries and multiplayer, start with the song that differs from the most recent selection. Selecting a song updates what the radio remembers; **Radio Off** preserves the last song. The browser remembers that selection across reloads when local storage is available.
 
-The selection carries from the pullout into the race. Each newly selected song starts from the beginning and loops. It resumes from the same position after a pause and stops on return to the menu.
+The selection carries from the pullout into the race. *Magical Sound Shower* starts and loops from the beginning. *Bad Times* starts and loops at 0:20. Both resume from the same position after a pause and stop on return to the menu.
 
-The two songs are matched for loudness. The radio gently lifts the quieter opening and ending of *Bad Times* and keeps the dynamics within each section. The radio uses the **Music** slider level in **Sound** options and respects the **General** level. **Sound effects** controls the engine separately.
+The radio gives *Bad Times* a 10% boost over its matched level and gently lifts the quieter ending. The radio uses the **Music** slider level in **Sound** options and respects the **General** level. **Sound effects** controls the engine separately.
 
 ## Starting and racing
 

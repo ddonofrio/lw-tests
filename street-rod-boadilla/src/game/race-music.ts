@@ -1,8 +1,9 @@
 const magicalSoundShowerLevel = .18
-// Playback seconds and gains matched to the original cover's -28.2 LUFS at full volume.
+const badTimesStart = 20
+const badTimesBoost = 1.1
+// Source seconds and base gains. The cue falls one second before the opening fade ends.
 const badTimesEnvelope = [
-  [0, .65], [8, .65], [11, .85], [18, .85],
-  [21, .418], [122, .418], [126, .62],
+  [badTimesStart, .562], [21, .418], [122, .418], [126, .62],
 ] as const
 const envelopeSmoothing = .12
 const nextStation = [1, 2, 0] as const
@@ -52,8 +53,13 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
     if (audio) return audio
     try {
       const track = new Audio(url)
-      track.loop = true
+      track.loop = station === 0
       if (station === 1) {
+        track.currentTime = badTimesStart
+        track.onended = () => {
+          track.currentTime = badTimesStart
+          play(playingContext)
+        }
         track.ontimeupdate = () => {
           if (!track.paused) updateGain(true)
         }
@@ -74,6 +80,7 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
     source?.disconnect()
     gain?.disconnect()
     if (audio) {
+      audio.onended = null
       audio.ontimeupdate = null
       audio.removeAttribute('src')
       audio.load()
@@ -89,7 +96,7 @@ export function raceMusic(urls: readonly [string, string], signal: AbortSignal, 
 
   function updateGain(smooth = false) {
     if (!gain || !audio) return
-    const level = (station === 1 ? badTimesLevel(audio.currentTime) : magicalSoundShowerLevel) * volume
+    const level = (station === 1 ? badTimesLevel(audio.currentTime) * badTimesBoost : magicalSoundShowerLevel) * volume
     if (smooth) gain.gain.setTargetAtTime(level, gain.context.currentTime, envelopeSmoothing)
     else setGain(level)
   }
