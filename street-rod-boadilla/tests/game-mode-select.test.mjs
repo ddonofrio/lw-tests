@@ -25,6 +25,7 @@ function mount(t) {
     return Object.assign(new EventTarget(), {
       tag, ownerDocument: document, dataset: {}, children: [],
       append(...nodes) { this.children.push(...nodes) },
+      getAnimations() { return [] },
       setAttribute() {},
       focus() { document.activeElement = this },
       click() { if (!this.disabled) this.dispatchEvent(new Event('click')) },
@@ -74,5 +75,34 @@ test('aborting removes the menu and disconnects Arcade', t => {
   life.abort()
   assert.ok(root.children[0].removed)
   buttons[0].click()
+  assert.equal(openArcade.mock.callCount(), 0)
+})
+
+test('one exit animation hands off to Arcade once, even with repeated clicks', async t => {
+  const { screen, root, buttons: [arcade], openArcade } = mount(t)
+  const exit = Promise.withResolvers()
+  root.children[0].getAnimations = () => [{ finished: exit.promise }]
+  screen.show()
+  assert.equal(screen.coversScene, true)
+  arcade.click()
+  assert.equal(screen.coversScene, false)
+  arcade.click()
+  assert.equal(openArcade.mock.callCount(), 0)
+  assert.equal(screen.visible, true)
+  exit.resolve()
+  await exit.promise
+  assert.equal(openArcade.mock.callCount(), 1)
+  assert.equal(screen.visible, false)
+})
+
+test('teardown during the exit animation cancels the handoff', async t => {
+  const { screen, root, buttons: [arcade], life, openArcade } = mount(t)
+  const exit = Promise.withResolvers()
+  root.children[0].getAnimations = () => [{ finished: exit.promise }]
+  screen.show()
+  arcade.click()
+  life.abort()
+  exit.resolve()
+  await exit.promise
   assert.equal(openArcade.mock.callCount(), 0)
 })

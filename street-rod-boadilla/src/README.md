@@ -4,7 +4,7 @@
 
 The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), which downloads the map and mounts the [driving client](game/client.ts).
 
-The [main menu](game/mode-select.ts) uses the [Golden Hour artwork](../game/assets/images/boadilla-drive-at-golden-hour.png) and opens after registration or loading a saved license. Arcade opens the [standings](game/score-menu.ts) and race choices. Story and Options are disabled.
+The [main menu](game/mode-select.ts) opens after registration or loading a saved license. Its [styles](game/mode-select.css) position the buttons beside the car in the [Golden Hour artwork](../game/assets/images/boadilla-drive-at-golden-hour.png) and animate their arrival and departure. Arcade opens the [standings](game/score-menu.ts) and race choices. Story and Options are disabled.
 
 The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [Rally Hatch](rally-car.ts), [Torino](torino.ts) and [Mini Cooper](mini.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
 

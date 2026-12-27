@@ -17,19 +17,34 @@ export function createModeSelect(root: HTMLElement, signal: AbortSignal, openArc
   const arcade = button('arcade', 'ARCADE MODE')
   button('story', 'STORY MODE').disabled = true
   button('options', 'OPTIONS').disabled = true
-  arcade.addEventListener('click', () => {
+
+  function hide() {
     menu.hidden = true
+    delete menu.dataset.leaving
+  }
+  function enterArcade() {
+    if (signal.aborted || !menu.dataset.leaving) return
+    hide()
     openArcade()
+  }
+  arcade.addEventListener('click', () => {
+    if (menu.hidden || menu.dataset.leaving) return
+    menu.dataset.leaving = 'true'
+    // Reduced motion skips the exit. A preference change mid-animation can cancel it.
+    const [exit] = menu.getAnimations()
+    if (exit) void exit.finished.then(enterArcade, enterArcade)
+    else enterArcade()
   }, { signal })
   root.append(menu)
   signal.addEventListener('abort', () => menu.remove(), { once: true })
 
   return {
     get visible() { return !menu.hidden },
+    get coversScene() { return !menu.hidden && !menu.dataset.leaving },
     show() {
       menu.hidden = false
       arcade.focus({ preventScroll: true })
     },
-    hide() { menu.hidden = true },
+    hide,
   }
 }

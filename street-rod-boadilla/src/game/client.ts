@@ -1272,7 +1272,7 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
 
     function render() {
       frame = requestAnimationFrame(render)
-      if (modeSelect.visible || document.hidden || contextLost || (blurred && !online)) {
+      if (modeSelect.coversScene || document.hidden || contextLost || (blurred && !online)) {
         previous = undefined
         return
       }
