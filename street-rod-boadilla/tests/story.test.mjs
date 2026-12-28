@@ -61,9 +61,15 @@ test('shoes have distinct floor sounds with a quiet tail and headroom for two wa
   const indoors = shoe(48000, true, 1)
   const outdoors = shoe(48000, false, 1)
   assert.notDeepEqual(indoors, outdoors)
+  const roughness = step =>
+    Math.sqrt(step.slice(1).reduce((sum, sample, index) => sum + (sample - step[index]) ** 2, 0) / (step.length - 1))
+  assert.ok(roughness(outdoors) > roughness(indoors) * 1.5, 'outside steps should have a rougher attack')
   for (const step of [indoors, outdoors, shoe(44100, true, 4)]) {
     assert.ok(step.some(x => Math.abs(x) > 0.08))
-    assert.ok(step.every(x => Math.abs(x) < 0.5))
+    assert.ok(
+      step.every(x => Math.abs(x) < 0.16),
+      'footstep peaks should be at most half the former level',
+    )
     assert.ok(step.slice(-200).every(x => Math.abs(x) < 0.002))
   }
 })

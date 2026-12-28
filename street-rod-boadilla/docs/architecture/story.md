@@ -16,7 +16,7 @@ The [doorway](../../src/game/story/doorway.ts) uses one render target. During th
 
 The chapter gives spoken passages 15% more time, including their accompanying gestures. Line breaks separate thoughts. The [dialogue panel](../../src/game/story/dialogue.css) and responses fit in 60% of the viewport width.
 
-[Footsteps](../../src/game/story/sound.ts) follow the walking cycle, with a short reflection indoors. The [crowd recording](../../game/assets/audio/freetimhortons-18701.mp3) contains the first 48 seconds of the maintainer's `freesound_community-freetimhortons-18701.mp3`. It loops through the fuel choices and fades over the eight seconds from the doorway to Rulo's greeting. Master and effects volume apply to both sounds.
+[Footsteps](../../src/game/story/sound.ts) follow the walking cycle at 40% of their previous level. Indoor steps have a short reflection; outdoor steps use a rougher, noisier attack. The [crowd recording](../../game/assets/audio/freetimhortons-18701.mp3) contains the first 48 seconds of the maintainer's `freesound_community-freetimhortons-18701.mp3`. It loops through the fuel choices and fades over the eight seconds from the doorway to Rulo's greeting. Master and effects volume apply to both sounds.
 
 ## Start and return
 

@@ -24,7 +24,8 @@ export function shoe(rate: number, indoor: boolean, seed: number) {
     const tap = Math.min(1, t * 800) * Math.exp(-t * 38)
     const sole = Math.min(1, toe * 250) * Math.exp(-toe * 28)
     const body = Math.sin(2 * Math.PI * (pitch * t + 1.5 * (1 - Math.exp(-45 * t))))
-    samples[i] = (body * 0.11 + floor * 0.9 + grain * 0.14) * tap + (grain * 0.26 + floor * 0.52 + noise * (indoor ? 0.013 : 0.04)) * sole
+    samples[i] =
+      0.4 * ((body * 0.11 + floor * 0.9 + grain * 0.14) * tap + (grain * 0.26 + floor * 0.52 + noise * (indoor ? 0.013 : 0.1)) * sole)
     if (indoor && i > rate * 0.043) samples[i] += 0.18 * samples[i - Math.round(rate * 0.043)]
   }
   return samples
