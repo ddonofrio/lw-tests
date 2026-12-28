@@ -175,6 +175,7 @@ export function observeFinish(game: ArcadeSession) {
 }
 
 export function observeCar(game: ArcadeSession) {
+  game.story?.observe()
   game.exhaust.observe(game.drive, tickSeconds)
   game.effects.observe(game.drive)
   game.crashes.observe(game.drive)
@@ -250,6 +251,7 @@ export function finishDrive(game: ArcadeSession, seconds: number, shaking: numbe
   if (!game.story && action === 'report') game.showReport()
   if (!game.story && action === 'reset') game.returnToMenu()
   if (action === 'home') {
+    game.story?.arrive(game.race.result!)
     game.home = automaticParking(game.track, game.entry.id, game.drive, game.parked, game.race.result!)
     game.setPace(1)
     game.phase = 'home'

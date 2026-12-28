@@ -1,6 +1,6 @@
 # Architecture
 
-[The First Chance](story.md) covers Story scenes, the university doorway and sound, dialogue skips and choices, the borrowed car, early starts and the Palace lap.
+[The First Chance](story.md) covers Story scenes, the university doorway and sound, dialogue skips and choices, the borrowed car, early starts, the Palace lap and [Rulo's inspection and retries](story.md#returning-the-hatch).
 
 [Escape menus](escape-menus.md) covers shared button styles, the input map, contextual actions, campaign activation, recovery and multiplayer restart votes with AI drivers.
 

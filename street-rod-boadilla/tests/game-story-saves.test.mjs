@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
-import { createHash } from 'node:crypto'
+import { createMotion } from '../src/game/dynamics.ts'
+import { drop } from '../src/game/damage.ts'
+import { Chapter, lapRecord, newCampaign } from '../src/game/story/chapter.ts'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,7 +15,9 @@ const second = { id: '1587965143-2656770703-3780739952-10', nickname: 'Rulo', pl
 const save = {
   savedAt: 1,
   state: {
-    profile: first.id,
+    ...newCampaign(first.id),
+    funding: 'first',
+    answer: 'careful',
     resumeBeat: 'drive',
     car: { model: 'hatch', owner: 'Rulo', plate: 'RULO-001' },
     cashChange: -20,
@@ -22,10 +26,9 @@ const save = {
   },
 }
 
-async function setup(t, legacy = false) {
+async function setup(t) {
   const folder = await mkdtemp(join(tmpdir(), 'srb-story-'))
   const path = join(folder, 'game.sqlite')
-  if (legacy) seedLegacy(path)
   let service = storySaveService(path)
   t.after(async () => {
     service.close()
@@ -70,34 +73,6 @@ async function setup(t, legacy = false) {
   }
 }
 
-function seedLegacy(path) {
-  const db = new DatabaseSync(path)
-  db.exec(`CREATE TABLE story_saves (
-    profile_hash TEXT PRIMARY KEY, save_json TEXT NOT NULL, revision INTEGER NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-  )`)
-  db.prepare("INSERT INTO story_saves VALUES(?,?,7,'2026-12-28 12:45:00')").run(
-    createHash('sha256').update(first.id).digest('hex'),
-    JSON.stringify(save),
-  )
-  db.close()
-}
-
-test('upgrading a single campaign preserves its revision and allows independent slots after reopening', async t => {
-  const { act, reopen } = await setup(t, true)
-  const initial = (await act(first, 'load')).save
-  assert.deepEqual(initial, { ...save, slot: 1, revision: 7, updatedAt: Date.parse('2026-12-28T12:45:00Z') })
-  await act(first, 'save', { slot: 2, save })
-  reopen()
-  const result = await act(first, 'load')
-  assert.deepEqual(
-    result.saves.map(row => row.slot),
-    [2, 1],
-  )
-  assert.deepEqual(result.saves[1], initial)
-  assert.equal((await act(first, 'save', { save })).revision, 8)
-})
-
 test('Story saves are isolated by profile and survive an API restart', async t => {
   const { act, reopen } = await setup(t)
   assert.deepEqual(await act(first, 'load'), { saves: [], save: null })
@@ -110,6 +85,28 @@ test('Story saves are isolated by profile and survive an API restart', async t =
   assert.equal((await act(first, 'load')).save.savedAt, 2)
   assert.deepEqual(await act(first, 'delete'), { deleted: true })
   assert.deepEqual(await act(first, 'load'), { saves: [], save: null })
+})
+
+test('a paid retry survives server restart with its obligations and original damage', async t => {
+  const { act, reopen } = await setup(t)
+  const drive = createMotion([0, 0], 0, () => 0)
+  drive.damage = 0.54
+  drop(drive.harm, 'mirrorRight')
+  const chapter = new Chapter(first.id, () => {}, save.state)
+  chapter.finish(lapRecord({ elapsed: 84, splits: [27, 38, 53, 66], distance: 2200, topSpeed: 45 }, drive, [24, 13, 16, 13, 13]))
+  chapter.parked()
+  chapter.advance(6)
+  chapter.advance(120)
+  await act(first, 'save', { save: { savedAt: 5, state: chapter.state } })
+  reopen()
+  const restored = (await act(first, 'load')).save.state
+  assert.equal(restored.resumeBeat, 'drive')
+  assert.equal(restored.retryFees, 20)
+  assert.equal(restored.retryCar.damage, 0.54)
+  assert.equal(restored.retryCar.harm.parts.mirrorRight.state, 'gone')
+  assert.deepEqual(restored.repairs, { body: true, engine: true })
+  assert.equal(restored.carLoan, false)
+  assert.equal(restored.lap, undefined)
 })
 
 test('Story save endpoint rejects cross-origin, malformed and oversized writes', async t => {

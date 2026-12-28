@@ -175,7 +175,13 @@ class FailureEffectsSession {
     )
   }
 
-  onObserve = (drive: Drive) => {
+  onObserve = (drive: Drive, restoring = false) => {
+    if (restoring) {
+      this.seen = drive.failures
+      this.seenCombos = drive.combos
+      this.cylinders = drive.cylinders
+      return
+    }
     let fresh = drive.failures & ~this.seen
     // A limping engine can lose another cylinder. The outcome is the same one again.
     if (drive.cylinders < this.cylinders) fresh |= drive.failures & bit.limp

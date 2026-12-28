@@ -138,11 +138,18 @@ for (const funding of ['first', 'second', 'loan'])
       chapter.onGrid()
       chapter.advance(30)
       assert.equal(chapter.beat, 'drive')
-      chapter.finish({ elapsed: 100 })
+      chapter.finish(
+        lapRecord(
+          { elapsed: 100, splits: [24, 37, 60, 90], distance: 2200, topSpeed: 40 },
+          createSession({ course, ground: () => 0 }, 5).drive,
+          plan.seconds,
+        ),
+      )
       chapter.parked()
       chapter.advance(5.7)
       assert.equal(chapter.state.complete, false)
       chapter.advance(0.2)
+      assert.equal(chapter.scene.dani, funding !== 'loan' || response.tone === 'careful')
       chapter.advance(100)
       assert.equal(chapter.beat, 'end')
       assert.ok(ledger.length > 4)
@@ -252,10 +259,15 @@ test('restarting after a finish clears the lap and keeps the existing campaign d
   chapter.choose(2)
   chapter.advance(7)
   const before = structuredClone(chapter.state)
-  chapter.finish({ elapsed: 77 })
+  const record = lapRecord(
+    { elapsed: 77, splits: [24, 37, 53, 66], distance: 2200, topSpeed: 40 },
+    createSession({ course, ground: () => 0 }, 5).drive,
+    plan.seconds,
+  )
+  chapter.finish(record)
   chapter.restartRace()
   assert.deepEqual(chapter.state, before)
-  chapter.finish({ elapsed: 65 })
+  chapter.finish({ ...record, elapsed: 65 })
   assert.equal(chapter.state.lap.elapsed, 65)
   assert.equal(chapter.beat, 'return')
 })

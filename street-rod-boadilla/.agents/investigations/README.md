@@ -18,6 +18,7 @@ Use **Open** for planned or active work, **Confirmed** for evidence that met the
 
 | ID | Question | Status | Scope |
 | --- | --- | --- | --- |
+| [GAME-09](game-09.md) | How can Story retain the returned hatch across attempts? | Confirmed | Car condition and retries |
 | [GAME-08](game-08.md) | Why did the shared API and Story fail after ticket 8? | Confirmed | Migration, controls and saved races |
 | [AUDIO-01](audio-01.md) | How do the two covers compare at the radio's playback levels? | Confirmed | Race radio |
 | [EDIT-01](edit-01.md) | Which Minecraft Creative controls suit the creation viewport? | Confirmed | Desktop editor |

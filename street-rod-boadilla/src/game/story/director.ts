@@ -4,6 +4,7 @@ import { setCarRegistration } from '../../car-registration.ts'
 import type { ArcadeSession } from '../arcade-session.ts'
 import { armRace, beginDrive, clearActivity } from '../arcade-race.ts'
 import { launch } from '../arcade-frame.ts'
+import { createSession } from '../engine/session.ts'
 import { automaticParking } from '../engine/parking.ts'
 import { updateHomeDrive } from '../home-drive.ts'
 import { sampleCar } from '../course.ts'
@@ -19,6 +20,8 @@ import { atWindow, hinge, pane, leaveBay } from './car.ts'
 import { approach, favour, hotshot, lastShot } from './scenes.ts'
 import { chapterSound } from './sound.ts'
 import { doorway } from './doorway.ts'
+import { prepareHatch, observeRoll, type History } from './condition.ts'
+import { waitForCar, meeting, pamela, exitCar } from './meeting.ts'
 import { props } from './props.ts'
 
 export async function openStory(game: ArcadeSession, save?: StorySave) {
@@ -68,6 +71,7 @@ export class Director {
   readonly originalDoor
   door
   from = new Vector3()
+  private history: History = { rolled: false, marks: [] }
   private pamelaStep = 0
   readonly game: ArcadeSession
   constructor(game: ArcadeSession, save?: StorySave, slot = 1) {
@@ -120,7 +124,7 @@ export class Director {
     const ctx = this.game.sound.unlock(true)
     if (!ctx) return
     const audio = chapterSound(ctx, this.chapter, this.game.volumes)
-    this.dani.step = () => audio.step(-1)
+    this.dani.step = this.rulo.step = () => audio.step(-1)
     this.protagonist.step = () => audio.step(1)
     return audio
   }
@@ -135,7 +139,7 @@ export class Director {
     for (const { group, shadow } of [this.protagonist, this.dani]) scene.add(group, shadow)
     scene.add(this.props.cash)
     if (scene === this.game.map.scene) {
-      scene.add(this.props.keys)
+      scene.add(this.props.keys, this.props.loan, this.props.blood)
       this.interior = undefined
     }
   }
@@ -143,26 +147,28 @@ export class Director {
   resume() {
     const { game, chapter } = this
     const { beat } = chapter
-    if (['departure', 'window', 'answer', 'reaction', 'drive', 'return', 'outside', 'end'].includes(beat)) {
+    if (['departure', 'window', 'answer', 'reaction', 'drive', 'return', 'outside', 'meeting', 'end'].includes(beat)) {
       if (this.interior) this.cast(game.map.scene)
       this.claudia.group.visible = false
       this.protagonist.shadow.visible = false
       perform(this.rulo, this.floor(1.61, 2.18), yawTo(this.floor(1.61, 2.18), game.parked.position), 0, {})
       this.from.copy(this.floor(-3.65, -0.25))
       perform(this.dani, this.from, 0, 0, {})
-      if (beat === 'outside' || beat === 'end') {
-        this.dani.group.visible = this.dani.shadow.visible = false
-        this.restoreDamage()
-        this.door = hinge(game)
-        this.watchReturn()
-        this.starter(0)
+      if (beat === 'outside' || beat === 'meeting' || beat === 'end') {
+        if (beat !== 'end') {
+          game.run = createSession(game.simulationWorld, 1, borrowed.model)
+          game.garage.park()
+          this.history = prepareHatch(game, chapter.state.lap)
+          this.door = hinge(game)
+          this.starter(0)
+        }
       } else if (beat !== 'departure') {
         this.depart()
         if (beat === 'return') return this.resumeReturn()
         const { point, forward } = sampleCar(game.drive)
         game.car.move(point, forward, 0, 0)
         game.phase = 'cinematic'
-        pane(game, beat !== 'drive')
+        if (beat !== 'drive') pane(game, true)
       }
     }
     this.update(0)
@@ -175,7 +181,7 @@ export class Director {
     this.lens()
     game.pulloutAim.copy(this.point(0, 0.9, 0))
     beginDrive(game, game.garage.selected, true)
-    game.drive.harm.parts.plate.secured = true
+    this.history = prepareHatch(game, this.chapter.state.lap ?? this.chapter.state.retryCar)
   }
 
   private resumeReturn() {
@@ -184,7 +190,6 @@ export class Director {
     const { point, direction } = game.track.finish
     updateHomeDrive(game.drive, { point, forward: direction, speed: 0, steering: 0, distance: 0 })
     game.drive.finishSpeed = 0
-    this.restoreDamage()
     game.home = automaticParking(game.track, game.entry.id, game.drive, game.parked, lap)
     game.phase = 'home'
     game.finishSceneTime = lap.elapsed
@@ -194,16 +199,16 @@ export class Director {
     game.driveHome(0)
   }
 
-  private restoreDamage() {
-    const harm = this.chapter.state.lap?.harm
-    if (harm) this.game.wounds.observe({ ...this.game.drive, harm }, true)
+  observe() {
+    observeRoll(this.history, this.game.drive)
   }
 
   update(seconds: number) {
     const { chapter, subtitles, game, props } = this
+    const before = chapter.beat
     chapter.advance(seconds)
     this.audio?.update()
-    props.keys.visible = props.cash.visible = false
+    props.keys.visible = props.cash.visible = props.loan.visible = false
     subtitles.update()
     switch (chapter.beat) {
       case 'lot':
@@ -219,16 +224,40 @@ export class Director {
         atWindow(game, this.dani, chapter, this.from)
         break
       case 'drive':
+        if (before === 'meeting') return this.retry()
         this.start()
         break
       case 'outside':
+        lastShot(this, chapter.time)
+        exitCar(this)
+        break
+      case 'meeting':
+        meeting(this)
+        break
       case 'end':
-        lastShot(this, chapter.beat === 'end' ? 5.8 : chapter.time)
+        if (game.fade.style.opacity !== '1') this.fade(1)
         break
       default:
         this.hall.update(chapter.age)
         favour(this)
     }
+  }
+
+  fade(opacity: number) {
+    const { style } = this.game.fade
+    style.transition = 'none'
+    style.background = 'black'
+    style.zIndex = '5'
+    style.opacity = String(opacity)
+  }
+
+  private retry() {
+    const { game } = this
+    game.marks.clear()
+    game.particles.clear()
+    this.depart()
+    this.dani.group.visible = this.dani.shadow.visible = false
+    armRace(game, true)
   }
 
   skipConversation() {
@@ -284,7 +313,7 @@ export class Director {
     game.driver.group.visible = true
     this.dani.group.visible = this.dani.shadow.visible = false
     this.claudia.group.visible = false
-    pane(game, false)
+    if (!this.chapter.state.retryCar) pane(game, false)
     game.controls.clear()
     game.canvas.focus({ preventScroll: true })
     if (!game.paused) game.playSounds()
@@ -308,31 +337,22 @@ export class Director {
       this.game.starter.approach(this.route.path, this.route.steps, progress, Math.min(seconds, 0.1), this.rulo.group.position)
       return true
     }
-    if (beat === 'outside' || beat === 'end' || (beat === 'return' && this.game.phase === 'home')) {
-      const spot = this.floor(-2.87, -1.62)
-      const yaw = yawTo(spot, this.game.car.group.position)
-      this.game.starter.approach(() => ({ x: spot.x, z: spot.z, yaw }), 4, 0, seconds, this.game.car.group.position)
+    if (beat === 'outside' || beat === 'meeting' || (beat === 'return' && this.game.phase === 'home')) {
+      pamela(this, seconds)
       return true
     }
     return false
   }
 
-  finish(result: RaceResult) {
+  arrive(result: RaceResult) {
     const { game } = this
-    game.raceHud.hide()
-    if (result.outcome === 'finish') this.chapter.finish(lapRecord(result, game.drive, game.plan.seconds))
-  }
-
-  private watchReturn() {
-    const spot = this.floor(-2.65, -0.48)
-    perform(this.rulo, spot, yawTo(spot, this.game.car.group.position), this.chapter.age, { tilt: 0.07 })
+    this.chapter.finish(lapRecord(result, game.drive, game.plan.seconds, this.history))
   }
 
   home(seconds: number, left: number) {
     const { chapter, game } = this
     chapter.advance(seconds)
-    this.watchReturn()
-    this.dani.group.visible = this.dani.shadow.visible = this.claudia.group.visible = false
+    waitForCar(this, left)
     if (left > 0) return
     game.phase = 'cinematic'
     game.stopDriving()
@@ -344,6 +364,7 @@ export class Director {
 
   dispose() {
     const { game, previous } = this
+    for (const key of ['opacity', 'background', 'transition', 'z-index']) game.fade.style.removeProperty(key)
     this.originalDoor(0)
     this.audio?.dispose()
     this.subtitles.dispose()

@@ -308,7 +308,7 @@ class DamageEffectsSession {
     const sum = harm.noseCrush + harm.tailCrush + harm.roofLeft + harm.roofRight
     if (sum !== this.crushed) this.car.crush(harm)
     this.crushed = sum
-    if (!harm.outcomes && this.clean && !harm.slams && !drive.wreck?.rest) return
+    if (!restoring && !harm.outcomes && this.clean && !harm.slams && !drive.wreck?.rest) return
     this.clean = false
     for (let i = 0; i < this.shown.length; i++)
       if (harm.lamps[i] !== this.shown[i]) {

@@ -12,9 +12,6 @@ export function storySaveService(filename) {
 
 function initialize(db) {
   db.exec('PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; BEGIN IMMEDIATE')
-  const columns = db.prepare('PRAGMA table_info(story_saves)').all()
-  const legacy = columns.length && !columns.some(column => column.name === 'slot')
-  if (legacy) db.exec('ALTER TABLE story_saves RENAME TO single_story_saves')
   db.exec(`CREATE TABLE IF NOT EXISTS story_saves (
         profile_hash TEXT NOT NULL,
         slot INTEGER NOT NULL,
@@ -23,14 +20,6 @@ function initialize(db) {
         updated_at INTEGER NOT NULL,
         PRIMARY KEY(profile_hash, slot)
       )`)
-  if (legacy) {
-    db.exec(`INSERT INTO story_saves(profile_hash,slot,save_json,revision,updated_at)
-      SELECT profile_hash,1,save_json,revision,
-        CASE WHEN typeof(updated_at)='integer' THEN updated_at
-        ELSE coalesce(unixepoch(updated_at)*1000,0) END
-      FROM single_story_saves;
-      DROP TABLE single_story_saves;`)
-  }
   db.exec('COMMIT')
 }
 
@@ -62,7 +51,7 @@ class StorySaveService {
   read(row, profile) {
     if (!row) return
     try {
-      const saved = { savedAt: row.updated_at, ...JSON.parse(row.data), slot: row.slot, revision: row.revision, updatedAt: row.updated_at }
+      const saved = { ...JSON.parse(row.data), slot: row.slot, revision: row.revision, updatedAt: row.updated_at }
       if (validSave(saved, profile.id)) return saved
     } catch {
       // Leave unreadable records available for recovery.

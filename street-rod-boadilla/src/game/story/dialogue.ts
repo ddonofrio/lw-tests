@@ -3,7 +3,12 @@ import { greeting, offers, responses, type Chapter } from './chapter.ts'
 type Line = [until: number, speaker: string, text: string]
 const dani = 'Dani',
   rulo = 'Rulo'
-export function script(name: string) {
+function meetingLine(chapter: Chapter, name: string): Line | undefined {
+  const cue = chapter.cue
+  if (cue?.speaker && cue.text) return [cue.duration, cue.speaker === 'player' ? name : cue.speaker, cue.text]
+}
+
+function opening(name: string) {
   const walk: Line[] = [
     [3, dani, `Hey, ${name}! Guess what, cuz?`],
     [6.8, dani, "My buddy Rulo brought his car.\nHe's waiting outside to give you a shot!"],
@@ -30,8 +35,14 @@ export function script(name: string) {
     [15.6, '', ''],
     [18, dani, 'This is your last chance.\nAre you sure you want to risk it?'],
   ]
+  return { walk, lot, window }
+}
+export function script(name: string) {
+  const { walk, lot, window } = opening(name)
   return (chapter: Chapter): Line | undefined => {
     switch (chapter.beat) {
+      case 'meeting':
+        return meetingLine(chapter, name)
       case 'walk':
         return walk.find(([end]) => chapter.time < end)
       case 'offer':

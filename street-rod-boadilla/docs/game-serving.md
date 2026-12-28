@@ -16,7 +16,7 @@ ORDER BY s.track_id, s.best_time_ms;
 
 Story campaigns use the same SQLite file through `POST /api/story-save`. The server stores three campaign slots per anonymous driver identity in `story_saves`; names and plates are not used as keys. Autosaves happen at story transitions and completed race events. Requests are same-origin only, bounded, validated and committed transactionally. A local save is not required. Back up `scores.sqlite` to preserve both standings and Story campaigns.
 
-The first Story request upgrades the single-campaign table in one transaction. Each existing profile keeps its campaign in slot 1, including its revision and original timestamp. Scores and rooms start independently of the Story schema.
+Story requires the current slot schema and [campaign fields](architecture/story.md#consequences-and-persistence). The service skips invalid snapshots and performs no legacy migration. Scores and rooms start independently of the Story schema.
 
 The browser keeps its anonymous license identifier private. Opening each circuit imports that license's old local records if no server record exists. Only an acknowledged import clears that circuit's old key. Failed writes retry while the tab stays open. The server validates checkpoint deadlines and score ranges. Driving events are client-reported, so this is a casual leaderboard. A driver who loses browser storage cannot reclaim an identity by name.
 

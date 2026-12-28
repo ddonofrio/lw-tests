@@ -54,15 +54,54 @@ function keyring() {
   return keys
 }
 
+function envelope() {
+  const packet = new T.Group()
+  packet.name = 'loan'
+  const stack = new T.Mesh(new T.BoxGeometry(0.215, 0.109, 0.043), new T.MeshStandardMaterial({ color: 0xb9cdb5 }))
+  const band = new T.Mesh(new T.BoxGeometry(0.046, 0.114, 0.048), new T.MeshStandardMaterial({ color: 0xf4dd9e }))
+  const bill = money()
+  bill.position.z = 0.022
+  packet.add(stack, bill, band)
+  return packet
+}
+
+function pool() {
+  const outline = new T.Shape()
+  for (let i = 0; i <= 64; i++) {
+    const angle = (Math.PI * i) / 32
+    const radius = 0.46 + 0.021 * Math.sin(angle * 5) + 0.04 * Math.sin(angle * 3) + 0.017 * Math.cos(angle * 11)
+    const x = radius * Math.cos(angle),
+      y = radius * Math.sin(angle) * 0.74
+    if (i === 0) outline.moveTo(x, y)
+    else outline.lineTo(x, y)
+  }
+  const mesh = new T.Mesh(
+    new T.ShapeGeometry(outline),
+    new T.MeshStandardMaterial({ color: 0x650916, roughness: 0.31, side: T.DoubleSide }),
+  )
+  mesh.rotation.x = -Math.PI / 2
+  return mesh
+}
+
 export function props() {
   const cash = money(),
-    keys = keyring()
+    keys = keyring(),
+    loan = envelope(),
+    blood = pool(),
+    stain = pool()
+  loan.visible = blood.visible = false
   return {
     cash,
     keys,
+    loan,
+    blood,
+    stain,
     dispose() {
       disposeSet(cash)
       disposeSet(keys)
+      disposeSet(loan)
+      disposeSet(blood)
+      disposeSet(stain)
     },
   }
 }
@@ -81,7 +120,7 @@ export function exchange(camera: T.PerspectiveCamera, prop: T.Object3D, giver: A
   object.y -= 0.26 * (1 - offer + take)
   prop.visible = t > 0.035 && t < 0.97
   prop.position.copy(object)
-  const paper = prop instanceof T.Mesh
+  const paper = prop instanceof T.Mesh || prop.name === 'loan'
   if (paper) prop.position.y += 0.036
   prop.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(direction, up, normal))
   prop.rotateX(-0.32)

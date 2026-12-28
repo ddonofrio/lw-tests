@@ -26,8 +26,40 @@ All four lines stay active. The HUD retains lap and sector times and hides the e
 
 Escape in the opening conversation stops at the fuel question. After a refusal it stops at the second offer. Skipping the loan explanation or Rulo's speech sets up the car and shows Dani's question at the window. Skipping Dani's warning there keeps the staged car. Repeated presses leave each question and save untouched. Only an explicit answer unlocks the drive.
 
-A checkpoint after the finish resumes automatic parking from the finish line. The parked and completed checkpoints restore the exit shot. The car retains the recorded body damage without replaying impacts.
+## Returning the hatch
 
-The normal return drive starts after any finish drift or flight settles. Once parked, the exit shot takes over and holds after the door closes. A lost door stays lost. An immobilised car has no narrative outcome yet. Escape remains available.
+[Issue 9](https://github.com/ddonofrio/lw-tests/issues/9) starts after a successful finish. An immobilised car before the finish still has no narrative outcome. After any drift or flight settles, the director snapshots the [condition](../../src/game/story/condition.ts) before automatic parking updates the drive. The finish checkpoint resumes the trip from the line. The parked checkpoint restores the exit. A lost door stays lost.
 
-Run `node --test tests/story.test.mjs tests/arcade-flow.test.mjs` for the [chapter](../../tests/story.test.mjs) and [Arcade](../../tests/arcade-flow.test.mjs) checks.
+Rulo waits beside Pamela opposite the bay. Claudia keeps the finish. Dani is absent only for the combination of borrowed fuel and either the first or third reply. The third reply is called `nervous` in the opening. The middle answer, `careful`, always keeps him there. When the car is damaged he steps forward after the inspection, vouches for his cousin and waits for Rulo to relent.
+
+### Proposed damage thresholds for review
+
+Use the engine's damage fraction directly. Zero is pristine, up to 0.20 inclusive is light, up to 0.50 inclusive is moderate and anything higher is severe. [Body damage](car-damage.md) is independent. Count only paint strokes that actually changed vertices. The depth scale runs from faint to bare metal. A normal scrape uses 0.62 and a hit uses 0.78.
+
+| Body tier | Evidence, highest tier first |
+| --- | --- |
+| Severe | A missing part or wheel, rollover, lowered or grazed roof, marks on at least three faces, at least 30 cm of end crush or a dent at least 42 cm deep |
+| Moderate | A dent, crush, damaged wheel, steering, radiator, glass, light or loose part. Paint requires repair at depth 0.70, a stroke spanning 1 m or marks across two faces |
+| Light | Shallower, shorter marks on a single face |
+| Pristine | No recorded damage |
+
+Faces are the sides, front, rear and top. A roof graze has an upward normal above 0.7 and a centre above 1.2 m. Sample the roof orientation each simulation tick to catch a rollover even if the car lands on its wheels. A roll or major crush takes the immediate silent ending. Other severe body damage with a perfect engine adds a punch. A severe engine takes the spoken confrontation even when the body also qualifies.
+
+### Consequences and persistence
+
+The [decision and script](../../src/game/story/return.ts) use the higher tier. Dani lowers it once, stopping at light for any damaged car. His intervention leaves the mechanical state and existing debts intact. A fast lap meets both cumulative deadlines for CP1 and CP2. Later splits and the finish time have no vote.
+
+| Effective tier | Fast | Slow |
+| --- | --- | --- |
+| Pristine | Praise and loan | €20 retry |
+| Light | Warning and loan | Warning and €20 retry |
+| Moderate | Repair obligation and loan | Repair obligation, warning and €20 retry |
+| Severe | Fatal ending | Fatal ending |
+
+The [performances](../../src/game/story/meeting.ts) alternate across consecutive attempts. One has a late direct approach and shorter exchange. The other starts earlier, arcs toward the door and uses a longer exchange. Gaze, gestures, the player's reaction and the pause before the final confrontation vary. A cut to the player's reaction implies the stabbing. The fall and spreading pool lead into the same fade. Both terminal outcomes hold black until the player uses Escape.
+
+The handoff saves the next action with the obligations. Each retry adds €20 to `retryFees`. Each billable category at moderate or worse sets one outstanding repair flag when the effective result is moderate. New damage can add the other category. The loan is a separate flag and the fuel decision stays intact. The game assigns no loan or repair amount and checks no balance. Loading after settlement continues with boarding, the fall or the fade. A completed save opens on black.
+
+The next departure uses a fresh session with the returned engine, wheel faults, handling, dents, glass, missing panels, paint and rollover history. Restore effects silently and reset contact serials, time and splits. Restart during the drive resumes that attempt's starting condition. A successful finish commits the return before another attempt can begin.
+
+Run `node --test tests/story-return.test.mjs tests/story.test.mjs tests/arcade-flow.test.mjs` for the [outcome matrix](../../tests/story-return.test.mjs), the [chapter](../../tests/story.test.mjs) and [Arcade](../../tests/arcade-flow.test.mjs) checks.

@@ -10,12 +10,15 @@
 | Track picker and garage | Choose a circuit or car | Open the menu with Back to the previous selection |
 | Multiplayer lobby or room | Operate the chosen control | Open a local menu with Back or Leave Session |
 | Story dialogue | Advance one spoken line | Stop at the next question or start driving after the final answer |
+| Story return dialogue | Advance one spoken line | Advance one spoken line |
 | Story question | Choose one answer | Keep the question open without changing the save |
 | Story outside dialogue | Operate the visible control | Pause and offer Load Game, New Game and the applicable race actions |
 | Solo departure, race, results and return | Operate the clicked control or grab the shifter during driving | Pause and offer resume, restart, main menu and quit |
 | Shared departure, race and results | Drive or vote | Open the local menu while the session continues |
 | Campaign list or replacement confirmation | Select a slot, confirm or cancel | Go back one level and restore focus |
 | Open pause menu | Use the selected action | Close and restore the previous screen |
+
+Once the Story finish is successful, the pause menu keeps Load Game, New Game and exit actions. Restart becomes available again on a paid retry. A finished chapter holds black with the Story menu available on Escape.
 
 Arcade currently has no spoken dialogue. Its race canvas uses the primary button for the shifter. Quit Game requests window closure and returns to the main menu when the browser keeps the tab open.
 

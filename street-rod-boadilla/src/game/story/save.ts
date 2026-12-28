@@ -45,14 +45,15 @@ export async function deleteStorySave(profile: Profile, slot: number) {
 }
 
 async function exchange(profile: Profile, body: object) {
+  const payload = JSON.stringify({ profile, ...body })
   const response = await fetch('./api/story-save', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     mode: 'same-origin',
     cache: 'no-store',
-    keepalive: true,
+    keepalive: new TextEncoder().encode(payload).length < 65536,
     signal: AbortSignal.timeout(6000),
-    body: JSON.stringify({ profile, ...body }),
+    body: payload,
   })
   const result = await response.json()
   if (!response.ok) throw Error(result.error || 'Story save unavailable')

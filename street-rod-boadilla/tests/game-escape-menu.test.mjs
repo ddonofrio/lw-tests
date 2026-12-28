@@ -106,6 +106,23 @@ test('Escape skips dialogue once, blocks input during pause and backs out of rep
   assert.equal(acceptsKeys(game), true)
 })
 
+test('a successful finish commits Story to the return before any restart can bypass it', t => {
+  const { game, press, labels } = mount(t)
+  game.story = { subtitles: { visible: false } }
+  game.race = { result: { outcome: 'finish' } }
+  for (const phase of ['finish', 'home', 'cinematic']) {
+    game.phase = phase
+    press()
+    assert.ok(!labels().includes('Restart'))
+    assert.ok(labels().includes('Load Game'))
+    press()
+  }
+  game.phase = 'finish'
+  game.race.result.outcome = 'engine'
+  press()
+  assert.ok(labels().includes('Restart'))
+})
+
 test('leaving a pending New Game list cancels the transition before any write', async t => {
   const { game, press, click, labels } = mount(t)
   game.story = { subtitles: { visible: false } }

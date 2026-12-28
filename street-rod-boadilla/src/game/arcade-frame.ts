@@ -223,8 +223,7 @@ function drivingFrame(game: ArcadeSession, seconds: number, shaking: number, rea
     else game.controls.clear()
     game.shifter.clear()
     game.hud.hidden = true
-    if (game.story) game.story.finish(game.race.result)
-    else if (game.ending.playOut) game.raceHud.hide()
+    if (game.story || game.ending.playOut) game.raceHud.hide()
     else game.showReport()
     if (game.ending.quiet) game.sound.quietRoad()
   } else game.driveHud()

@@ -80,7 +80,8 @@ class EscapeMenu {
         button('Leave Session', () => this.exit(false)),
       )
     } else if (game.story) {
-      if (['pullout', 'driving', 'finish', 'home'].includes(game.phase)) actions.push(button('Restart', this.restart))
+      if (['pullout', 'driving'].includes(game.phase) || (game.phase === 'finish' && game.race.result?.outcome !== 'finish'))
+        actions.push(button('Restart', this.restart))
       actions.push(
         button('Load Game', () => void this.slots(false)),
         button('New Game', () => void this.slots(true)),

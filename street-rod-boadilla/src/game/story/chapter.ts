@@ -1,6 +1,9 @@
 import type { Drive } from '../course.ts'
 import type { Timing } from '../engine/timing.ts'
 
+import { condition, type History, type Condition } from './condition.ts'
+import { returnScene, type Cue } from './return.ts'
+
 export const responses = [
   { tone: 'cocky', line: "Yeah, relax. I'll bring it back with a new record.", reaction: 'astonished' },
   { tone: 'careful', line: "Yeah. I'll play it smart and bring it back in one piece.", reaction: 'thumbsUp' },
@@ -9,28 +12,32 @@ export const responses = [
 export const offers = ['Yes, pay €20', "No, I don't have it"]
 export const borrowed = { owner: 'Rulo', plate: 'RULO-001', model: 'hatch' } as const
 
-export function lapRecord(timing: Timing, drive: Drive, seconds: readonly number[]) {
+export function lapRecord(timing: Timing, drive: Drive, seconds: readonly number[], history: History = { rolled: false, marks: [] }) {
   let reference = 0
   const checkpoints = timing.splits.map((crossing, index) => {
     reference += seconds[index]
     return { crossing, reference, lateBy: Math.max(0, crossing - reference) }
   })
-  const { damage, harm, engineFailed, failureCause, cylinders, failures } = drive
   return {
-    ...timing,
+    elapsed: timing.elapsed,
+    distance: timing.distance,
+    topSpeed: timing.topSpeed,
     splits: [...timing.splits],
     seconds: [...seconds],
     checkpoints,
-    damage,
-    harm: structuredClone(harm),
-    engine: { engineFailed, failureCause, cylinders, failures },
+    ...condition(drive, history),
   }
 }
 
 export type ChapterState = {
   profile: string
   car: typeof borrowed
-  resumeBeat?: Beat
+  resumeBeat: Beat
+  carLoan: boolean
+  repairs: { body: boolean; engine: boolean }
+  retryFees: number
+  retryCar?: Condition
+  settled?: 'fall' | 'board' | 'fade'
   funding?: 'first' | 'second' | 'loan'
   cashChange: number
   debtToDani: number
@@ -55,6 +62,7 @@ export type Beat =
   | 'drive'
   | 'return'
   | 'outside'
+  | 'meeting'
   | 'end'
 
 const cuts: Partial<Record<Beat, [number, Beat]>> = {
@@ -66,7 +74,7 @@ const cuts: Partial<Record<Beat, [number, Beat]>> = {
   lot: [42, 'departure'],
   window: [18, 'answer'],
   reaction: [5.5, 'drive'],
-  outside: [5.8, 'end'],
+  outside: [5.8, 'meeting'],
 }
 
 export const greeting = 8
@@ -108,7 +116,17 @@ function sceneTime(beat: Beat, time: number, dt: number) {
 }
 
 export function newCampaign(profile: string): ChapterState {
-  return { profile, car: borrowed, resumeBeat: 'walk', cashChange: 0, debtToDani: 0, complete: false }
+  return {
+    profile,
+    car: borrowed,
+    resumeBeat: 'walk',
+    cashChange: 0,
+    debtToDani: 0,
+    complete: false,
+    carLoan: false,
+    repairs: { body: false, engine: false },
+    retryFees: 0,
+  }
 }
 
 export class Chapter {
@@ -116,14 +134,51 @@ export class Chapter {
   time = 0
   age = 0
   state: ChapterState
+  scene?: ReturnType<typeof returnScene>
+  cueIndex = 0
+  private readonly take: number
+  get cue(): Cue | undefined {
+    if (this.beat === 'meeting') return this.scene?.cues[this.cueIndex]
+  }
   reaction?: (typeof responses)[number]['reaction']
   private readonly save: (state: ChapterState) => void
-  constructor(profile: string, save: (state: ChapterState) => void, restored?: ChapterState) {
+  constructor(profile: string, save: (state: ChapterState) => void, restored?: ChapterState, take = Math.random() < 0.5 ? 0 : 1) {
+    this.take = take
     this.save = save
     this.state = restored ? structuredClone(restored) : newCampaign(profile)
-    this.beat = this.state.resumeBeat ?? 'walk'
+    this.beat = this.state.resumeBeat
+    if (this.state.lap && this.beat !== 'end') this.plan()
     this.reaction = responses.find(row => row.tone === this.state.answer)?.reaction
     if (!restored) this.save(this.state)
+  }
+  private plan() {
+    this.scene = returnScene(this.state, (this.take + this.state.retryFees / 20) % 2)
+    const settled = this.state.settled
+    this.cueIndex = settled ? this.scene.cues.findIndex(c => c.action === settled) : 0
+  }
+  private nextCue() {
+    const scene = this.scene!
+    const action = this.cue!.action
+    this.time = 0
+    if (action === 'board') {
+      const { damage, harm, engine, marks, rolled } = this.state.lap!
+      this.state.retryCar = { damage, harm, engine, marks, rolled }
+      return this.restartRace()
+    }
+    if (action === 'fade') {
+      delete this.state.settled
+      return this.cut('end')
+    }
+    this.cueIndex++
+    if (action !== 'handoff' && action !== 'impact') return
+    if (scene.effective === 2) {
+      this.state.repairs.engine ||= scene.engine >= 2
+      this.state.repairs.body ||= scene.body.level >= 2
+    }
+    if (scene.outcome === 'retry') this.state.retryFees += 20
+    if (scene.outcome === 'loan') this.state.carLoan = true
+    this.state.settled = scene.outcome === 'retry' ? 'board' : scene.outcome === 'loan' ? 'fade' : 'fall'
+    this.save(this.state)
   }
   private cut(beat: Beat) {
     this.beat = beat
@@ -135,6 +190,15 @@ export class Chapter {
   advance(dt: number) {
     if (this.beat === 'end') return
     this.age += dt
+    if (this.beat === 'meeting') {
+      this.time += dt
+      while (this.cue && this.time >= this.cue.duration) {
+        const left = this.time - this.cue.duration
+        this.nextCue()
+        if (this.beat === 'meeting') this.time = left
+      }
+      return
+    }
     this.time = sceneTime(this.beat, this.time, dt)
     const cut = cuts[this.beat]
     if (cut && this.time >= cut[0]) this.cut(cut[1])
@@ -154,6 +218,10 @@ export class Chapter {
     }
   }
   advanceDialogue() {
+    if (this.cue?.speaker) {
+      this.nextCue()
+      return true
+    }
     const next = dialogueSteps[this.beat]?.find(step => step > this.time + 1e-6)
     if (next === undefined) return false
     this.time = next
@@ -161,6 +229,10 @@ export class Chapter {
     return true
   }
   skipConversation() {
+    if (this.cue?.speaker) {
+      this.advanceDialogue()
+      return this.beat
+    }
     const next = dialogueSkips[this.beat]
     if (next) this.cut(next)
     return next
@@ -170,12 +242,16 @@ export class Chapter {
   }
   restartRace() {
     delete this.state.lap
+    delete this.state.settled
+    this.scene = undefined
     this.state.complete = false
     this.cut('drive')
   }
   finish(lap: NonNullable<ChapterState['lap']>) {
     if (this.beat !== 'drive') return
     this.state.lap = lap
+    delete this.state.retryCar
+    this.plan()
     this.cut('return')
   }
   parked() {

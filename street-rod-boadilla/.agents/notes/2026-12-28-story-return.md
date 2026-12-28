@@ -1,0 +1,7 @@
+# Return Rulo's hatch
+
+[Issue 9](https://github.com/ddonofrio/lw-tests/issues/9) replaced the exit hold with [Rulo's inspection](../../docs/architecture/story.md#returning-the-hatch). The [chapter](../../src/game/story/chapter.ts) saved each handoff or fatal action with the next scene. The [director](../../src/game/story/director.ts) retained the returned car across attempts. Each attempt received a fresh clock. The current save contract replaced the legacy upgrade path.
+
+[GAME-09](../investigations/game-09.md) recorded how the paint and rollover history were captured. The [matrix](../../tests/story-return.test.mjs) checked identical state across both performances. The [API tests](../../tests/game-story-saves.test.mjs) reopened a paid retry. The initial focused test had reached the old end at 20% engine damage.
+
+On Windows with Node 26.7.0, `npm test` passed 1,087 tests. `npm run game:build` and `npm run build` passed quality, TypeScript and bundling. Both builds reported chunks over 500 kB. Chrome 159 exercised the production entry, an in-memory service, staged finishes, reloading after payment, a paid retry, both fatal sequences, the loan, completed reload and Arcade on Track 2. The local gallery was saved at `.tmp/return9/index.html`. The [damage thresholds](../../docs/architecture/story.md#proposed-damage-thresholds-for-review) remained open for maintainer review. No deployment took place.
