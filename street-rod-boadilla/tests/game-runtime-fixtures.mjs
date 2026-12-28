@@ -66,7 +66,8 @@ export function checkShortcuts(commands, drivingInputs, press) {
   assert.deepEqual(commands, ['toggle', 'volumeUp', 'volumeDown', 'previous', 'next'])
   assert.equal(drivingInputs, 0)
   press('KeyW')
-  press('Escape')
+  assert.equal(press('Escape', { repeat: true }).defaultPrevented, true)
+  assert.equal(press('Escape').defaultPrevented, true)
 }
 
 export function checkEscape(drive, race, result, ending, action, window, abort) {

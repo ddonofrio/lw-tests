@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Repair Story transitions and contextual menus](2026-12-28-story-transitions.md)
+
 - [Upgrade single-campaign databases](2026-12-28-story-migration.md)
 
 - [Lower Story footsteps and roughen the outdoor sound](2026-12-28-story-footstep-mix.md)

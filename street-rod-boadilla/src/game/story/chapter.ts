@@ -72,9 +72,12 @@ const cuts: Partial<Record<Beat, [number, Beat]>> = {
 export const greeting = 8
 
 const dialogueSteps: Partial<Record<Beat, number[]>> = {
-  walk: [3, 6.8, 10.8, 12.9, 13.5, 15],
+  walk: [3, 6.8, 10.8, 13.5, 15],
+  appeal: [5],
+  loan: [4],
+  reaction: [2.1],
   lot: [greeting, 12, 15, 19.9, 23.8, 26.9, 31.3, 34.6],
-  window: [4.5, 8.3, 11.4, 14.9, 15.6, 18],
+  window: [4.5, 8.3, 11.4, 15.6, 18],
 }
 
 // Stretch speech and its matching gestures together. Keep the approach to Rulo and the grid walk at their normal pace.
@@ -95,7 +98,10 @@ function sceneTime(beat: Beat, time: number, dt: number) {
   return time + dt - spoken * 0.15
 }
 
-// A new playthrough replaces this chapter's entry. It never adds a second charge to a previous run.
+export function newCampaign(profile: string): ChapterState {
+  return { profile, car: borrowed, resumeBeat: 'walk', cashChange: 0, debtToDani: 0, complete: false }
+}
+
 export class Chapter {
   beat: Beat = 'walk'
   time = 0
@@ -105,10 +111,9 @@ export class Chapter {
   private readonly save: (state: ChapterState) => void
   constructor(profile: string, save: (state: ChapterState) => void, restored?: ChapterState) {
     this.save = save
-    this.state = restored
-      ? structuredClone(restored)
-      : { profile, car: borrowed, resumeBeat: 'walk', cashChange: 0, debtToDani: 0, complete: false }
+    this.state = restored ? structuredClone(restored) : newCampaign(profile)
     this.beat = this.state.resumeBeat ?? 'walk'
+    this.reaction = responses.find(row => row.tone === this.state.answer)?.reaction
     if (!restored) this.save(this.state)
   }
   private cut(beat: Beat) {
@@ -132,12 +137,10 @@ export class Chapter {
       this.state.funding = index === 1 ? 'loan' : this.beat === 'offer' ? 'first' : 'second'
       if (index === 1) this.state.debtToDani = 20
       else this.state.cashChange = -20
-      this.save(this.state)
       this.cut(index === 1 ? 'loan' : 'pay')
     } else if (this.beat === 'answer' && responses[index]) {
       this.state.answer = responses[index].tone
       this.reaction = responses[index].reaction
-      this.save(this.state)
       this.cut('reaction')
     }
   }
@@ -145,26 +148,28 @@ export class Chapter {
     const next = dialogueSteps[this.beat]?.find(step => step > this.time + 1e-6)
     if (next === undefined) return false
     this.time = next
-    this.advance(1e-4)
+    this.advance(0)
     return true
   }
   skipConversation() {
-    if (this.beat === 'walk') this.beat = 'offer'
-    if (this.beat === 'offer') this.choose(0)
-    if (this.beat === 'appeal') this.beat = 'again'
-    if (this.beat === 'again') this.choose(0)
-    if (!this.state.answer) this.state.answer = 'careful'
-    this.beat = 'drive'
-    this.state.resumeBeat = 'drive'
-    this.save(this.state)
+    if (!this.state.funding) {
+      this.state.funding = this.beat === 'appeal' || this.beat === 'again' ? 'second' : 'first'
+      this.state.cashChange = -20
+    }
+    this.state.answer ??= 'careful'
+    this.cut('drive')
   }
   onGrid() {
     if (this.beat === 'departure') this.cut('window')
   }
+  restartRace() {
+    delete this.state.lap
+    this.state.complete = false
+    this.cut('drive')
+  }
   finish(lap: NonNullable<ChapterState['lap']>) {
     if (this.beat !== 'drive') return
     this.state.lap = lap
-    this.save(this.state)
     this.cut('return')
   }
   parked() {

@@ -105,7 +105,12 @@ function bindKeys(
         if (!event.repeat || command === 'volumeUp' || command === 'volumeDown') radio.command(command)
         return
       }
-      if (event.code === 'Escape' && !event.repeat) options.escape()
+      if (event.code === 'Escape') {
+        if (event.defaultPrevented || event.isComposing) return
+        event.preventDefault()
+        if (!event.repeat) options.escape()
+        return
+      }
       if (!drivingKeys.has(event.code) || !options.acceptsKeys()) return
       event.preventDefault()
       if (keys.has(event.code)) return

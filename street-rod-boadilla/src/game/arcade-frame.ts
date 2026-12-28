@@ -137,7 +137,7 @@ function returnFrame(game: ArcadeSession, visibleSeconds: number) {
     game.chase.start(0)
     game.orbit()
     game.fade.classList.remove('srb-game-dark')
-    if (story) {
+    if (story || game.returnToMain) {
       game.phase = 'menu'
       game.modeSelect.show()
     } else game.showModes(true)
@@ -161,7 +161,9 @@ function menuFrame(game: ArcadeSession, seconds: number) {
 }
 
 function departureFrame(game: ArcadeSession, seconds: number, visibleSeconds: number, departure: NonNullable<ArcadeSession['departure']>) {
-  game.pulloutTime = game.online ? (performance.now() - game.online.start) / 1000 : game.pulloutTime + Math.min(0.65, visibleSeconds)
+  game.pulloutTime = game.online
+    ? Math.max(0, (performance.now() - game.online.start) / 1000)
+    : game.pulloutTime + Math.min(0.65, visibleSeconds)
   const progress = Math.min(1, game.pulloutTime / (game.story ? 3.5 : pulloutSeconds))
   game.rivals?.draw(seconds, progress)
   const blend = progress ** 2 * (3 - 2 * progress)
@@ -252,7 +254,7 @@ export function draw(game: ArcadeSession) {
 
 export function render(game: ArcadeSession) {
   game.frame = requestAnimationFrame(game.render)
-  if (game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')?.open && !game.online) {
+  if (!game.online && game.root.querySelector('.srb-escape-menu[open]')) {
     game.previous = undefined
     return
   }
@@ -262,7 +264,7 @@ export function render(game: ArcadeSession) {
   }
   if (game.paused) {
     game.paused = false
-    if (game.acceptsKeys() || game.phase === 'home' || game.phase === 'finish') game.playSounds()
+    if (game.acceptsKeys() || game.phase === 'pullout' || game.phase === 'home' || game.phase === 'finish') game.playSounds()
     if (game.phase === 'finish' && game.ending.quiet) game.sound.quietRoad()
     if (game.driving()) game.startDriving()
   }

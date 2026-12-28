@@ -1,7 +1,8 @@
 # Tests
 
+- [Escape menu tests](game-escape-menu.test.mjs) cover modal focus, cancellation, input blocking, offline restart options and multiplayer controls.
 - [Story save API tests](game-story-saves.test.mjs) cover single-campaign upgrades, server persistence, profile isolation, validation and deletion.
-- [Story save client tests](story-save.test.mjs) cover server loading and ordered autosaves.
+- [Story save client tests](story-save.test.mjs) cover server loading, snapshot timing, invalid checkpoints and ordered autosaves.
 - [Room tests](game-rooms.test.mjs) cover restart vote thresholds, duplicate votes, timeout and disconnect handling.
 
 The [Story tests](story.test.mjs) cross all funding and window choices and drive the Palace lap with zero, two and four late gates. They also cover the HUD, road lights, plate, door and Rulo's hair.

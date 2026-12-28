@@ -2,27 +2,33 @@
 
 ## Input map
 
-| Mode and screen        | Primary click                                                   | Escape                                                                                        |
-| ---------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| Main menu              | Open the selected mode                                          | Close an open contextual layer                                                                |
-| Arcade mode menu       | Choose an action                                                | Return to the main menu                                                                       |
-| Track selection        | Choose a circuit                                                | Return to Arcade actions                                                                      |
-| Garage                 | Choose a car                                                    | Return to track selection                                                                     |
-| Story dialogue         | Advance one spoken line; choice controls handle their own click | Skip the remaining conversation, apply its required defaults and start the next playable race |
-| Story outside dialogue | Interact with the visible control                               | Open the Story menu                                                                           |
-| Arcade race            | Operate the clicked control                                     | Open the race menu and pause the local simulation                                             |
-| Multiplayer room       | Operate the clicked control                                     | Open the local menu; the shared race keeps running                                            |
-| Any open modal         | Use its actions                                                 | Close the modal or return one level                                                           |
+| Screen | Primary click | Escape |
+| --- | --- | --- |
+| License | Edit and submit the license | Keep the required form open |
+| Main menu | Enter the selected mode | Stay on the main menu |
+| Arcade menu | Choose an action | Open Resume, Main Menu and Quit Game |
+| Track picker and garage | Choose a circuit or car | Open the menu with Back to the previous selection |
+| Multiplayer lobby or room | Operate the chosen control | Open a local menu with Back or Leave Session |
+| Story dialogue | Advance one spoken line or choose a single answer | Skip to the race with existing decisions and defaults for unanswered choices |
+| Story outside dialogue | Operate the visible control | Pause and offer Load Game, New Game and the applicable race actions |
+| Solo departure, race, results and return | Operate the clicked control or grab the shifter during driving | Pause and offer resume, restart, main menu and quit |
+| Shared departure, race and results | Drive or vote | Open the local menu while the session continues |
+| Campaign list or replacement confirmation | Select a slot, confirm or cancel | Go back one level and restore focus |
+| Open pause menu | Use the selected action | Close and restore the previous screen |
+
+Arcade currently has no spoken dialogue. Its race canvas uses the primary button for the shifter. Quit Game requests window closure and returns to the main menu when the browser keeps the tab open.
 
 The modal captures focus and pointer input. Its local multiplayer actions are resume, vote to restart and leave. Opening it clears held driving controls on that client. The server alone changes a shared grid.
 
 ## Restart vote
 
-Any connected human in a started room may propose a restart; the proposer casts an initial yes. Every connected human in the room may vote once, including a driver who has finished. AI drivers do not vote. Approval requires a strict majority of the currently connected humans. A no vote rejects immediately once that majority becomes impossible. Disconnects leave the electorate and trigger a fresh threshold calculation. A 20 second timeout expires the proposal without changing the race. A duplicate request keeps the first vote. Approval clears all results and poses, increments the room restart version and schedules one shared grid start three seconds later.
+Any connected human in a started room may propose a restart. The proposer casts an initial yes. Every connected human in the room may vote once, including a driver who has finished. AI drivers do not vote. Approval requires a strict majority of the currently connected humans, with at least two humans present. A tie rejects the proposal. A no vote rejects immediately once that majority becomes impossible. Disconnects leave the electorate and trigger a fresh threshold calculation. The 20 second deadline takes precedence over changes in membership. Expiry leaves the race intact. A duplicate request keeps the first vote. Approval clears all results and poses, increments the room restart version and schedules one shared grid start three seconds later. The service discards late positions, finishes and AI updates from the previous start.
 
 ## Story save model
 
-The server keeps three automatic campaign slots per profile in SQLite. Chapter transitions and race completion write a full state snapshot; the browser serializes writes so later chapters cannot overtake earlier saves. Story entry resumes the most recently played slot. Load Game lists saved slots. New Game uses an empty slot, or asks which existing campaign to replace after warning about deletion. Loading an older slot makes it the active campaign as soon as its next checkpoint is saved. Arcade and Multiplayer never call the Story save endpoint. No manual Save Game command is needed because every durable narrative transition and completed race writes immediately.
+The server keeps three campaign slots per profile in SQLite. Every chapter cut and completed race queues an immutable snapshot. The browser waits for outstanding writes before reading. This gives each decision a durable checkpoint without a manual save command. Story entry resumes the last active valid campaign. A failed request reports an error. Missing or invalid data lets the game try the next valid slot, then begin a new campaign when none remains.
+
+Load Game activates the latest server copy immediately, preserving its revision. New Game uses a free slot or asks which campaign to replace, with Cancel focused. A single conditional write replaces the confirmed revision. If another tab changes that slot first, the player can check the list again. Arcade and Multiplayer leave campaign data untouched.
 
 ## Reference patterns
 
@@ -32,4 +38,4 @@ The server keeps three automatic campaign slots per profile in SQLite. Chapter t
 
 ## Verification
 
-Automated coverage lives in [Story save tests](../../tests/game-story-saves.test.mjs), [client Story save tests](../../tests/story-save.test.mjs), [room tests](../../tests/game-rooms.test.mjs) and [chapter tests](../../tests/story.test.mjs). A desktop browser and multiple clients are still required to verify focus restoration, visual feedback and a live shared restart.
+Automated coverage lives in [Story save tests](../../tests/game-story-saves.test.mjs), [client Story save tests](../../tests/story-save.test.mjs), [room tests](../../tests/game-rooms.test.mjs) and [chapter tests](../../tests/story.test.mjs). The [menu tests](../../tests/game-escape-menu.test.mjs) cover input routing and cancellation. [GAME-08](../../.agents/investigations/game-08.md) records the browser and two-client checks.

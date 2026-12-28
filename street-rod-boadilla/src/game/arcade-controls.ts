@@ -32,7 +32,7 @@ export function bindControls(game: ArcadeSession) {
     radio: {
       available: () =>
         !game.paused &&
-        !game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')?.open &&
+        !game.root.querySelector('.srb-escape-menu[open]') &&
         !document.hidden &&
         game.options.hidden &&
         !game.stagedScene &&
@@ -62,7 +62,7 @@ export function bindControls(game: ArcadeSession) {
 export function bindShifter(game: ArcadeSession) {
   const shifter = shiftIndicator(game.root, game.active, {
     canvas: game.canvas,
-    acceptsShift: () => game.driving() || game.drivingReport(),
+    acceptsShift: () => game.acceptsKeys() && (game.driving() || game.drivingReport()),
     canEngage: gear => canShift(game.drive, gear),
     sensitivity: () => game.shiftSensitivity,
     mechanicalRpm: () => carPhysics[game.drive.model].mechanicalRpm,
@@ -226,20 +226,19 @@ export function receiveRoom(game: ArcadeSession, state: RoomState, start?: numbe
 function receiveLiveRoom(game: ArcadeSession, state: RoomState, start?: number) {
   const { room } = state
   if (!room || room.id !== game.online?.room.id) {
-    if (game.phase === 'driving' || game.phase === 'pullout') {
-      game.partyMenu.error('Race disconnected')
-      game.returnToMenu()
-    }
+    game.partyMenu.error('Race disconnected')
+    game.returnToMenu()
     return
   }
   const restarted = (room.restartVersion ?? 0) > game.online.restartVersion
   game.online.room = room
-  if (restarted && start !== undefined) return restartForVote(game, room, start)
-  game.rivals?.receive(room, state.now)
+  if (restarted && start !== undefined) restartForVote(game, room, start)
+  else game.rivals?.receive(room, state.now)
   showRestartVote(game, state)
 }
 
 function restartForVote(game: ArcadeSession, room: NonNullable<RoomState['room']>, start: number) {
+  game.root.querySelector<HTMLDialogElement>('.srb-escape-menu[open]')?.close()
   game.online!.start = start
   game.online!.restartVersion = room.restartVersion ?? 0
   game.online!.onGrid = true
@@ -249,16 +248,20 @@ function restartForVote(game: ArcadeSession, room: NonNullable<RoomState['room']
 
 function showRestartVote(game: ArcadeSession, state: RoomState) {
   const vote = state.room?.vote
-  if (!vote) return
+  if (!vote || !game.online) return
+  const signature = JSON.stringify(vote)
+  if (game.online.lastVote === signature) return
+  game.online.lastVote = signature
+  const dialog = game.root.querySelector('.srb-escape-menu[open]')
+  const propose = dialog?.querySelector<HTMLButtonElement>('[data-propose]')
+  if (propose) propose.hidden = vote.status === 'open'
   let banner = game.root.querySelector<HTMLElement>('.srb-restart-vote')
   if (!banner) {
     banner = document.createElement('section')
     banner.className = 'srb-restart-vote'
     banner.setAttribute('aria-live', 'polite')
-    game.root.append(banner)
+    ;(dialog ?? game.root).append(banner)
   }
-  const signature = JSON.stringify(vote)
-  if (banner.dataset.vote === signature) return
   banner.dataset.vote = signature
   const yes = vote.votes.filter(row => row.choice === 'yes').length
   const no = vote.votes.filter(row => row.choice === 'no').length
@@ -277,5 +280,8 @@ function showRestartVote(game: ArcadeSession, state: RoomState) {
       button.onclick = () => game.connection.command('castRestartVote', choice)
       banner.append(button)
     }
-  } else setTimeout(() => banner?.remove(), 5000)
+  } else if (vote.status !== 'open')
+    setTimeout(() => {
+      if (banner.dataset.vote === signature) banner.remove()
+    }, 5000)
 }

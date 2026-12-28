@@ -210,6 +210,11 @@ test('lamps go dark or hang on their wire, windows leave as pebbles, and a repai
   effects.reset()
   assert.ok(looks.every(look => look.lengthSq() === 0) && poses.every(pose => pose.equals(poses[0])))
   assert.equal(kit.calls.swept.length, 1)
+  const counts = Object.fromEntries(Object.entries(kit.calls).map(([key, events]) => [key, events.length]))
+  effects.observe(drive, true)
+  assert.equal(looks[pieceIndex.headLeft].y, 1)
+  assert.equal(looks[pieceIndex.rightFront].x, 2)
+  assert.deepEqual(Object.fromEntries(Object.entries(kit.calls).map(([key, events]) => [key, events.length])), counts)
   car.dispose()
 })
 

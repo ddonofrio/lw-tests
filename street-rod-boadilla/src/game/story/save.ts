@@ -1,24 +1,34 @@
 import type { Profile } from '../player.ts'
 import type { ChapterState } from './chapter.ts'
 
-export type StorySave = { state: ChapterState; savedAt: number; slot: number; revision?: number; updatedAt?: string }
+import { validSave, type StorySave } from './checkpoint.ts'
+export { validSave, type StorySave }
+
 const pending = new Map<string, Promise<void>>()
 
 export async function readStorySave(profile: Profile): Promise<StorySave | undefined> {
-  const result = await exchange(profile, { action: 'load' })
-  return result.saves.find((save: unknown) => validSave(save, profile.id))
+  return (await listStorySaves(profile))[0]
 }
 
 export async function listStorySaves(profile: Profile): Promise<StorySave[]> {
+  await pending.get(profile.id)?.catch(() => {})
   const result = await exchange(profile, { action: 'load' })
   return result.saves.filter((save: unknown) => validSave(save, profile.id))
 }
 
-export function writeStorySave(profile: Profile, state: ChapterState, slot: number) {
+export async function activateStorySave(profile: Profile, slot: number) {
+  await pending.get(profile.id)
+  const { save } = await exchange(profile, { action: 'activate', slot })
+  if (!validSave(save, profile.id) || save.slot !== slot) throw Error('Campaign unavailable')
+  return save
+}
+
+export function writeStorySave(profile: Profile, state: ChapterState, slot: number, expectedRevision?: number) {
+  const save = { state: structuredClone(state), savedAt: Date.now() }
   const previous = pending.get(profile.id) ?? Promise.resolve()
   const next = previous
     .catch(() => {})
-    .then(() => exchange(profile, { action: 'save', slot, save: { state: structuredClone(state), savedAt: Date.now() } }))
+    .then(() => exchange(profile, { action: 'save', slot, save, expectedRevision }))
     .then(() => {})
   pending.set(profile.id, next)
   const clear = () => {
@@ -32,48 +42,6 @@ export async function deleteStorySave(profile: Profile, slot: number) {
   await pending.get(profile.id)?.catch(() => {})
   const result = await exchange(profile, { action: 'delete', slot })
   return result.deleted === true
-}
-
-export function validSave(value: unknown, profile: string): value is StorySave {
-  if (!value || typeof value !== 'object') return false
-  const save = value as Partial<StorySave>
-  const state = save.state
-  const beats = [
-    'walk',
-    'offer',
-    'appeal',
-    'again',
-    'pay',
-    'loan',
-    'exit',
-    'lot',
-    'departure',
-    'window',
-    'answer',
-    'reaction',
-    'drive',
-    'return',
-    'outside',
-    'end',
-  ]
-  return !!(
-    Number.isFinite(save.savedAt) &&
-    typeof save.slot === 'number' &&
-    Number.isSafeInteger(save.slot) &&
-    save.slot >= 1 &&
-    save.slot <= 3 &&
-    state &&
-    state.profile === profile &&
-    beats.includes(state.resumeBeat ?? '') &&
-    state.car?.model === 'hatch' &&
-    state.car.owner === 'Rulo' &&
-    state.car.plate === 'RULO-001' &&
-    typeof state.cashChange === 'number' &&
-    Number.isFinite(state.cashChange) &&
-    typeof state.debtToDani === 'number' &&
-    Number.isFinite(state.debtToDani) &&
-    typeof state.complete === 'boolean'
-  )
 }
 
 async function exchange(profile: Profile, body: object) {

@@ -25,7 +25,15 @@ export type RoomState = Omit<LobbyState, 'room'> & {
   notice?: { id: string; nickname: string }
   kicked?: boolean
 }
-type Command = { action: string; value?: string; pose?: RivalPose; result?: Pick<RaceResult, 'outcome' | 'elapsed'>; udp?: boolean }
+type Command = {
+  action: string
+  value?: string
+  pose?: RivalPose
+  result?: Pick<RaceResult, 'outcome' | 'elapsed'>
+  udp?: boolean
+  restartVersion?: number
+  proposal?: number
+}
 
 export const pulloutSeconds = 2.5
 
@@ -94,6 +102,8 @@ class RaceConnectionSession {
   link!: RTCPeerConnection | undefined
   party!: string | undefined
   clockOffset = 0
+  restartVersion = 0
+  proposal?: number
   received
   timer!: ReturnType<typeof setTimeout>
   constructor(signal: AbortSignal, host: Connection) {
@@ -154,7 +164,7 @@ class RaceConnectionSession {
     const profile = this.host.identity()
     if (!profile) return this.schedule(800)
     const pose = this.host.pose()
-    const command = this.commands.shift() ?? (pose ? { action: 'drive', pose } : { action: 'poll' })
+    const command = this.commands.shift() ?? (pose ? { action: 'drive', pose, restartVersion: this.restartVersion } : { action: 'poll' })
     this.busy = true
     const from = performance.now()
     try {
@@ -165,6 +175,8 @@ class RaceConnectionSession {
       const { state, start } = await sendRoom(profile, udp ? { ...command, udp } : command)
       if (this.signal.aborted || this.host.identity() !== profile) return
       this.inRoom = !!state.room
+      this.restartVersion = state.room?.restartVersion ?? 0
+      this.proposal = state.room?.vote?.startedAt
       this.clockOffset = state.now - (performance.now() + from) / 2
       const next = state.room?.players.some(p => p.ai) ? state.room.id : undefined
       if (next !== this.party) {
@@ -203,11 +215,13 @@ class RaceConnectionSession {
     const owner = this
     return {
       command(action: string, value?: string) {
-        if (action !== 'poll') owner.commands.push({ action, value })
+        if (action === 'castRestartVote')
+          owner.commands.push({ action, value, proposal: owner.proposal, restartVersion: owner.restartVersion })
+        else if (action !== 'poll') owner.commands.push({ action, value })
         owner.schedule(0)
       },
       finish({ outcome, elapsed }: RaceResult) {
-        owner.commands.push({ action: 'finish', result: { outcome, elapsed } })
+        owner.commands.push({ action: 'finish', result: { outcome, elapsed }, restartVersion: owner.restartVersion })
         owner.schedule(0)
       },
     }

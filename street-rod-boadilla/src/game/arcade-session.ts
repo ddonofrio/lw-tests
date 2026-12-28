@@ -142,6 +142,7 @@ export class ArcadeSession {
   orbitTime!: number
   pulloutTime!: number
   fadeTime!: number
+  returnToMain = false
   travelled!: number
   settling!: number
   finishSceneTime!: number
@@ -162,7 +163,8 @@ export class ArcadeSession {
   labCoast!: (() => void) | undefined
   creating!: boolean
   menuState!: string
-  online!: { room: Party; self: string; start: number; index: number; onGrid: boolean; restartVersion: number } | undefined
+  online!:
+    { room: Party; self: string; start: number; index: number; onGrid: boolean; restartVersion: number; lastVote?: string } | undefined
   rivals!: ReturnType<typeof raceRivals> | undefined
   // The client installs these groups in dependency order.
   declare lifecycle: ReturnType<typeof mountShell>['lifecycle']

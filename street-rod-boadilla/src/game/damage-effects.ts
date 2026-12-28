@@ -217,7 +217,7 @@ class DamageEffectsSession {
     this.sound.shatter(1)
   }
 
-  showLamp = (drive: Drive, lamp: number, state: LampState) => {
+  showLamp = (drive: Drive, lamp: number, state: LampState, restoring: boolean) => {
     const name = lamps[lamp],
       { x, y, z, spot: round } = sockets[lamp],
       look = this.car.skin.looks[pieceIndex[name]],
@@ -227,7 +227,7 @@ class DamageEffectsSession {
     look.set(crack, dark, x + 0.05, y + 0.02)
     if (round) this.car.skin.looks[pieceIndex[round]].set(crack, dark, 0.42 * x, 0.62)
     Object.assign(this.swings[lamp], { along: 0.5, across: this.spread(0.6), alongRate: 5, acrossRate: this.spread(4) })
-    if (state === 'whole') return
+    if (restoring || state === 'whole') return
     if (state === 'cracked') return this.sound.tick(1)
     this.sound.glass(0.75)
     const place = this.car.anchor([x, y, 1.07 * z], this.spot)
@@ -298,7 +298,7 @@ class DamageEffectsSession {
   }
 
   // Once per tick.
-  onObserve = (drive: Drive) => {
+  onObserve = (drive: Drive, restoring = false) => {
     const { harm } = drive
     if (harm.dentCount < this.dents) this.reset()
     if (harm.dentCount !== this.dents) {
@@ -313,7 +313,7 @@ class DamageEffectsSession {
     for (let i = 0; i < this.shown.length; i++)
       if (harm.lamps[i] !== this.shown[i]) {
         this.shown[i] = harm.lamps[i]
-        this.showLamp(drive, i, this.shown[i])
+        this.showLamp(drive, i, this.shown[i], restoring)
       }
     for (let i = 0; i < this.cracked.length; i++) {
       const pane = harm.panes[i],
@@ -326,11 +326,12 @@ class DamageEffectsSession {
         i < 2 ? pane.right : -pane.ahead,
         Math.max(0.95, Math.min(1.3, pane.up + 0.3)),
       )
+      if (restoring) continue
       if (pane.burst) this.shower(drive, i)
       else this.sound.glass(0.45)
     }
-    this.loose.observe(drive)
-    this.wheels.observe(drive)
+    this.loose.observe(drive, restoring)
+    this.wheels.observe(drive, restoring)
   }
 
   onRender = (drive: Drive, seconds: number) => {

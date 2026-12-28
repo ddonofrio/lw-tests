@@ -7,9 +7,9 @@ const towns = new Map(),
 let timer
 function update() {
   const now = Date.now()
-  for (const [id, grid] of races) {
+  for (const [id, { grid, restartVersion }] of races) {
     grid.advance(now, 60)
-    parentPort.postMessage({ type: 'update', id, players: grid.snapshot() })
+    parentPort.postMessage({ type: 'update', id, restartVersion, players: grid.snapshot() })
     if (grid.done()) races.delete(id)
   }
   if (!races.size) {
@@ -24,8 +24,8 @@ parentPort.on('message', async message => {
     towns.set(track, await prepareGrid(track))
     parentPort.postMessage({ type: 'ready', track })
   } else if (type === 'start') {
-    races.set(id, startGrid(towns.get(track), message.players, message.startAt))
+    races.set(id, { grid: startGrid(towns.get(track), message.players, message.startAt), restartVersion: message.restartVersion })
     timer ??= setInterval(update, 200)
-  } else if (type === 'human') races.get(id)?.human(message)
+  } else if (type === 'human') races.get(id)?.grid.human(message)
   else if (type === 'stop') races.delete(id)
 })

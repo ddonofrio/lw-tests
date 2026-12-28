@@ -6,6 +6,7 @@ import { Group, Matrix4 } from 'three'
 import { costume } from '../src/game/story/cast.ts'
 import { buildFigure } from '../src/characters/figure.ts'
 import { Chapter, borrowed, lapRecord, responses } from '../src/game/story/chapter.ts'
+import { validSave } from '../src/game/story/checkpoint.ts'
 import { crowdLevel, shoe } from '../src/game/story/sound.ts'
 import { script } from '../src/game/story/dialogue.ts'
 import { leaveBay, hinge, pane } from '../src/game/story/car.ts'
@@ -163,6 +164,52 @@ test('skipping the remaining Story dialogue records required choices and starts 
   assert.equal(saves.at(-1).resumeBeat, 'drive')
 })
 
+test('one click advances a spoken passage past silent gaps and stops at choices', () => {
+  const chapter = new Chapter('test', () => {})
+  const line = script('Alex')
+  for (let i = 0; i < 4; i++) chapter.advanceDialogue()
+  assert.match(line(chapter)[2], /gas/)
+  chapter.advanceDialogue()
+  assert.equal(chapter.beat, 'offer')
+  assert.equal(chapter.advanceDialogue(), false)
+  chapter.choose(1)
+  chapter.advanceDialogue()
+  assert.equal(chapter.beat, 'again')
+  chapter.choose(1)
+  chapter.advanceDialogue()
+  assert.equal(chapter.beat, 'exit')
+})
+
+test('restoring an answer keeps the reaction and skipping preserves earlier choices in one checkpoint', () => {
+  const ledger = []
+  const chapter = reachWindow('loan', state => ledger.push(structuredClone(state)))
+  chapter.choose(0)
+  const restored = new Chapter('test', () => {}, chapter.state)
+  assert.equal(restored.reaction, 'astonished')
+  restored.advanceDialogue()
+  assert.equal(script('Alex')(restored), undefined)
+  chapter.skipConversation()
+  assert.equal(chapter.state.answer, 'cocky')
+  assert.equal(chapter.state.debtToDani, 20)
+  assert.deepEqual(
+    ledger.filter(row => row.answer).map(row => row.resumeBeat),
+    ['reaction', 'drive'],
+  )
+})
+
+test('restarting after a finish clears the lap and keeps the existing campaign decisions', () => {
+  const chapter = reachWindow('loan', () => {})
+  chapter.choose(2)
+  chapter.advance(7)
+  const before = structuredClone(chapter.state)
+  chapter.finish({ elapsed: 77 })
+  chapter.restartRace()
+  assert.deepEqual(chapter.state, before)
+  chapter.finish({ elapsed: 65 })
+  assert.equal(chapter.state.lap.elapsed, 65)
+  assert.equal(chapter.beat, 'return')
+})
+
 test('reverse inside the bay, then pull forward to the grid without starting the clock', () => {
   const session = createSession({ course, ground: () => 0 }, 5)
   const path = leaveBay({ parked, drive: session.drive })
@@ -257,6 +304,13 @@ test('real Palace laps preserve references, engine condition and damage at the o
       assert.ok(record.elapsed > record.splits[3])
       assert.equal(record.engine.cylinders, drive.cylinders)
       assert.notEqual(record.harm, drive.harm)
+      const chapter = reachWindow('loan', () => {})
+      chapter.skipConversation()
+      chapter.finish(record)
+      const saved = JSON.parse(JSON.stringify({ slot: 1, savedAt: 1, state: chapter.state }))
+      assert.equal(validSave(saved, 'test'), true)
+      saved.state.lap.harm.parts = {}
+      assert.equal(validSave(saved, 'test'), false)
       const home = automaticParking(world.track, id, drive, parked, record)
       const last = home.step(home.duration)
       assert.equal(drive.speed, 0)

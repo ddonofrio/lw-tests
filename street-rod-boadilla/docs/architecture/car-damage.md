@@ -2,6 +2,8 @@
 
 A [collision](collisions.md) marks the car where it was hit, and the car carries the damage for the rest of the run. [damage.ts](../../src/game/damage.ts) is the part that belongs to the simulation: `suffer` runs at the end of each 120 Hz tick, reads the new contacts and the falls on the road, and writes `harm` on the drive. It reads no clock and no `Math.random`, and it does not import three.js. [damage-effects.ts](../../src/game/damage-effects.ts) watches `harm` and shows it. It never writes the drive.
 
+The [Story director](story.md) restores the saved lap's visible damage for automatic parking and the last shot. Restoration applies dent, panel, lamp, glass and wheel states silently. The usual effect reset still repairs the car when leaving the campaign.
+
 Crashes never set off, feed or reuse an [engine failure](engine-failures.md).
 
 ## How hard a blow is

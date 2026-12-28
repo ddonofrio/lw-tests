@@ -65,7 +65,7 @@ class RoomServiceSession {
           return
         }
         const room = this.rooms.get(message.id)
-        if (!room || room.startAt === undefined) return
+        if (!room || room.startAt === undefined || (message.restartVersion ?? 0) !== (room.restartVersion ?? 0)) return
         for (const update of message.players) {
           const bot = room.players.find(player => player.ai && player.id === update.id)
           if (!bot || bot.result) continue
@@ -117,7 +117,7 @@ class RoomServiceSession {
     if (room.players.every(player => player.result)) room.closeAt ??= now + resultsMs
   }
 
-  leave = (session, now) => {
+  leave = (session, now, sweeping = false) => {
     const room = session?.room
     if (!room) return
     const index = room.players.findIndex(player => player.session === session)
@@ -138,14 +138,14 @@ class RoomServiceSession {
       this.sendHuman(room, player)
       this.settle(room, now)
     }
-    this.resolveVote(room, now)
+    if (!sweeping) this.resolveVote(room, now)
     if (!room.players.some(player => player.session)) this.closeRoom(room)
   }
 
   sweep = now => {
     for (const [token, session] of this.sessions) {
       if (now - session.seenAt < presenceMs) continue
-      this.leave(session, now)
+      this.leave(session, now, true)
       this.sessions.delete(token)
     }
     for (const room of this.rooms.values()) {
@@ -212,7 +212,7 @@ class RoomServiceSession {
     return { status: 200, body }
   }
 
-  exchange = ({ profile, action, value, pose, result, udp }, now) => {
+  exchange = ({ profile, action, value, pose, result, udp, restartVersion, proposal }, now) => {
     this.sweep(now)
     let session = this.sessions.get(profile.id)
     if (session) {
@@ -247,10 +247,12 @@ class RoomServiceSession {
     if (!room) return invalid(409, 'Join a room first.')
     const player = room.players.find(player => player.session === session)
     if (action === 'rtc') return this.negotiate(session, room, player, value)
+    if (restartVersion !== undefined && restartVersion !== (room.restartVersion ?? 0)) return this.snapshot(session, now)
+    if (proposal !== undefined && room.vote?.startedAt !== proposal) return this.snapshot(session, now)
     if (voteActions.has(action)) return this.voteCommand(action, room, player, value, now) ?? this.snapshot(session, now)
     if (lobbyActions.has(action)) {
       if (room.startAt !== undefined) return invalid(409, 'This race has already started.')
-    } else if (!voteActions.has(action)) {
+    } else {
       if (room.startAt === undefined || now < room.startAt) return invalid(409, 'The race has not started.')
       if (player.result) return invalid(409, 'You have already finished this race.')
     }
@@ -381,7 +383,8 @@ class RoomServiceSession {
     const yes = electorate.filter(player => vote.votes.get(player.id) === 'yes').length
     const no = electorate.filter(player => vote.votes.get(player.id) === 'no').length
     const threshold = Math.floor(electorate.length / 2) + 1
-    if (yes >= threshold && electorate.length >= 2) {
+    if (now >= vote.expiresAt) vote.status = 'expired'
+    else if (yes >= threshold && electorate.length >= 2) {
       vote.status = 'approved'
       room.closeAt = undefined
       room.restartVersion = (room.restartVersion ?? 0) + 1
@@ -395,8 +398,7 @@ class RoomServiceSession {
         this.worker?.postMessage({ type: 'stop', id: room.id })
         this.sendGridUpdate(room)
       }
-    } else if (now >= vote.expiresAt) vote.status = 'expired'
-    else if (!electorate.length || no > electorate.length - threshold) vote.status = 'rejected'
+    } else if (electorate.length < 2 || no > electorate.length - threshold) vote.status = 'rejected'
   }
 
   publicVote(room) {
@@ -469,6 +471,7 @@ class RoomServiceSession {
     this.worker.postMessage({
       type: 'start',
       id: room.id,
+      restartVersion: room.restartVersion ?? 0,
       track: room.track,
       startAt: room.startAt,
       players: room.players.map(({ id, car, ai }) => ({ id, car, ai })),

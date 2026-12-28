@@ -1,6 +1,6 @@
 # GAME-08. Ticket 8 regressions
 
-Confirmed. Reproduction. Game client and shared API. Opened 2026-12-28.
+Confirmed. Verification. Game client and shared API. Opened 2026-12-28.
 
 ## Reason
 
@@ -18,6 +18,14 @@ Read-only inspection found a single profile key and a text timestamp. Chrome 159
 
 2026-12-28. Reproduced both independent failures. The [migration test](../../tests/game-story-saves.test.mjs) failed with the reported missing column before the fix. On Node 26.7.0 a SQLite backup of the existing database opened twice, kept all four table counts, passed integrity checks and served both rooms and Story.
 
+2026-12-28. Tested the production entry with Playwright, Chrome 159 on Windows and SwiftShader at 960 × 540. The harness served the bundle from disk, exposed the session for assertions and routed HTTP requests into the game service with disposable SQLite storage. It advanced selected cinematics and supplied a finish result for return and end checks. The browser checks covered a click, a refusal and loan, skips during the opening, lot and final exchange, a paused race, held inputs, restart, slot choice, immediate exit and reload, cancellation and replacement, window, return, exit and completed checkpoints, Arcade selection and restart. Chrome kept the tab open for Quit Game and displayed the main menu.
+
+Two independent Chrome contexts used the same room service. A local menu kept the shared race clock running. Tests covered a split vote, approval, simultaneous restart version, expiry, disconnect and cleanup. An initial run exposed a stale position returning HTTP 409. The repeated run passed without that error. Arcade and multiplayer sent zero Story requests. No remote machines or public deployment were involved.
+
+Read-only checks on the live file later found the slot column, one valid campaign and a successful integrity check. A load for a disposable identity against the running Vite instance on port 5174 returned HTTP 200 and a save list.
+
+The final Chrome run returned from Arcade actions to the main menu, restarted Quick Race on Track 2, entered Story on Track 1 and restored Track 2 after leaving Story. The original HUD checks and the behavioral menu tests covered the two stages of navigation.
+
 ## Next step
 
-Check the browser flows against disposable data.
+Reopen for a failing schema, saved checkpoint or room transition with reproduction steps.

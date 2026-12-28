@@ -130,6 +130,22 @@ test('a corrupt server snapshot is discarded and Story can start without old pro
   assert.deepEqual(await act(first, 'load'), { saves: [], save: null })
 })
 
+test('activating a campaign keeps its latest contents and revision even when the list is stale', async t => {
+  const { act, reopen } = await setup(t)
+  await act(first, 'save', { save })
+  await act(first, 'save', { save: { ...save, savedAt: 2 } })
+  await act(first, 'save', { slot: 2, save })
+  const selected = await act(first, 'activate', { slot: 1 })
+  assert.equal(selected.save.savedAt, 2)
+  assert.equal(selected.save.revision, 2)
+  reopen()
+  assert.equal((await act(first, 'load')).save.slot, 1)
+  await act(first, 'save', { slot: 1, save, expectedRevision: 1 }, 409)
+  await act(first, 'save', { slot: 1, save, expectedRevision: 0 }, 409)
+  assert.equal((await act(first, 'load')).save.savedAt, 2)
+  await act(second, 'activate', { slot: 1 }, 404)
+})
+
 test('three independent campaign slots sort by last played and delete independently', async t => {
   const { act } = await setup(t)
   for (const slot of [1, 2, 3]) await act(first, 'save', { slot, save: { ...save, savedAt: slot } })

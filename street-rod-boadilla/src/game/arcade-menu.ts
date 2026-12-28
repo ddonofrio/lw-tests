@@ -116,7 +116,10 @@ export function showModes(game: ArcadeSession, focus = false) {
   if (focus) game.compete.focus({ preventScroll: true })
 }
 
-export function returnToMenu(game: ArcadeSession) {
+export function returnToMenu(game: ArcadeSession, main = false) {
+  game.returnToMain = main
+  game.root.querySelector<HTMLDialogElement>('.srb-escape-menu[open]')?.close()
+  game.root.querySelector('.srb-restart-vote')?.remove()
   if (game.online) {
     game.connection.command('leave')
     game.rivals?.dispose()
@@ -146,7 +149,7 @@ export function drivingReport(game: ArcadeSession) {
 }
 
 export function acceptsKeys(game: ArcadeSession) {
-  if (game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')?.open) return false
+  if (game.root.querySelector('.srb-escape-menu[open]')) return false
   return (!game.story && !game.paused && game.phase === 'pullout') || game.driving() || game.drivingReport()
 }
 
@@ -192,22 +195,27 @@ export function selectCircuit(game: ArcadeSession, circuit: ArcadeSession['circu
 }
 
 export function escapeMenu(game: ArcadeSession) {
-  const pauseMenu = game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')
-  if (pauseMenu?.open) return pauseMenu.close()
+  const pauseMenu = game.root.querySelector<HTMLDialogElement>('.srb-escape-menu[open]')
+  if (pauseMenu) return pauseMenu.requestClose()
   if (game.story && game.phase !== 'returning') {
     if (game.story.subtitles.visible) return game.story.skipConversation()
     return showEscapeMenu(game)
   }
-  if (!game.options.hidden) {
-    game.closeOptions()
-  } else if (game.phase === 'menu' && !game.modes.hidden) {
-    game.modes.hidden = true
-    game.modeSelect.show()
-  } else if (game.phase === 'garage') {
+  if (!game.options.hidden) return game.closeOptions()
+  if ((game.phase === 'menu' && !game.modes.hidden) || ['garage', 'party', 'track'].includes(game.phase))
+    return showEscapeMenu(game, () => previousScreen(game))
+  if (['pullout', 'driving', 'finish', 'home'].includes(game.phase)) showEscapeMenu(game)
+}
+
+function previousScreen(game: ArcadeSession) {
+  if (game.phase === 'garage') {
     game.picker.close()
     game.phase = 'track'
     game.tracks.hidden = false
     game.trackButton.focus({ preventScroll: true })
+  } else if (game.phase === 'menu' && !game.modes.hidden) {
+    game.modes.hidden = true
+    game.modeSelect.show()
   } else if (game.phase === 'party') game.partyMenu.back()
   else if (game.phase === 'track' && game.creating) {
     game.creating = false
@@ -215,5 +223,4 @@ export function escapeMenu(game: ArcadeSession) {
     game.phase = 'party'
     game.partyMenu.open()
   } else if (game.phase === 'track') game.showModes(true)
-  else if (game.phase === 'pullout' || game.phase === 'driving' || game.phase === 'finish' || game.phase === 'home') showEscapeMenu(game)
 }

@@ -28,7 +28,7 @@ The **Rally Hatch** sits between the other cars in weight and acceleration. The 
 | **Q** | Open or close the [car radio](#car-radio) during the pullout or race. |
 | **1** / **2** | Turn the music up or down when the radio is open. |
 | **3** / **4** | Select the previous or next station when the radio is open. |
-| **Escape** | Back out of selection screens, or open the contextual menu during a race |
+| **Escape** | Open the contextual menu during selection, driving or results. Press again to go back one level. |
 
 The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The engaged gear is mint. Gold marks the next selection and coral warns of a dangerous or blocked shift. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
@@ -66,7 +66,7 @@ Throttle can rev the engine without driving the wheels while in neutral or while
 
 Follow Dani out of Universidad Boadilla. Choose how to pay for fuel and answer him at the driver's window. The car stays still while you decide. Start at Pamela's signal and drive one lap of Track 1 in Rulo's Rally Hatch. The four checkpoints record your times even if you arrive late. The car returns automatically after the finish. The chapter ends when you get out and close the door.
 
-Click the scene to advance one dialogue line. Click a choice to answer. Escape skips the remaining conversation and starts the next race. Outside dialogue it opens the Story menu. **Load Game** resumes the server campaign; **New Game** confirms before replacing it. The [chapter record](architecture/story.md) is separate from Arcade standings.
+Click the scene to advance one dialogue line. Click a choice to answer. Escape skips the remaining conversation and starts the next race. Outside dialogue it opens the Story menu. **Load Game** makes the chosen campaign active immediately. **New Game** uses a free slot or asks which campaign to replace. Cancel keeps all three. **Restart Activity** keeps your decisions and restarts the current drive. The [chapter record](architecture/story.md) is separate from Arcade standings.
 
 ## Car radio
 
@@ -98,7 +98,7 @@ When either driving limit expires, the game places the car up to 10 m back on th
 
 A translucent **FINISH** banner hangs directly above each circuit's painted finish. Claudia appears on the right edge of the road during the last 200 m of a valid run. She waves her scarf as she sees your car approaching on the final straight and lowers it when the nose crosses the line. In multiplayer each driver sees her respond to their own car.
 
-After finishing Track 2 the car follows the west side of the Palace roundabout to join the return route. On both tracks the car drives back across the bridge, crosses the start and reverses into its original space. The automatic driver selects a gear for the current speed, shifts into reverse for parking and idles in neutral in the bay. Pamela stays at the start and watches the car return. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. During a rollover, the clock keeps running while the car tumbles. If it lands on all four wheels with the driver aboard and the car still drivable, you can carry on. If it comes to rest on its roof or side, the run ends. After a wreck, a blown engine, a false start or a timeout, the game returns to the menu ten seconds after the results appear. While the blown-engine report is on screen, you can still steer, brake, pull the handbrake and use the clutch as the car coasts. The engine stays off and the result is final. Press Escape to return sooner.
+After finishing Track 2 the car follows the west side of the Palace roundabout to join the return route. On both tracks the car drives back across the bridge, crosses the start and reverses into its original space. The automatic driver selects a gear for the current speed, shifts into reverse for parking and idles in neutral in the bay. Pamela stays at the start and watches the car return. The full-screen results count up to the final time, cumulative checkpoint times, top speed and distance. Each value settles with a click. With reduced motion enabled the numbers appear immediately. During a rollover, the clock keeps running while the car tumbles. If it lands on all four wheels with the driver aboard and the car still drivable, you can carry on. If it comes to rest on its roof or side, the run ends. After a wreck, a blown engine, a false start or a timeout, the game returns to the menu ten seconds after the results appear. While the blown-engine report is on screen, you can still steer, brake, pull the handbrake and use the clutch as the car coasts. The engine stays off and the result is final. Press Escape and choose **Main Menu** to return sooner.
 
 ### Points and standings
 
@@ -205,6 +205,6 @@ Some wrecks burn. A small fire under the bonnet grows, or fuel runs out behind t
 
 And now and then a wreck puts on a show. The car stays wrapped round a tree, which cracks and comes down across it. The wall over the hole buries its nose. It turns on its roof like a top, or stands on its nose, rocks and falls over. Or it sits there as if nothing had happened, until all four wheels fold out and the bumpers drop off.
 
-A hard frontal crash can burst the radiator. Steam pours out, the engine dies a few seconds later and the car rolls to a stop. Press Escape to leave.
+A hard frontal crash can burst the radiator. Steam pours out, the engine dies a few seconds later and the car rolls to a stop. Press Escape and choose **Main Menu** to leave.
 
 The camera pulls back and rises as the car builds speed, and sinks back to its place behind the car as you slow down. When the engine fails, the camera reacts too: it leans in, jumps back or tilts, and it moves further for a more violent failure. Every explosion goes off with a deep, rolling boom and a hard shake. It stays calm when your system asks for reduced motion. The suspension follows the terrain and the car can leave the ground over a crest. With a gear engaged, transmission and wheel inertia slow the rise in RPM in the air. The engine note follows throttle and RPM. The tyres scrub and leave fading rubber traces when they slip against the ground. The car follows your steering, including beyond the road edge.

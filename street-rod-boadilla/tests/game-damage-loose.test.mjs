@@ -51,6 +51,11 @@ test('a loose part moves with one end on the car, a lost one lies on the road, a
   }
   loose.reset()
   assert.ok(scene.children.length === 1 && bumper.visible && bumper.position.equals(at) && pose('doorRight').equals(first))
+  loose.observe(drive, true)
+  assert.equal(scene.children.length, 1, 'returning to a saved car must not launch its missing parts again')
+  assert.ok(!bumper.visible && pose('doorRight').elements[0] === 0)
+  loose.reset()
+  assert.ok(bumper.visible && pose('doorRight').equals(first))
   car.dispose()
 })
 

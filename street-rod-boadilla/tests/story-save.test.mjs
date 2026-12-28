@@ -56,3 +56,23 @@ test('a missing or invalid server save is ignored and delete is explicit', async
   assert.equal(validSave({ state: { ...state, profile: 'another-profile' }, savedAt: 1 }, profile.id), false)
   assert.equal(validSave({ state: { ...state, resumeBeat: 'invalid' }, savedAt: 1 }, profile.id), false)
 })
+
+test('queued saves freeze at the cut and an immediate reload waits for them', async t => {
+  const requests = api(t, request => (request.action === 'load' ? { saves: [] } : { saved: true }))
+  const current = { ...state }
+  const saving = writeStorySave(profile, current, 1)
+  current.resumeBeat = 'drive'
+  await Promise.all([saving, readStorySave(profile)])
+  assert.deepEqual(
+    requests.map(row => row.action),
+    ['save', 'load'],
+  )
+  assert.equal(requests[0].save.state.resumeBeat, 'offer')
+})
+
+test('unplayable checkpoints cannot hide the next valid save', async t => {
+  const saved = { state, slot: 2, savedAt: 1 }
+  const invalid = [{ resumeBeat: 'reaction', answer: undefined }, { resumeBeat: 'return' }, { complete: true }]
+  api(t, () => ({ saves: [...invalid.map(change => ({ ...saved, slot: 1, state: { ...state, ...change } })), saved] }))
+  assert.equal((await readStorySave(profile)).slot, 2)
+})

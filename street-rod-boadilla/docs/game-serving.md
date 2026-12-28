@@ -24,13 +24,13 @@ For production, run `npm run game:api` in the project checkout as an unprivilege
 
 ```nginx
 location ^~ /game/api/ {
-    client_max_body_size 16k;
+    client_max_body_size 128k;
     proxy_set_header Host $http_host;
     proxy_pass http://127.0.0.1:5175/api/;
 }
 ```
 
-The existing static publishing job only copies the web bundle. Install the API and proxy before publishing the new client and update the service with future changes to its code or track catalogue.
+Story accepts up to 128 KiB per request for completed laps with damage. The existing static publishing job only copies the web bundle. Install the API and proxy before publishing the new client and update the service with future changes to its code or track catalogue.
 
 ## Multiplayer
 

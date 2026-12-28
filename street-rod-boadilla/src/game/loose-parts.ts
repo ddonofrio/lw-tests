@@ -322,12 +322,15 @@ class LoosePartsSession {
   }
 
   // Once per tick.
-  onObserve = (drive: Drive) => {
+  onObserve = (drive: Drive, restoring = false) => {
     const { harm } = drive
     for (const id of parts) {
       const { state, side } = harm.parts[id]
       if (state === this.shown[id]) continue
-      if (state === 'loose') {
+      if (restoring) {
+        const { panel } = rows[id]
+        if (panel) this.car.hide(panel, state === 'gone')
+      } else if (state === 'loose') {
         Object.assign(this.swings[id], { a: 0, b: 0, aRate: 4, bRate: 0 })
         this.sound.clang(0.55)
         this.sound.knock(0.5)

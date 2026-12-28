@@ -29,8 +29,10 @@ export async function startRace(game: ArcadeSession, bay: Bay, event?: Event) {
     !game.warmup &&
     (game.plan.unlimited || (import.meta.env.DEV && game.manual && (await unlimitedCalibration(fetch, game.entry.id))))
   if (game.active.aborted || (game.phase !== 'garage' && !game.online) || selected !== game.entry) return
-  if (game.online) game.partyMenu.close()
-  else game.pulloutAim.copy(game.picker.close())
+  if (game.online) {
+    game.root.querySelector<HTMLDialogElement>('.srb-escape-menu[open]')?.close()
+    game.partyMenu.close()
+  } else game.pulloutAim.copy(game.picker.close())
   beginDrive(game, bay, !!unlimited, event)
 }
 
@@ -69,8 +71,27 @@ export function beginDrive(game: ArcadeSession, bay: Bay, unlimited: boolean, ev
   game.canvas.focus({ preventScroll: true })
 }
 
+export function clearActivity(game: ArcadeSession) {
+  game.stopDriving()
+  game.controls.clear()
+  game.closeRadio()
+  game.music.stop()
+  game.pedals.hide()
+  game.hud.hidden = true
+  game.raceHud.hide()
+  game.finishScene.group.visible = false
+  game.marks.clear()
+  game.particles.clear()
+  game.setPace(1)
+  resetEffects(game)
+  game.garage.park()
+  game.starter.reset()
+  game.chase.start(0)
+}
+
 export function restartOnlineRace(game: ArcadeSession, bay: Bay) {
   if (!game.online) return
+  clearActivity(game)
   game.rivals?.dispose()
   game.online.onGrid = true
   beginDrive(game, bay, false)

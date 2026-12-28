@@ -1,149 +1,201 @@
 import type { ArcadeSession } from './arcade-session.ts'
-import { beginDrive, armRace } from './arcade-race.ts'
-import { deleteStorySave, listStorySaves } from './story/save.ts'
+import { beginDrive, clearActivity } from './arcade-race.ts'
+import { activateStorySave, listStorySaves, writeStorySave, type StorySave } from './story/save.ts'
+import { newCampaign } from './story/chapter.ts'
 import { openStory } from './story/director.ts'
 
-const restoreFocus = new WeakMap<HTMLDialogElement, HTMLElement>()
-
-export function showEscapeMenu(game: ArcadeSession) {
-  const existing = game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')
-  if (existing?.open) return existing.close()
-  const dialog = existing ?? makeDialog(game)
-  if (!existing) game.root.append(dialog)
-  restoreFocus.set(dialog, document.activeElement instanceof HTMLElement ? document.activeElement : game.canvas)
-  if (!game.online) game.pause()
-  else game.controls.clear()
-  populate(dialog, game)
-  dialog.showModal()
-  dialog.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+function button(label: string, action: () => void) {
+  const node = document.createElement('button')
+  node.type = 'button'
+  node.textContent = label
+  node.onclick = action
+  return node
 }
 
-function makeDialog(game: ArcadeSession) {
+export function showEscapeMenu(game: ArcadeSession, back?: () => void) {
+  const current = game.root.querySelector<HTMLDialogElement>('.srb-escape-menu[open]')
+  if (current) return current.requestClose()
   const dialog = document.createElement('dialog')
   dialog.className = 'srb-escape-menu'
   dialog.setAttribute('aria-label', 'Pause menu')
-  dialog.addEventListener('cancel', event => {
+  game.root.append(dialog)
+  if (!game.online && game.phase !== 'party') game.pause()
+  else {
+    game.shifter.clear()
+    game.controls.clear()
+  }
+  const menu = new EscapeMenu(game, dialog, back)
+  dialog.oncancel = event => {
     event.preventDefault()
-    dialog.close()
-    game.canvas.focus({ preventScroll: true })
-  })
-  dialog.addEventListener('close', () => (restoreFocus.get(dialog) ?? game.canvas).focus({ preventScroll: true }))
-  return dialog
-}
-
-function populate(dialog: HTMLDialogElement, game: ArcadeSession) {
-  const storyActions =
-    game.phase === 'driving' || game.phase === 'pullout' || game.phase === 'finish' || game.phase === 'home'
-      ? ['Resume', 'Restart Activity', 'Load Game', 'New Game', 'Main Menu', 'Quit Game']
-      : ['Resume', 'Load Game', 'New Game', 'Main Menu', 'Quit Game']
-  const labels = game.story
-    ? storyActions
-    : game.online
-      ? ['Resume', 'Vote to Restart', 'Leave Session', 'Quit Game']
-      : ['Resume', 'Restart', 'Main Menu', 'Quit Game']
-  dialog.replaceChildren(...labels.map(label => actionButton(label, () => choose(label, dialog, game))))
-}
-
-function actionButton(label: string, action: () => void) {
-  const button = document.createElement('button')
-  button.type = 'button'
-  button.textContent = label
-  button.addEventListener('click', action)
-  return button
-}
-
-function choose(label: string, dialog: HTMLDialogElement, game: ArcadeSession) {
-  if (label === 'Resume') return dialog.close()
-  if (label === 'Restart' || label === 'Restart Activity') restart(game, dialog)
-  else if (label === 'Main Menu' || label === 'Leave Session') {
-    dialog.close()
-    game.returnToMenu()
-  } else if (label === 'Quit Game') {
-    dialog.close()
-    window.close()
-  } else if (label === 'Vote to Restart') {
-    game.connection.command('voteRestart')
-    dialog.close()
-  } else if (label === 'Load Game') void loadGame(game, dialog)
-  else if (label === 'New Game') void newGame(game, dialog)
-}
-
-function restart(game: ArcadeSession, dialog: HTMLDialogElement) {
-  if (game.online) return dialog.close()
-  const bay = game.garage.selected
-  beginDrive(game, bay, !!game.plan.unlimited)
-  if (game.story) armRace(game, true)
-  dialog.close()
-}
-
-async function loadGame(game: ArcadeSession, dialog: HTMLDialogElement) {
-  if (!game.player.profile) return
-  try {
-    const saves = await listStorySaves(game.player.profile)
-    if (!saves.length) return showSaveMessage(game, dialog, 'No Story save is available on the game server.')
-    chooseLoadedSave(game, dialog, saves)
-  } catch {
-    showSaveMessage(game, dialog, 'Story save could not be loaded. Check the game server.')
+    menu.back()
   }
-}
-
-async function newGame(game: ArcadeSession, dialog: HTMLDialogElement) {
-  if (!game.player.profile) return
-  try {
-    const saves = await listStorySaves(game.player.profile)
-    const occupied = new Set(saves.map(save => save.slot))
-    const available = [1, 2, 3].find(slot => !occupied.has(slot))
-    if (available) return startNewGame(game, dialog, available)
-    chooseReplacementSlot(game, dialog, saves)
-  } catch {
-    showSaveMessage(game, dialog, 'Story progress could not be replaced. Check the game server.')
+  dialog.onclose = () => {
+    const vote = dialog.querySelector('.srb-restart-vote')
+    if (vote && game.online) game.root.append(vote)
+    dialog.remove()
   }
+  menu.main()
+  dialog.showModal()
 }
 
-function chooseLoadedSave(game: ArcadeSession, dialog: HTMLDialogElement, saves: Awaited<ReturnType<typeof listStorySaves>>) {
-  dialog.replaceChildren(
-    ...saves.map(save =>
-      actionButton(`Load campaign ${save.slot} · ${save.state.resumeBeat}`, () => {
-        closeStory(game, dialog)
-        openStory(game, save)
+class EscapeMenu {
+  game
+  dialog
+  previous
+  constructor(game: ArcadeSession, dialog: HTMLDialogElement, previous?: () => void) {
+    this.game = game
+    this.dialog = dialog
+    this.previous = previous
+  }
+
+  back = () => this.dialog.close()
+
+  page(nodes: HTMLElement[], back = () => this.dialog.close(), focus = 0) {
+    this.back = back
+    this.dialog.replaceChildren(...nodes)
+    if (this.dialog.open) nodes[focus]?.focus({ preventScroll: true })
+  }
+
+  main = (focus = 'Resume') => {
+    const { game, dialog, previous } = this
+    const actions = [button('Resume', () => dialog.close())]
+    if (previous) {
+      if (game.phase !== 'menu')
+        actions.push(
+          button(game.phase === 'party' && game.root.querySelector('[data-stage="party"]') ? 'Leave Session' : 'Back', () => {
+            dialog.close()
+            previous()
+          }),
+        )
+    } else if (game.online) {
+      const propose = button('Vote to Restart', () => {
+        game.connection.command('voteRestart')
+        dialog.close()
+      })
+      propose.dataset.propose = ''
+      propose.hidden = game.online.room.vote?.status === 'open' || performance.now() < game.online.start
+      actions.push(
+        propose,
+        button('Leave Session', () => this.exit(false)),
+      )
+    } else if (game.story) {
+      if (['pullout', 'driving', 'finish', 'home'].includes(game.phase)) actions.push(button('Restart Activity', this.restart))
+      actions.push(
+        button('Load Game', () => void this.slots(false)),
+        button('New Game', () => void this.slots(true)),
+      )
+    } else actions.push(button('Restart', this.restart))
+    if (!game.online || previous) actions.push(button('Main Menu', () => this.exit(true)))
+    actions.push(
+      button('Quit Game', () => {
+        this.exit(true)
+        window.close()
       }),
-    ),
-  )
-  dialog.append(actionButton('Back', () => populate(dialog, game)))
-}
-
-function chooseReplacementSlot(game: ArcadeSession, dialog: HTMLDialogElement, saves: Awaited<ReturnType<typeof listStorySaves>>) {
-  dialog.replaceChildren(
-    ...saves.map(save =>
-      actionButton(`Replace campaign ${save.slot} · ${save.state.resumeBeat}`, () => {
-        if (window.confirm(`Replace Story campaign ${save.slot}? Its progress will be deleted.`))
-          void startNewGame(game, dialog, save.slot, true)
-      }),
-    ),
-  )
-  dialog.append(actionButton('Back', () => populate(dialog, game)))
-}
-
-async function startNewGame(game: ArcadeSession, dialog: HTMLDialogElement, slot: number, replace = false) {
-  if (replace && game.player.profile && !(await deleteStorySave(game.player.profile, slot))) {
-    return showSaveMessage(game, dialog, 'Story progress could not be replaced. Check the game server.')
+    )
+    this.page(
+      actions,
+      undefined,
+      Math.max(
+        0,
+        actions.findIndex(node => node.textContent === focus),
+      ),
+    )
+    const vote = game.root.querySelector('.srb-restart-vote')
+    if (vote) dialog.append(vote)
   }
-  closeStory(game, dialog)
-  openStory(game, undefined, slot, true)
-}
 
-function closeStory(game: ArcadeSession, dialog: HTMLDialogElement) {
-  dialog.close()
-  game.story?.dispose()
-  game.story = undefined
-  game.phase = 'menu'
-}
+  exit(main: boolean) {
+    const { game, dialog } = this
+    dialog.close()
+    if (this.previous) {
+      if (game.phase === 'menu') return this.previous()
+      if (game.phase === 'garage') game.picker.close()
+      if (game.phase === 'party') {
+        game.partyMenu.close()
+        if (!game.online) game.connection.command('leave')
+      }
+      game.creating = false
+      game.tracks.hidden = game.modes.hidden = true
+    }
+    game.returnToMenu(main)
+  }
 
-function showSaveMessage(game: ArcadeSession, dialog: HTMLDialogElement, text: string) {
-  dialog.close()
-  const message = document.createElement('p')
-  message.setAttribute('role', 'alert')
-  message.textContent = text
-  game.root.append(message)
-  setTimeout(() => message.remove(), 6000)
+  restart = () => {
+    const { game, dialog } = this
+    if (game.online) return
+    dialog.close()
+    clearActivity(game)
+    if (game.story) game.story.restart()
+    else beginDrive(game, game.garage.selected, game.race.unlimited)
+  }
+
+  message(text: string, back: () => void) {
+    const note = document.createElement('p')
+    note.setAttribute('role', 'alert')
+    note.textContent = text
+    this.page([note, button('Back', back)], back, 1)
+  }
+
+  async slots(fresh: boolean) {
+    const { game, dialog } = this
+    const profile = game.player.profile
+    if (!profile || !game.story) return
+    const back = () => this.main(fresh ? 'New Game' : 'Load Game')
+    const pending = button('Back', back)
+    this.page([pending], back)
+    try {
+      const saves = await listStorySaves(profile)
+      if (!dialog.open || !dialog.contains(pending) || game.active.aborted) return
+      if (fresh) {
+        const free = [1, 2, 3].find(slot => !saves.some(save => save.slot === slot))
+        if (free) return this.switchCampaign(free, 0)
+      } else if (!saves.length) return this.message('No Story save is available.', back)
+      const list = (focus = 0) => {
+        const slots = saves.map((save, i) =>
+          button(`${fresh ? 'Replace' : 'Load'} campaign ${save.slot} · ${save.state.resumeBeat}`, () => {
+            if (!fresh) return void this.switchCampaign(save.slot)
+            const cancel = () => list(i)
+            const warning = document.createElement('p')
+            warning.textContent = `Replace campaign ${save.slot}? Its progress will be deleted.`
+            this.page(
+              [warning, button('Cancel', cancel), button('Replace', () => void this.switchCampaign(save.slot, save.revision))],
+              cancel,
+              1,
+            )
+          }),
+        )
+        this.page([...slots, button('Back', back)], back, focus)
+      }
+      list()
+    } catch {
+      if (dialog.open && dialog.contains(pending)) this.message('Story saves could not be loaded.', back)
+    }
+  }
+
+  async switchCampaign(slot: number, replaceRevision?: number) {
+    const { game, dialog } = this
+    const profile = game.player.profile
+    if (!profile || !game.story) return
+    let selected: StorySave
+    const progress = document.createElement('p')
+    progress.textContent = replaceRevision === undefined ? 'Loading…' : 'Saving…'
+    this.page([progress], () => {})
+    try {
+      if (replaceRevision === undefined) selected = await activateStorySave(profile, slot)
+      else {
+        const state = newCampaign(profile.id)
+        await writeStorySave(profile, state, slot, replaceRevision)
+        selected = { state, slot, savedAt: Date.now() }
+      }
+    } catch {
+      return this.message('Campaign unavailable. Check the list again.', () => this.main())
+    }
+    if (!dialog.open || game.active.aborted) return
+    dialog.close()
+    clearActivity(game)
+    game.story.dispose()
+    game.story = undefined
+    game.phase = 'menu'
+    await openStory(game, selected)
+  }
 }

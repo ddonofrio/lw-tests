@@ -1,5 +1,8 @@
 .srb-game .srb-escape-menu {
   position: absolute;
+  margin: 0;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
   inset: 50% auto auto 50%;
   transform: translate(-50%, -50%);
   width: min(24rem, calc(100vw - 2rem));
@@ -15,7 +18,7 @@
   background: #061016a8;
   backdrop-filter: blur(0.18rem);
 }
-.srb-game .srb-escape-menu button {
+.srb-game .srb-escape-menu button:where(:not([hidden])) {
   display: block;
   width: 100%;
   margin: 0.35rem 0;
@@ -52,4 +55,18 @@
   background: #163744;
   border: 1px solid #8aadb5;
   border-radius: 0.2rem;
+}
+.srb-escape-menu .srb-restart-vote {
+  position: static;
+  transform: none;
+  width: auto;
+}
+.srb-game > .srb-story-save-error {
+  position: absolute;
+  z-index: 25;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.8rem;
+  background: var(--game-surface);
 }

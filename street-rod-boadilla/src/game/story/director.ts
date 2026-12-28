@@ -2,8 +2,11 @@ import { Scene, Vector3 } from 'three'
 import { createClaudia } from '../../characters/claudia.ts'
 import { setCarRegistration } from '../../car-registration.ts'
 import type { ArcadeSession } from '../arcade-session.ts'
-import { armRace, beginDrive } from '../arcade-race.ts'
+import { armRace, beginDrive, clearActivity } from '../arcade-race.ts'
 import { launch } from '../arcade-frame.ts'
+import { automaticParking } from '../engine/parking.ts'
+import { updateHomeDrive } from '../home-drive.ts'
+import { sampleCar } from '../course.ts'
 import { createDriver } from '../driver-show.ts'
 import type { RaceResult } from '../race-control.ts'
 import { Chapter, borrowed, lapRecord } from './chapter.ts'
@@ -18,20 +21,28 @@ import { chapterSound } from './sound.ts'
 import { doorway } from './doorway.ts'
 import { props } from './props.ts'
 
-export async function openStory(game: ArcadeSession, save?: StorySave, slot = 1, fresh = false) {
+export async function openStory(game: ArcadeSession, save?: StorySave) {
   if (game.phase !== 'menu' || game.online || !game.player.profile || game.story) return
   const profile = game.player.profile
   game.phase = 'cinematic'
   try {
-    if (!fresh) save ??= await readStorySave(profile)
+    save ??= await readStorySave(profile)
     if (game.active.aborted || game.phase !== 'cinematic') return
-    game.story = new Director(game, save, save?.slot ?? slot)
-    game.story.update(0)
-    game.canvas.focus({ preventScroll: true })
-  } catch {
+    game.story = new Director(game, save, save?.slot ?? 1)
+    game.story.resume()
+    if (!game.story.subtitles.visible || !game.root.querySelector('.srb-dialogue button')) game.canvas.focus({ preventScroll: true })
+  } catch (error) {
+    if (game.active.aborted) return
+    console.error('Could not open Story', error)
+    if (game.story) {
+      clearActivity(game)
+      game.story.dispose()
+    }
+    game.story = undefined
     game.phase = 'menu'
     game.modeSelect.show()
     const message = document.createElement('p')
+    message.className = 'srb-story-save-error'
     message.setAttribute('role', 'alert')
     message.textContent = 'Story save could not be loaded. Check the game server and try again.'
     game.root.append(message)
@@ -129,9 +140,67 @@ export class Director {
     }
   }
 
+  resume() {
+    const { game, chapter } = this
+    const { beat } = chapter
+    if (['departure', 'window', 'answer', 'reaction', 'drive', 'return', 'outside', 'end'].includes(beat)) {
+      if (this.interior) this.cast(game.map.scene)
+      this.claudia.group.visible = false
+      this.protagonist.shadow.visible = false
+      perform(this.rulo, this.floor(1.61, 2.18), yawTo(this.floor(1.61, 2.18), game.parked.position), 0, {})
+      this.from.copy(this.floor(-3.65, -0.25))
+      perform(this.dani, this.from, 0, 0, {})
+      if (beat === 'outside' || beat === 'end') {
+        this.dani.group.visible = this.dani.shadow.visible = false
+        this.restoreDamage()
+        this.door = hinge(game)
+        this.watchReturn()
+        this.starter(0)
+      } else if (beat !== 'departure') {
+        this.depart()
+        if (beat === 'return') return this.resumeReturn()
+        const { point, forward } = sampleCar(game.drive)
+        game.car.move(point, forward, 0, 0)
+        game.phase = 'cinematic'
+        pane(game, beat !== 'drive')
+      }
+    }
+    this.update(0)
+  }
+
+  private depart() {
+    const { game } = this
+    this.door(0)
+    this.protagonist.shadow.visible = false
+    this.lens()
+    game.pulloutAim.copy(this.point(0, 0.9, 0))
+    beginDrive(game, game.garage.selected, true)
+    game.drive.harm.parts.plate.secured = true
+  }
+
+  private resumeReturn() {
+    const { game, chapter } = this
+    const lap = chapter.state.lap!
+    const { point, direction } = game.track.finish
+    updateHomeDrive(game.drive, { point, forward: direction, speed: 0, steering: 0, distance: 0 })
+    game.drive.finishSpeed = 0
+    this.restoreDamage()
+    game.home = automaticParking(game.track, game.entry.id, game.drive, game.parked, lap)
+    game.phase = 'home'
+    game.finishSceneTime = lap.elapsed
+    game.chase.start(game.drive.heading)
+    this.subtitles.update()
+    this.audio?.update()
+    game.driveHome(0)
+  }
+
+  private restoreDamage() {
+    const harm = this.chapter.state.lap?.harm
+    if (harm) this.game.wounds.observe({ ...this.game.drive, harm }, true)
+  }
+
   update(seconds: number) {
     const { chapter, subtitles, game, props } = this
-    if (chapter.state.complete) return
     chapter.advance(seconds)
     this.audio?.update()
     props.keys.visible = props.cash.visible = false
@@ -142,12 +211,7 @@ export class Director {
         hotshot(this)
         break
       case 'departure':
-        this.door(0)
-        this.protagonist.shadow.visible = false
-        this.lens()
-        game.pulloutAim.copy(this.point(0, 0.9, 0))
-        beginDrive(game, game.garage.selected, true)
-        game.drive.harm.parts.plate.secured = true
+        this.depart()
         break
       case 'window':
       case 'answer':
@@ -168,8 +232,18 @@ export class Director {
   }
 
   skipConversation() {
+    const staged = ['window', 'answer', 'reaction'].includes(this.chapter.beat)
     this.chapter.skipConversation()
-    this.update(0)
+    if (staged) this.update(0)
+    else this.resume()
+  }
+
+  restart() {
+    if (this.chapter.beat === 'departure') this.depart()
+    else {
+      this.chapter.restartRace()
+      this.resume()
+    }
   }
 
   private saveError() {
@@ -207,6 +281,7 @@ export class Director {
     const { game } = this
     this.lens()
     game.driver.group.visible = true
+    this.dani.group.visible = this.dani.shadow.visible = false
     this.claudia.group.visible = false
     pane(game, false)
     game.controls.clear()
@@ -232,8 +307,7 @@ export class Director {
       this.game.starter.approach(this.route.path, this.route.steps, progress, Math.min(seconds, 0.1), this.rulo.group.position)
       return true
     }
-    if (beat === 'end') return true
-    if (beat === 'outside' || (beat === 'return' && this.game.phase === 'home')) {
+    if (beat === 'outside' || beat === 'end' || (beat === 'return' && this.game.phase === 'home')) {
       const spot = this.floor(-2.87, -1.62)
       const yaw = yawTo(spot, this.game.car.group.position)
       this.game.starter.approach(() => ({ x: spot.x, z: spot.z, yaw }), 4, 0, seconds, this.game.car.group.position)
@@ -248,11 +322,15 @@ export class Director {
     if (result.outcome === 'finish') this.chapter.finish(lapRecord(result, game.drive, game.plan.seconds))
   }
 
+  private watchReturn() {
+    const spot = this.floor(-2.65, -0.48)
+    perform(this.rulo, spot, yawTo(spot, this.game.car.group.position), this.chapter.age, { tilt: 0.07 })
+  }
+
   home(seconds: number, left: number) {
     const { chapter, game } = this
     chapter.advance(seconds)
-    const spot = this.floor(-2.65, -0.48)
-    perform(this.rulo, spot, yawTo(spot, game.car.group.position), chapter.age, { tilt: 0.07 })
+    this.watchReturn()
     this.dani.group.visible = this.dani.shadow.visible = this.claudia.group.visible = false
     if (left > 0) return
     game.phase = 'cinematic'

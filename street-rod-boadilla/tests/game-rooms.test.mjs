@@ -139,6 +139,33 @@ test('restart votes need a strict majority, expire safely and restart the shared
   assert.equal(approved.room.restartVersion, 1)
   assert.ok(approved.room.startAt > Date.now())
   assert.ok(approved.room.players.every(player => !player.result))
+  const stale = await act(rival, 'drive', { pose, restartVersion: 0 })
+  assert.equal(stale.room.restartVersion, 1)
+  advance(4000)
+  const late = await act(rival, 'finish', { result: { outcome: 'wreck', elapsed: 1 }, restartVersion: 0 })
+  assert.ok(late.room.players.every(player => !player.result && !player.pose))
+  assert.ok((await act(rival, 'drive', { pose, restartVersion: 1 })).room.players[2].pose)
+})
+
+test('a late AI worker message cannot finish the replacement race', async t => {
+  const { act, worker, messages, advance } = setup(t)
+  const {
+    room: { id },
+  } = await act(host, 'create', { value: track })
+  const bot = (await act(host, 'addAI')).room.players[1]
+  worker.emit('message', { type: 'ready', track })
+  await act(guest, 'join', { value: id })
+  for (const profile of [host, guest]) await act(profile, 'ready')
+  await act(host, 'start')
+  advance(3000)
+  await act(host, 'voteRestart')
+  await act(guest, 'castRestartVote', { value: 'yes' })
+  assert.equal(messages.at(-1).restartVersion, 1)
+  const update = { type: 'update', id, players: [{ id: bot.id, result: { outcome: 'finish', elapsed: 60 } }] }
+  worker.emit('message', { ...update, restartVersion: 0 })
+  assert.equal((await act(host, 'poll')).room.players[1].result, undefined)
+  worker.emit('message', { ...update, restartVersion: 1 })
+  assert.equal((await act(host, 'poll')).room.players[1].result.elapsed, 60)
 })
 
 test('restart vote timeout leaves the running session and disconnects recalculate the electorate', async t => {
@@ -173,6 +200,24 @@ test('restart vote timeout leaves the running session and disconnects recalculat
   const approved = await act(host, 'poll')
   assert.equal(approved.room.vote.status, 'approved')
   assert.equal(approved.room.restartVersion, 1)
+})
+
+test('an expired restart cannot pass when a disconnect changes the majority', async t => {
+  const { act, advance } = setup(t)
+  const { room } = await act(host, 'create', { value: track })
+  const members = [host, guest, rival, newcomer]
+  for (const profile of members.slice(1)) await act(profile, 'join', { value: room.id })
+  for (const profile of members) await act(profile, 'ready')
+  await act(host, 'start')
+  advance(3000)
+  await act(host, 'voteRestart')
+  await act(guest, 'castRestartVote', { value: 'yes' })
+  advance(10000)
+  for (const profile of members.slice(0, 3)) await act(profile, 'poll')
+  advance(10000)
+  const expired = await act(host, 'poll')
+  assert.equal(expired.room.vote.status, 'expired')
+  assert.equal(expired.room.restartVersion, 0)
 })
 
 test('an unattended AI lobby closes with its last human', async t => {

@@ -1,51 +1,10 @@
 import { createHash } from 'node:crypto'
 import { DatabaseSync } from 'node:sqlite'
 import { gameOrigin, validProfile } from './request.mjs'
+import { validSave } from '../src/game/story/checkpoint.ts'
 
 const bodyLimit = 131_072
 const slots = 3
-const beats = new Set([
-  'walk',
-  'offer',
-  'appeal',
-  'again',
-  'pay',
-  'loan',
-  'exit',
-  'lot',
-  'departure',
-  'window',
-  'answer',
-  'reaction',
-  'drive',
-  'return',
-  'outside',
-  'end',
-])
-const choices = new Set(['first', 'second', 'loan'])
-const answers = new Set(['cocky', 'careful', 'nervous'])
-
-function validSave(save, profile) {
-  const state = save?.state
-  return (
-    state &&
-    typeof state === 'object' &&
-    state.profile === profile.id &&
-    beats.has(state.resumeBeat) &&
-    (!state.funding || choices.has(state.funding)) &&
-    (!state.answer || answers.has(state.answer)) &&
-    Number.isFinite(state.cashChange) &&
-    Math.abs(state.cashChange) <= 1_000_000 &&
-    Number.isFinite(state.debtToDani) &&
-    state.debtToDani >= 0 &&
-    state.debtToDani <= 1_000_000 &&
-    typeof state.complete === 'boolean' &&
-    state.car?.model === 'hatch' &&
-    state.car?.owner === 'Rulo' &&
-    state.car?.plate === 'RULO-001' &&
-    Buffer.byteLength(JSON.stringify(save)) <= bodyLimit
-  )
-}
 
 export function storySaveService(filename) {
   return new StorySaveService(filename).api()
@@ -92,25 +51,31 @@ class StorySaveService {
     this.list = this.db.prepare(
       'SELECT slot,save_json AS data,revision,updated_at FROM story_saves WHERE profile_hash=? ORDER BY updated_at DESC',
     )
-    this.get = this.db.prepare('SELECT save_json AS data, revision FROM story_saves WHERE profile_hash=? AND slot=?')
+    this.get = this.db.prepare('SELECT slot,save_json AS data, revision,updated_at FROM story_saves WHERE profile_hash=? AND slot=?')
+    this.activate = this.db.prepare('UPDATE story_saves SET updated_at=? WHERE profile_hash=? AND slot=?')
     this.put = this.db.prepare(`INSERT INTO story_saves(profile_hash,slot,save_json,revision,updated_at) VALUES(?,?,?,1,?)
       ON CONFLICT(profile_hash,slot) DO UPDATE SET save_json=excluded.save_json,revision=story_saves.revision+1,updated_at=excluded.updated_at`)
     this.remove = this.db.prepare('DELETE FROM story_saves WHERE profile_hash=? AND slot=?')
     this.latestTime = this.db.prepare('SELECT max(updated_at) AS time FROM story_saves WHERE profile_hash=?')
   }
 
-  exchange({ action, profile, save, slot }) {
+  read(row, profile) {
+    if (!row) return
+    try {
+      const saved = { savedAt: row.updated_at, ...JSON.parse(row.data), slot: row.slot, revision: row.revision, updatedAt: row.updated_at }
+      if (validSave(saved, profile.id)) return saved
+    } catch {
+      // Leave unreadable records available for recovery.
+    }
+  }
+
+  exchange({ action, profile, save, slot, expectedRevision }) {
     const key = createHash('sha256').update(profile.id).digest('hex')
     if (action === 'load') {
-      const saves = []
-      for (const row of this.list.all(key)) {
-        try {
-          const saved = JSON.parse(row.data)
-          if (validSave(saved, profile)) saves.push({ ...saved, slot: row.slot, revision: row.revision, updatedAt: row.updated_at })
-        } catch {
-          // Leave unreadable records available for recovery.
-        }
-      }
+      const saves = this.list
+        .all(key)
+        .map(row => this.read(row, profile))
+        .filter(Boolean)
       return { saves, save: saves[0] ?? null }
     }
     if (action === 'delete') {
@@ -118,6 +83,15 @@ class StorySaveService {
       return { deleted: true }
     }
     const updatedAt = Math.max(Date.now(), (this.latestTime.get(key).time ?? 0) + 1)
+    if (action === 'activate' || expectedRevision !== undefined) {
+      const current = this.read(this.get.get(key, slot), profile)
+      if (action === 'activate') {
+        if (!current) return { status: 404, error: 'Campaign unavailable.' }
+        this.activate.run(updatedAt, key, slot)
+        return { save: { ...current, updatedAt } }
+      }
+      if ((current?.revision ?? 0) !== expectedRevision) return { status: 409, error: 'Campaign changed. Check the list again.' }
+    }
     this.put.run(key, slot, JSON.stringify(save), updatedAt)
     return { saved: true, revision: this.get.get(key, slot).revision }
   }
@@ -146,15 +120,17 @@ class StorySaveService {
     } catch {
       return end(400, { error: 'Invalid JSON.' })
     }
-    if (!validProfile(data?.profile) || !['load', 'save', 'delete'].includes(data.action)) return end(400, { error: 'Invalid request.' })
+    if (!validProfile(data?.profile) || !['load', 'activate', 'save', 'delete'].includes(data.action))
+      return end(400, { error: 'Invalid request.' })
     if (data.action !== 'load' && (!Number.isSafeInteger(data.slot) || data.slot < 1 || data.slot > slots))
       return end(400, { error: 'Invalid save slot.' })
-    if (data.action === 'save' && !validSave(data.save, data.profile)) return end(400, { error: 'Invalid Story save.' })
+    if (data.action === 'save' && !validSave({ ...data.save, slot: data.slot }, data.profile.id))
+      return end(400, { error: 'Invalid Story save.' })
     try {
       this.db.exec('BEGIN IMMEDIATE')
       const result = this.exchange(data)
       this.db.exec('COMMIT')
-      end(200, result)
+      end(result.status ?? 200, result)
     } catch (error) {
       if (this.db.isTransaction) this.db.exec('ROLLBACK')
       console.error('Story save database error', error.message)

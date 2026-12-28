@@ -278,14 +278,15 @@ class LimpingWheelsSession {
   }
 
   // Once per tick.
-  onObserve = (drive: Drive) => {
+  onObserve = (drive: Drive, restoring = false) => {
     if (!drive.harm.lame) return
     this.touched = true
     for (let i = 0; i < 4; i++) {
       const state = stateOf(drive.harm.limbs[i])
       if (state === this.shown[i]) continue
       this.shown[i] = state
-      this.change(drive, i, state)
+      if (restoring) this.car.setWheel(i, state)
+      else this.change(drive, i, state)
     }
   }
 
