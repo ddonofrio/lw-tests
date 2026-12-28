@@ -30,7 +30,7 @@ The [car damage](car-damage.md) page describes what blows do to the bodywork, th
 
 The [ground surfaces](surfaces.md) page describes how the car finds what lies under each wheel and how that changes its grip.
 
-The [characters](characters.md) page explains how the people in the game are built and how Pamela gives the start.
+The [characters](characters.md) page explains how the cast is built, how Rulo's hair moves and how Pamela gives the start.
 
 The [saved drives, replay and AI driving proposal](drive-replays.md) describes how human and programmatic drivers could share the same simulation and recording format.
 

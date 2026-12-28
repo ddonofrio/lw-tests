@@ -2,7 +2,7 @@
 
 The game has a story, so it has people. Pamela is the first one and the model for the rest. Everything about her look sits in [pamela.ts](../../src/characters/pamela.ts). The other files in [src/characters](../../src/characters/) know nothing about her.
 
-The [Story cast](../../src/game/story/cast.ts) adapts the driver for the protagonist, Dani and Rulo. See [The First Chance](story.md) for staging and continuity.
+The [Story cast](../../src/game/story/cast.ts) adapts the driver for the protagonist, Dani and Rulo. [Rulo's hair](../../src/game/story/rulo-hair.ts) uses tapered lofts. The roots turn with his head, the ends rest on his jacket and the rings between them blend the two joints. See [The First Chance](story.md) for staging and continuity.
 
 ## How a character is built
 

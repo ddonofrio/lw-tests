@@ -181,7 +181,7 @@ export function hotshot(stage: Director) {
   if (t < 8) return shoot(camera, point(0.18, 0.79, 3.75), point(0, 0.69, 2), 30)
   if (t < 12) return shoot(camera, point(2.38, 1.72, 3.97), point(1.67, 1.63, 2.16), 40)
   if (t < 15) return exchange(camera, props.cash, dani, rulo, (t - 12) / 3)
-  if (t < 19.9) return shoot(camera, point(0.33, 1.75, 3.32), point(1.67, 1.74, 2.2), 41)
+  if (t < 19.9) return shoot(camera, point(-0.28, 1.78, 2.36), point(1.67, 1.74, 2.2), 41)
   if (t < 23.8) return shoot(camera, point(4.2, 2.48, 4.51), point(0.68, 1.2, 1.35), 50)
   if (t < 26.9) {
     const p = stage.route.path(clamp((t - 24.65) / 9.25))

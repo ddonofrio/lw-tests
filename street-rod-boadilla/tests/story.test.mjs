@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { drop, loosen, loosenOne } from '../src/game/damage-panels.ts'
 import { Group, Matrix4 } from 'three'
+import { costume } from '../src/game/story/cast.ts'
+import { buildFigure } from '../src/characters/figure.ts'
 import { Chapter, borrowed, lapRecord, responses } from '../src/game/story/chapter.ts'
 import { crowdLevel, shoe } from '../src/game/story/sound.ts'
 import { script } from '../src/game/story/dialogue.ts'
@@ -64,6 +66,18 @@ test('shoes have distinct floor sounds with a quiet tail and headroom for two wa
     assert.ok(step.every(x => Math.abs(x) < 0.5))
     assert.ok(step.slice(-200).every(x => Math.abs(x) < 0.002))
   }
+})
+
+test("Rulo's hair follows his head at the roots and settles on the jacket at the ends", t => {
+  const plan = costume('Rulo')
+  assert.ok(!plan.pieces.some(piece => piece.bone === 'head' && piece.color === 'hair' && 'box' in piece))
+  const hair = plan.lofts.filter(part => part.color.startsWith('hair'))
+  assert.ok(hair.some(part => part.rings.some(r => r.at[1] > 1.78 && (r.bones ?? part.bones) === 'head')))
+  assert.ok(hair.some(part => part.rings.some(r => r.at[1] < 1.45 && r.bones === 'chest')))
+  const figure = buildFigure(plan)
+  t.after(() => figure.dispose())
+  assert.equal(figure.group.getObjectsByProperty('isSkinnedMesh', true).length, 1)
+  assert.ok(figure.triangles < 12000)
 })
 
 function reachWindow(funding, save) {

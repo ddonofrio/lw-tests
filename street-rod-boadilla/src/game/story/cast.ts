@@ -1,4 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three'
+import { ruloHair } from './rulo-hair.ts'
 import { driver } from '../../characters/driver.ts'
 import { buildFigure, type Figure } from '../../characters/figure.ts'
 import type { Piece } from '../../characters/loft.ts'
@@ -36,21 +37,16 @@ export function costume(role: Role): Figure {
   const palette = fabrics(role)
   const pieces: Piece[] = driver.pieces.filter(p => p.bone === 'head' && p.at[1] > 1.63 && p.at[1] !== 1.713)
   const lofts = driver.lofts
-    .filter(l => l.bones !== 'helmet')
+    .filter(l => l.bones !== 'helmet' && !(role === 'Rulo' && l.bones === 'bare'))
     .map(l => {
       if (l.bones === 'hips') return { ...l, color: 'jeans' }
       if (String(l.bones).startsWith('thigh')) return { ...l, color: 'jeans' }
-      if (l.bones === 'bare' && role === 'Rulo')
-        return {
-          ...l,
-          rings: [
-            { at: [0, 1.41, -0.081] as const, rx: 0.144, front: 0.034, back: 0.059 },
-            { at: [0, 1.55, -0.058] as const, rx: 0.108, front: 0.042, back: 0.065 },
-            ...l.rings,
-          ],
-        }
       return l
     })
+  if (role === 'Rulo') {
+    Object.assign(palette, { hairShade: 0x201412, hairWarm: 0x30201b, hairSheen: 0x3e291f })
+    lofts.push(...ruloHair())
+  }
   return dress(role, palette, lofts, pieces)
 }
 
@@ -131,15 +127,15 @@ function detail(pieces: Piece[], role: Role) {
     for (const s of [-1, 1])
       pieces.push({ bone: 'chest', color: 'shirt', at: [s * 0.031, 1.417, 0.12], box: [0.009, 0.155, 0.01], turn: [-23, 0, 4 * s] })
   }
+  if (role === 'Rulo') return
   for (let i = -2; i <= 2; i++) {
-    const long = role === 'Rulo' && Math.abs(i) === 2
     pieces.push({
       bone: 'head',
       color: 'hair',
-      at: [i * (long ? 0.044 : 0.032), long ? 1.64 : 1.767 + 0.009 * Math.cos(4 * i), long ? 0.005 : 0.057 - 0.007 * i * i],
-      box: long ? [0.044, 0.29, 0.12] : [0.052, role === 'protagonist' ? 0.084 : 0.06, 0.073],
+      at: [i * 0.032, 1.767 + 0.009 * Math.cos(4 * i), 0.057 - 0.007 * i * i],
+      box: [0.052, role === 'protagonist' ? 0.084 : 0.06, 0.073],
       bevel: 0.019,
-      turn: [-9, 6 * i, long ? -i * 3 : role === 'Dani' ? i * -9 : 24],
+      turn: [-9, 6 * i, role === 'Dani' ? i * -9 : 24],
     })
   }
 }

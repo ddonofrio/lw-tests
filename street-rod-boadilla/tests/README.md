@@ -1,6 +1,6 @@
 # Tests
 
-The [Story tests](story.test.mjs) cross all funding and window choices and drive the Palace lap with zero, two and four late gates. They also cover the HUD, road lights, plate and door.
+The [Story tests](story.test.mjs) cross all funding and window choices and drive the Palace lap with zero, two and four late gates. They also cover the HUD, road lights, plate, door and Rulo's hair.
 
 Run all tests with `npm test`. The [documentation suite](docs.test.mjs) checks relative file links and the README tree. The [editor navigation suite](editor-navigation.test.mjs) checks flight, acceleration, jumping, diagonal movement and input reset.
 

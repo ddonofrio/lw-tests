@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Reshape Rulo's hair](2026-12-28-rulo-hair.md)
+
 - [Connect the university corridor and the street](2026-12-28-university-doorway.md)
 
 - [Keep one main menu selection](2026-12-28-menu-focus.md)
