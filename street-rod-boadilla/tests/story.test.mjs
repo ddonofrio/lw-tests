@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import { drop, loosen, loosenOne } from '../src/game/damage-panels.ts'
 import { Group, Matrix4 } from 'three'
 import { Chapter, borrowed, lapRecord, responses } from '../src/game/story/chapter.ts'
+import { crowdLevel, shoe } from '../src/game/story/sound.ts'
 import { script } from '../src/game/story/dialogue.ts'
 import { leaveBay, hinge, pane } from '../src/game/story/car.ts'
 import { armRace } from '../src/game/arcade-race.ts'
@@ -26,30 +27,69 @@ parked.position.set(x, 0, z)
 parked.rotation.y = Math.atan2(-garage.forward[0], -garage.forward[1])
 const course = createCourse(prepareRace(createTrack(read('public/tracks/' + id + '.json')), plan))
 
+test('Dani gets more time to speak and the lines break at the end of a thought', () => {
+  const chapter = new Chapter('test', () => {})
+  const line = script('Alex')
+  chapter.advance(4)
+  assert.equal(line(chapter)[2].split('\n')[0], 'My buddy Rulo brought his car.')
+  chapter.advance(11)
+  assert.equal(chapter.beat, 'walk')
+  chapter.advance(2.5)
+  assert.equal(chapter.beat, 'offer')
+  chapter.choose(1)
+  chapter.advance(5)
+  assert.equal(chapter.beat, 'appeal')
+  chapter.advance(1)
+  assert.equal(chapter.beat, 'again')
+})
+
+test('the crowd stays up during the offers and fades all the way out at Rulo’s greeting', () => {
+  for (const beat of ['walk', 'offer', 'again', 'pay', 'loan', 'exit']) assert.equal(crowdLevel(beat, 60), 1)
+  const levels = Array.from({ length: 9 }, (_, i) => crowdLevel('lot', i))
+  assert.equal(levels[0], 1)
+  for (let i = 1; i < levels.length; i++) assert.ok(levels[i] < levels[i - 1])
+  assert.equal(levels.at(-1), 0)
+  const line = script('Alex')
+  assert.equal(line({ beat: 'lot', time: 7.99 })[1], '')
+  assert.equal(line({ beat: 'lot', time: 8 })[1], 'Rulo')
+  for (const beat of ['window', 'answer', 'drive', 'outside', 'end']) assert.equal(crowdLevel(beat, 0), 0)
+})
+
+test('shoes have distinct floor sounds with a quiet tail and headroom for two walkers', () => {
+  const indoors = shoe(48000, true, 1)
+  const outdoors = shoe(48000, false, 1)
+  assert.notDeepEqual(indoors, outdoors)
+  for (const step of [indoors, outdoors, shoe(44100, true, 4)]) {
+    assert.ok(step.some(x => Math.abs(x) > 0.08))
+    assert.ok(step.every(x => Math.abs(x) < 0.5))
+    assert.ok(step.slice(-200).every(x => Math.abs(x) < 0.002))
+  }
+})
+
 function reachWindow(funding, save) {
   const chapter = new Chapter('test', save)
   assert.match(script('Alex')(chapter)[2], /Alex/)
-  chapter.advance(15)
+  chapter.advance(17.5)
   assert.equal(chapter.beat, 'offer')
   if (funding !== 'first') {
     chapter.choose(1)
     chapter.choose(1)
     assert.equal(chapter.beat, 'appeal')
     assert.equal(chapter.state.funding, undefined)
-    chapter.advance(5)
+    chapter.advance(6)
     assert.equal(chapter.beat, 'again')
   }
   chapter.choose(funding === 'loan' ? 1 : 0)
   chapter.choose(0)
   assert.equal(chapter.beat, funding === 'loan' ? 'loan' : 'pay')
-  chapter.advance(4)
+  chapter.advance(5)
   assert.equal(chapter.beat, 'exit')
   chapter.advance(3)
   assert.equal(chapter.beat, 'lot')
-  chapter.advance(42)
+  chapter.advance(46.1)
   assert.equal(chapter.beat, 'departure')
   chapter.onGrid()
-  chapter.advance(18)
+  chapter.advance(20.1)
   assert.equal(chapter.beat, 'answer')
   return chapter
 }
@@ -72,7 +112,7 @@ for (const funding of ['first', 'second', 'loan'])
       assert.equal(ledger[1].answer, response.tone)
       chapter.advance(5)
       assert.equal(chapter.beat, 'reaction')
-      chapter.advance(0.5)
+      chapter.advance(0.9)
       assert.equal(chapter.beat, 'drive')
       chapter.onGrid()
       chapter.advance(30)

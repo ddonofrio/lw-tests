@@ -12,6 +12,8 @@ import { actor, costume, perform, v, yawTo, clamp } from './cast.ts'
 import { hallway, university, disposeSet } from './sets.ts'
 import { atWindow, hinge, pane, leaveBay } from './car.ts'
 import { approach, favour, hotshot, lastShot } from './scenes.ts'
+import { chapterSound } from './sound.ts'
+import { doorway } from './doorway.ts'
 import { props } from './props.ts'
 
 export function openStory(game: ArcadeSession) {
@@ -24,12 +26,14 @@ export function openStory(game: ArcadeSession) {
 
 export class Director {
   readonly chapter
+  readonly audio
   readonly subtitles
   readonly previous
   readonly protagonist
   readonly dani = actor('Dani')
   readonly rulo = actor('Rulo')
   readonly claudia = createClaudia()
+  readonly portal
   readonly gate
   readonly props = props()
   readonly hall = hallway()
@@ -38,6 +42,7 @@ export class Director {
   readonly originalDoor
   door
   from = new Vector3()
+  private pamelaStep = 0
   readonly game: ArcadeSession
   constructor(game: ArcadeSession) {
     this.game = game
@@ -68,13 +73,24 @@ export class Director {
       costume: costume('protagonist'),
     })
     this.protagonist = actor('protagonist', game.driver.body)
+    this.audio = this.sound()
     this.gate = university(surface)
-    map.scene.add(this.gate)
+    map.scene.add(this.gate, this.claudia.group, this.rulo.group, this.rulo.shadow)
+    this.portal = doorway(game, this.hall.scene, this.gate)
     this.route = approach(this)
     this.originalDoor = this.door = hinge(game)
     this.cast(this.hall.scene)
     game.warmup = false
     game.starter.group.visible = false
+  }
+
+  private sound() {
+    const ctx = this.game.sound.unlock(true)
+    if (!ctx) return
+    const audio = chapterSound(ctx, this.chapter, this.game.volumes)
+    this.dani.step = () => audio.step(-1)
+    this.protagonist.step = () => audio.step(1)
+    return audio
   }
 
   point = (x: number, y: number, z: number) => this.game.parked.localToWorld(v(x, y, z))
@@ -87,7 +103,7 @@ export class Director {
     for (const { group, shadow } of [this.protagonist, this.dani]) scene.add(group, shadow)
     scene.add(this.props.cash)
     if (scene === this.game.map.scene) {
-      scene.add(this.props.keys, this.claudia.group, this.rulo.group, this.rulo.shadow)
+      scene.add(this.props.keys)
       this.interior = undefined
     }
   }
@@ -96,6 +112,7 @@ export class Director {
     const { chapter, subtitles, game, props } = this
     if (chapter.state.complete) return
     chapter.advance(seconds)
+    this.audio?.update()
     props.keys.visible = props.cash.visible = false
     subtitles.update()
     switch (chapter.beat) {
@@ -166,15 +183,17 @@ export class Director {
 
   starter(seconds: number) {
     const { beat, time } = this.chapter
+    if (beat === 'exit') {
+      this.game.starter.approach(this.route.path, this.route.steps, 0, seconds, this.rulo.group.position)
+      return true
+    }
     if (this.interior) return true
     if (beat === 'lot' && time < 33.9) {
-      this.game.starter.approach(
-        this.route.path,
-        this.route.steps,
-        clamp((time - 24.65) / 9.25),
-        Math.min(seconds, 0.1),
-        this.rulo.group.position,
-      )
+      const progress = clamp((time - 24.65) / 9.25)
+      const footfall = Math.floor(progress * this.route.steps)
+      if (footfall > this.pamelaStep) this.audio?.step(-1)
+      this.pamelaStep = footfall
+      this.game.starter.approach(this.route.path, this.route.steps, progress, Math.min(seconds, 0.1), this.rulo.group.position)
       return true
     }
     if (beat === 'end') return true
@@ -211,6 +230,7 @@ export class Director {
   dispose() {
     const { game, previous } = this
     this.originalDoor(0)
+    this.audio?.dispose()
     this.subtitles.dispose()
     this.lens()
     game.driver.dispose()
@@ -219,6 +239,7 @@ export class Director {
     this.dani.dispose()
     this.claudia.dispose()
     this.props.dispose()
+    this.portal.dispose()
     disposeSet(this.gate)
     this.hall.dispose()
     game.driver = previous.driver

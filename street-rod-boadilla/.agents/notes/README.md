@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Connect the university corridor and the street](2026-12-28-university-doorway.md)
+
 - [Keep one main menu selection](2026-12-28-menu-focus.md)
 
 - [Play The First Chance](2026-12-28-first-chance.md)

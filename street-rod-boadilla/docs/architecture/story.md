@@ -10,6 +10,14 @@ The local key `street-rod-boadilla:story:v1:<profile id>` holds the most recent 
 
 The [sets](../../src/game/story/sets.ts) place the corridor in a separate scene and the entrance on the existing frontage behind the garden gate. The [cast](../../src/game/story/cast.ts) uses the driver skeleton with different clothes, faces and hair. The same protagonist rig walks, boards, steers and steps out. The [shots](../../src/game/story/scenes.ts) use timed camera positions, world-space foot placement and [hand targets](../../src/game/story/props.ts) shared by both actors during each exchange. Pamela follows a custom path with her existing footfalls, jacket and start signal. Claudia's parking lot appearance ends before the finish cue takes over.
 
+## University doorway and sound
+
+The [doorway](../../src/game/story/doorway.ts) uses one render target. During the exit shot it shows the street from the hallway camera. The exterior shot reverses the projection to show the corridor behind the cousins. Each view clips at the threshold. The last corridor view stays on the facade once the camera cuts to the car.
+
+The chapter gives spoken passages 15% more time, including their accompanying gestures. Line breaks separate thoughts. The [dialogue panel](../../src/game/story/dialogue.css) and responses fit in 60% of the viewport width.
+
+[Footsteps](../../src/game/story/sound.ts) follow the walking cycle, with a short reflection indoors. The [crowd recording](../../game/assets/audio/freetimhortons-18701.mp3) contains the first 48 seconds of the maintainer's `freesound_community-freetimhortons-18701.mp3`. It loops through the fuel choices and fades over the eight seconds from the doorway to Rulo's greeting. Master and effects volume apply to both sounds.
+
 ## Start and return
 
 The [car sequence](../../src/game/story/car.ts) backs the hatch up inside its bay and joins the shared pullout. The driver's door moves with the mirror, frame and glass. The pane retracts for the window conversation. The grid holds the car with zero simulation ticks. After Dani's reaction and retreat, the director arms a single three-second countdown. Story holds the brakes until the signal. Rulo's plate is secured to the car throughout the run.

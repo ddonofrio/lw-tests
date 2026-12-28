@@ -1,4 +1,4 @@
-import { offers, responses, type Chapter } from './chapter.ts'
+import { greeting, offers, responses, type Chapter } from './chapter.ts'
 
 type Line = [until: number, speaker: string, text: string]
 const dani = 'Dani',
@@ -6,29 +6,29 @@ const dani = 'Dani',
 export function script(name: string) {
   const walk: Line[] = [
     [3, dani, `Hey, ${name}! Guess what, cuz?`],
-    [6.8, dani, "My buddy Rulo brought his car. He's outside waiting for you. He's letting you try out!"],
-    [10.8, dani, "But you've got to get round without a scratch. Please, I'm begging you."],
-    [12.9, dani, "You damage it, he'll make you pay."],
+    [6.8, dani, "My buddy Rulo brought his car.\nHe's waiting outside to give you a shot!"],
+    [10.8, dani, "But you've got to make it back without a scratch.\nPlease, cuz. I'm begging you."],
+    [12.9, dani, "If you damage it, he'll make you pay for it."],
     [13.5, '', ''],
     [15, dani, 'Got the money for gas?'],
   ]
   const lot: Line[] = [
-    [8, '', ''],
-    [12, rulo, 'Hey, loser! So this is the hotshot… You got my money?'],
+    [greeting, '', ''],
+    [12, rulo, 'Hey, loser! So this is the hotshot…\nYou got my money?'],
     [15, dani, 'Yeah. Here you go. Twenty euros.'],
-    [19.9, rulo, "Listen, hotshot. That's my car. Bring it back exactly as it is. Not a scratch."],
-    [23.8, rulo, 'One lap of the Palace route. As fast as you can.'],
-    [26.9, rulo, "That's Pamela. She'll give you the start."],
-    [31.3, rulo, "And that's Claudia. She'll be waiting at the finish to clock you."],
-    [34.6, rulo, "Go on, put it in first. Let's see what you've got."],
+    [19.9, rulo, "Listen, hotshot. That's my car.\nBring it back just like this. Not a scratch."],
+    [23.8, rulo, 'One lap of the Palace route.\nAs fast as you can.'],
+    [26.9, rulo, "That's Pamela.\nShe'll give you the start."],
+    [31.3, rulo, "And that's Claudia.\nShe'll be waiting at the finish to clock you."],
+    [34.6, rulo, "Go on, put it in first.\nLet's see what you've got."],
   ]
   const window: Line[] = [
     [4.5, '', ''],
-    [8.3, dani, 'Listen, cuz. What matters most is bringing the car back safe.'],
-    [11.4, dani, 'Try to finish the lap, but go easy on the gas.'],
-    [14.9, dani, 'Scratch it or blow the engine and Rulo over there will stick a knife in you.'],
+    [8.3, dani, 'Listen, cuz. The most important thing\nis to bring the car back in one piece.'],
+    [11.4, dani, 'Try to finish the lap,\nbut go easy on the gas.'],
+    [14.9, dani, 'Scratch it or blow the engine\nand Rulo over there will stick a knife in you.'],
     [15.6, '', ''],
-    [18, dani, 'Last chance. You sure you want to risk it?'],
+    [18, dani, 'This is your last chance.\nAre you sure you want to risk it?'],
   ]
   return (chapter: Chapter): Line | undefined => {
     switch (chapter.beat) {
@@ -38,9 +38,9 @@ export function script(name: string) {
       case 'again':
         return walk.at(-1)
       case 'appeal':
-        return [5, dani, "Come on, cuz! I thought you loved racing! Please tell me you've got the money!"]
+        return [5, dani, "Come on, cuz! I thought you loved racing!\nPlease tell me you've got the money!"]
       case 'loan':
-        return [4, dani, "Okay, I'll lend it to you. Remember, you owe me twenty euros."]
+        return [4, dani, "Okay, I'll lend it to you.\nJust remember, you owe me twenty euros."]
       case 'lot':
         return lot.find(([end]) => chapter.time < end)
       case 'window':

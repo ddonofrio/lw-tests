@@ -1,6 +1,6 @@
 # Architecture
 
-[The First Chance](story.md) covers Story scenes, dialogue decisions, the borrowed car and the Palace lap.
+[The First Chance](story.md) covers Story scenes, the university doorway and sound, dialogue decisions, the borrowed car and the Palace lap.
 
 [Arcade and the driving engine](arcade.md) describes the shared driving session, gate timing, parking and the browser responsibilities of Arcade.
 

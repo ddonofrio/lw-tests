@@ -115,10 +115,18 @@ function corridor(set: SetBuilder) {
   }
   block(0, 1.9, -29, 5.6, 4, 0.2, navy)
   sign(0, 2.15, -28.87, 4.7, 0.67, plaque('Universidad Boadilla', '#153742', '#f1cb80'))
-  block(0, 1.9, 8.5, 5.6, 4, 0.2, 0x24434e)
-  block(0, 1.45, 8.33, 2.9, 2.9, 0.16, 0xffefc9)
-  sign(0, 3.27, 8.34, 1.1, 0.34, plaque('E X I T', '#7a2422', '#fcf8c7'), Math.PI)
-  for (const s of [-1, 1]) block(s * 1.69, 1.47, 7.77, 1.35, 2.94, 0.09, wood, s * 1.2)
+  block(0, 3.29, 8.5, 5.6, 1.08, 0.2, 0x24434e)
+  block(0, 2.8, 8.37, 3.36, 0.12, 0.17, wood)
+  block(0, 2.75, 8.29, 3.25, 0.035, 0.04, brass)
+  sign(0, 3.2, 8.34, 1.1, 0.34, plaque('E X I T', '#7a2422', '#fcf8c7'), Math.PI)
+  for (const s of [-1, 1]) {
+    block(s * 2.17, 1.4, 8.5, 1.17, 2.8, 0.2, 0x24434e)
+    block(s * 1.63, 1.38, 8.37, 0.12, 2.76, 0.17, wood)
+    block(s * 1.58, 1.38, 8.29, 0.03, 2.76, 0.04, brass)
+  }
+  block(0, 0.01, 8.31, 3.22, 0.02, 0.15, brass)
+  block(0, 0.009, 7.5, 3.02, 0.016, 1.44, navy)
+  for (let i = 0; i < 14; i++) block(0, 0.02, 6.86 + i * 0.098, 2.89, 0.006, 0.02, 0x436161)
   set.build()
 }
 
@@ -135,6 +143,9 @@ export function hallway() {
     lamp.position.set(0, 3.4, i)
     scene.add(lamp)
   }
+  const daylight = new T.PointLight(0xffdfad, 26, 7)
+  daylight.position.set(-0.4, 2.32, 8.2)
+  scene.add(daylight)
   corridor(scenery(scene))
   const students = [-18, -11, -5, 2, 6].map((z, i) => {
     const person = student(i)
@@ -155,27 +166,54 @@ export function hallway() {
   }
 }
 
+function openDoor(block: SetBuilder['block'], s: number) {
+  const angle = s * 0.57
+  function panel(y: number, along: number, w: number, h: number, d: number, paint: number, inset = 0) {
+    block(
+      1.57 * s + along * Math.sin(angle) - s * inset * Math.cos(angle),
+      y,
+      1.31 + along * Math.cos(angle) + inset * Math.sin(0.57),
+      w,
+      h,
+      d,
+      paint,
+      angle,
+    )
+  }
+  panel(1.82, 0.76, 0.1, 2.67, 1.52, wood)
+  panel(2.15, 0.76, 0.12, 1.67, 1.28, brass)
+  panel(2.15, 0.76, 0.13, 1.59, 1.2, 0x355868)
+  panel(2.15, 0.76, 0.14, 0.06, 1.25, wood)
+  panel(0.91, 0.76, 0.12, 0.59, 1.26, 0x633827)
+  panel(0.61, 0.76, 0.13, 0.19, 1.49, brass)
+  panel(1.59, 1.31, 0.07, 0.63, 0.055, brass, 0.135)
+  for (const y of [1.32, 1.86]) panel(y, 1.31, 0.13, 0.045, 0.045, brass, 0.088)
+}
+
 // The centre of the three-storey frontage of 6030004VK2762N, facing the gap in the garden wall.
 export function university(ground: (x: number, z: number) => number) {
   const root = new T.Group()
   root.position.set(883.62, ground(883.62, 80.82), 80.82)
   root.rotation.y = Math.atan2(0.806, -0.592)
   const { block, sign, build } = scenery(root)
-  block(0, 3.94, 0.23, 8, 0.95, 0.52, navy)
-  sign(0, 3.94, 0.51, 7.88, 0.89, plaque('Universidad Boadilla', '#10363e', '#ffdf97'))
-  block(0, 1.87, 0.29, 3.6, 3.23, 0.6, 0x151f25)
-  block(0, 2.48, 0.61, 1.36, 0.1, 0.02, 0xcac0a6)
-  block(0, 2.32, 0.62, 0.86, 0.06, 0.02, 0xb4ada4)
-  block(0, 0.61, 0.62, 2.9, 0.26, 0.02, 0x464646)
-  block(0, 3.34, 0.42, 4.6, 0.23, 1.34, stone)
+  block(0, 3.98, 0.75, 8, 0.95, 1.49, navy)
+  sign(0, 3.98, 1.51, 7.88, 0.89, plaque('Universidad Boadilla', '#10363e', '#ffdf97'))
+  block(0, 1.87, 0.59, 3.6, 3.23, 1.19, 0x151f25)
+  block(0, 0.477, 1.37, 3.35, 0.02, 0.27, brass)
+  block(0, 3.21, 1.3, 3.57, 0.09, 0.16, wood)
+  block(0, 3.16, 1.38, 3.33, 0.03, 0.055, brass)
+  block(0, 3.34, 0.73, 4.6, 0.23, 1.96, stone)
   for (const s of [-1, 1]) {
-    block(1.94 * s, 1.6, 0.33, 0.37, 3.38, 0.67, stone)
-    block(1.59 * s, 1.84, 0.99, 0.1, 2.79, 1.44, wood, 0.29 * s)
-    block(1.55 * s, 2.17, 0.98, 0.14, 1.69, 1.14, 0x27424c, 0.29 * s)
-    block(1.65 * s, 1.63, 1.57, 0.1, 0.76, 0.08, brass)
+    block(1.94 * s, 1.6, 0.63, 0.37, 3.38, 1.27, stone)
+    block(1.63 * s, 1.83, 1.29, 0.13, 2.76, 0.16, wood)
+    openDoor(block, s)
   }
-  for (let i = 0; i < 4; i++) block(0, 0.12 - i * 0.066, 1.1 + i * 0.36, 4.18, 0.72 - 0.132 * i, 0.46, stone)
-  block(0, 0.19, 0.53, 4.18, 0.58, 0.82, stone)
+  for (let i = 0; i < 3; i++) {
+    const top = 0.48 - i * 0.105
+    block(0, top / 2, 1.58 + i * 0.35, 3.85, top, 0.38, stone)
+    block(0, top - 0.023, 1.78 + i * 0.35, 3.88, 0.046, 0.065, 0xe6d6bc)
+  }
+  block(0, 0.19, 0.67, 4.18, 0.58, 1.53, stone)
   build()
   root.updateMatrixWorld()
   return root

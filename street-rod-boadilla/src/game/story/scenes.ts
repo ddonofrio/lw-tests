@@ -48,13 +48,18 @@ export function favour(stage: Director) {
     distance,
   )
   if (beat === 'pay') return exchange(camera, props.cash, protagonist, dani, time / 3)
-  if (beat === 'exit') return shoot(camera, v(-0.63, 1.88, z - 3.15), v(0, 1.47, z + 0.8), 45)
+  if (beat === 'exit') return leaving(stage, z)
   if (walking && time < 3) return shoot(camera, v(-1.72, 2.52, -8.5 + time * 0.33), v(0, 1.19, z), 49)
   if (walking && time < 6.8) return shoot(camera, v(0.2, 1.72, z + 2.67), v(0, 1.54, z), 40)
   if (walking && time < 9.3) return shoot(camera, v(2.07, 1.61, z + 1.3), v(0, 1.45, z), 49)
   if (walking && time < 11.2) return shoot(camera, v(0.35, 1.83, z + 1.03), v(-0.54, 1.75, z), 36)
   if ((walking && time < 13.2) || appeal || beat === 'loan') return shoot(camera, v(-0.32, 1.85, z + 0.76), v(0.54, 1.76, z), 39)
   shoot(camera, v(0.2, 1.8, z + 2.7), v(0, 1.58, z), 38)
+}
+
+function leaving(stage: Director, z: number) {
+  regulars(stage, 0, stage.claudia)
+  shoot(stage.game.camera, v(-0.28, 2.09, z - 2.98), v(0, 1.52, 8.45), 46)
 }
 
 export function approach(stage: Director) {
@@ -82,15 +87,21 @@ function emerge(stage: Director, t: number) {
   } = stage
   for (const s of [-1, 1]) {
     const actor = s < 0 ? protagonist : dani
-    const door = gate.localToWorld(v(-0.48 * s, 0, 0.58))
-    const beyond = gate.localToWorld(v(-0.48 * s, 0, 3.8))
+    const door = gate.localToWorld(v(0.54 * s, 0.48, 1.47))
+    const beyond = gate.localToWorld(v(0.54 * s, 0, 4.12))
     const target = s < 0 ? stage.floor(1.47, 3.31) : stage.floor(2.62, 2.6)
-    if (t < 2.8) {
-      const at = door.clone().lerp(beyond, t / 2.8)
-      at.y = stage.game.surface(at.x, at.z) + 0.48 * (1 - ease(t, 0.46, 1.75))
-      perform(actor, at, yawTo(door, beyond), age, {}, t * 1.15)
-    } else if (t < 7.9) walk(actor, beyond, target, (t - 2.8) / 5.1, age, { look: -s * 0.22 })
-    else
+    if (t < 7.9) {
+      const turn = ease(t, 2.38, 3.31)
+      const yaw = yawTo(door, beyond)
+      const progress = clamp((t - 2.8) / 5.1)
+      const at = t < 2.8 ? door.lerp(beyond, t / 2.8) : beyond.clone().lerp(target, progress)
+      const pavement = stage.game.surface(at.x, at.z) + 0.05 * (1 - ease(progress, 0.21, 0.33))
+      const stair = gate.position.y + 0.48 - 0.105 * ease(t, 0.18, 0.47) - 0.105 * ease(t, 0.54, 0.87)
+      at.y = t < 1.25 ? Math.max(pavement, stair - 0.12 * ease(t, 0.95, 1.25)) : pavement
+      const heading = yaw + turn * angleBetween(yaw, yawTo(beyond, target))
+      const distance = 4.35 + Math.min(t, 2.8) * 0.95 + beyond.distanceTo(target) * progress
+      perform(actor, at, heading, age, { stride: 1 - ease(t, 7.36, 7.9), look: -s * 0.22 * turn }, distance)
+    } else
       perform(actor, target, yawTo(target, stage.floor(1.6, 2.25)), age, {
         talk: s > 0 && t > 12 && t < 15,
         nod: 0.045 * Math.sin(age * 3),
@@ -159,7 +170,13 @@ export function hotshot(stage: Director) {
   regulars(stage, t, claudia)
   if (t < 34.6) emerge(stage, t)
   else moveToDoor(stage, t)
-  if (t < 3.7) return shoot(camera, gate.localToWorld(v(1.2, 2.12, 9.3 - t * 0.56)), gate.localToWorld(v(0, 2.13, 0.37)), 44)
+  if (t < 3.7)
+    return shoot(
+      camera,
+      gate.localToWorld(v(0.48 + t * 0.23, 2.24, 8.48 + t * 0.86)),
+      gate.localToWorld(v(0, 2.14 - 0.14 * t, 1.25 + t * 0.48)),
+      44,
+    )
   if (t < 6.4) return shoot(camera, point(4.5, 2.59, 6.35), point(0.57, 1.14, 1.16), 47)
   if (t < 8) return shoot(camera, point(0.18, 0.79, 3.75), point(0, 0.69, 2), 30)
   if (t < 12) return shoot(camera, point(2.38, 1.72, 3.97), point(1.67, 1.63, 2.16), 40)

@@ -79,13 +79,16 @@ export function playSounds(game: ArcadeSession, trusted = false) {
 }
 
 export function retryAudio(game: ArcadeSession, event: Event) {
-  if (event.isTrusted && game.acceptsKeys()) game.playSounds(true)
+  if (!event.isTrusted) return
+  if (game.acceptsKeys()) game.playSounds(true)
+  else if (game.story?.interior || (event.target instanceof HTMLElement && event.target.dataset.mode === 'story')) game.sound.unlock(true)
 }
 
 export function stopDriving(game: ArcadeSession) {
   clearTimeout(game.timer)
   game.shifter.clear()
   game.shiftJudge.reset()
+  game.story?.audio?.pause()
   game.sound.pause()
 }
 

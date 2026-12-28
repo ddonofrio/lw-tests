@@ -127,13 +127,27 @@ export class DrivingSoundSession {
     void this.context?.close().catch(() => {})
     this.context = undefined
   }
-  onPlay = (frame: SoundFrame, trusted = false) => {
+  unlock = (trusted = false) => {
     if (this.signal.aborted) return
     clearTimeout(this.suspendTimer)
     if (!this.context && trusted) {
       try {
         this.context = new AudioContext()
-        this.voices = createVoices(this.context)
+      } catch {
+        this.dispose()
+        return
+      }
+    }
+    if (!this.context) return
+    if (this.context.state !== 'running') void this.context.resume().catch(() => {})
+    return this.context
+  }
+  onPlay = (frame: SoundFrame, trusted = false) => {
+    const ctx = this.unlock(trusted)
+    if (!ctx) return
+    if (!this.voices) {
+      try {
+        this.voices = createVoices(ctx)
         this.voices.setVolume(this.volume)
         if (this.pace !== 1) this.voices.slow(this.pace)
       } catch {
@@ -141,8 +155,6 @@ export class DrivingSoundSession {
         return
       }
     }
-    if (!this.context || !this.voices) return
-    if (this.context.state !== 'running') void this.context.resume().catch(() => {})
     if (!this.playing) {
       this.playing = true
       this.voices.start(frame.landingCount, frame.rpm)
@@ -250,6 +262,7 @@ export class DrivingSoundSession {
   }
   api() {
     return {
+      unlock: this.unlock,
       play: this.onPlay,
       update: this.onUpdate,
       setVolume: this.onSetVolume,

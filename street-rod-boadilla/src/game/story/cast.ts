@@ -158,6 +158,9 @@ export function actor(role: Role | Figure, body?: Body) {
   const shadow = createFootShadow()
   shadow.scale.set(0.4, 1, 0.32)
   return {
+    step: undefined as (() => void) | undefined,
+    footfall: 0,
+    stride: role === 'Dani' ? 0.677 : 0.64,
     body: performer,
     group,
     shadow,
@@ -208,8 +211,11 @@ function expression({ body: { rig, figure } }: Actor, time: number, e: Expressio
 export function perform(person: Actor, at: Vector3, yaw: number, time: number, e: Expression = {}, distance = 0, backwards = false) {
   const { body, group, shadow } = person,
     { rig, figure } = body
-  const step = 0.64,
+  const step = person.stride,
     phase = distance / step
+  const footfall = Math.floor(phase + 0.5)
+  if (footfall > person.footfall && (e.stride ?? 1) > 0.3) person.step?.()
+  person.footfall = footfall
   const weight = ease(distance, 0, 0.38) * (e.stride ?? 1)
   const swing = weight * Math.sin(phase * Math.PI)
   if (figure.bones.fist) {

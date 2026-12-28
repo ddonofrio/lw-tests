@@ -229,6 +229,7 @@ function drivingFrame(game: ArcadeSession, seconds: number, shaking: number, rea
 }
 
 export function draw(game: ArcadeSession) {
+  game.story?.portal.update(game.story.chapter)
   if (game.story?.interior) return game.view.render(game.story.interior, game.camera)
   const { x, y, z } = game.camera.position
   game.map.update(x, y, z)

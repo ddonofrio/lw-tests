@@ -68,6 +68,26 @@ const cuts: Partial<Record<Beat, [number, Beat]>> = {
   outside: [5.8, 'end'],
 }
 
+export const greeting = 8
+
+// Stretch speech and its matching gestures together. Keep the approach to Rulo and the grid walk at their normal pace.
+const speech: Partial<Record<Beat, [number, number]>> = {
+  walk: [0, 15],
+  appeal: [0, 5],
+  loan: [0, 4],
+  lot: [greeting, 34.6],
+  window: [4.5, 18],
+  reaction: [0, 2.1],
+}
+
+function sceneTime(beat: Beat, time: number, dt: number) {
+  const span = speech[beat]
+  if (!span) return time + dt
+  const [start, end] = span
+  const spoken = Math.max(0, Math.min(end - Math.max(start, time), (dt - Math.max(0, start - time)) / 1.15))
+  return time + dt - spoken * 0.15
+}
+
 // A new playthrough replaces this chapter's entry. It never adds a second charge to a previous run.
 export class Chapter {
   beat: Beat = 'walk'
@@ -91,7 +111,7 @@ export class Chapter {
   advance(dt: number) {
     if (this.beat === 'end') return
     this.age += dt
-    this.time += dt
+    this.time = sceneTime(this.beat, this.time, dt)
     const cut = cuts[this.beat]
     if (cut && this.time >= cut[0]) this.cut(cut[1])
   }
