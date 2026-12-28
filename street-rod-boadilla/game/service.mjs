@@ -12,7 +12,10 @@ export function gameService(filename, catalogue) {
     handle(req, res, next) {
       return req.url === '/api/rooms' ? rooms.handle(req, res, next) : scores.handle(req, res, next)
     },
-    close() { rooms.close(); scores.close() },
+    close() {
+      rooms.close()
+      scores.close()
+    },
   }
 }
 
@@ -32,8 +35,7 @@ export function gameApi(root) {
 if (import.meta.main) {
   const service = gameService(resolve(process.env.STREET_ROD_DATA || '.data', 'scores.sqlite'))
   const server = createServer((request, response) => {
-    service.handle(request, response, () => response.writeHead(404).end())
-      .catch(() => response.writeHead(500).end())
+    service.handle(request, response, () => response.writeHead(404).end()).catch(() => response.writeHead(500).end())
   })
   server.on('close', () => service.close())
   server.listen(Number(process.env.PORT || 5175), '127.0.0.1')

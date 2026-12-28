@@ -19,17 +19,29 @@ function middleware(folder) {
   const plugin = gameCalibration(folder)
   assert.equal(plugin.apply, 'serve')
   assert.equal(plugin.configurePreviewServer, undefined)
-  plugin.configureServer({ middlewares: { use(value) { handle = value } } })
+  plugin.configureServer({
+    middlewares: {
+      use(value) {
+        handle = value
+      },
+    },
+  })
   return async ({ method = 'POST', url = endpoint, headers = ownHeaders, socket = ownSocket, data = first, chunks } = {}) => {
     const request = Object.assign(Readable.from(chunks ?? [Buffer.from(JSON.stringify(data))]), { method, url, headers, socket })
     const response = {
       statusCode: 0,
       headers: {},
-      setHeader(key, value) { this.headers[key.toLowerCase()] = value },
-      end(body) { this.body = body },
+      setHeader(key, value) {
+        this.headers[key.toLowerCase()] = value
+      },
+      end(body) {
+        this.body = body
+      },
     }
     let passed = false
-    await handle(request, response, () => { passed = true })
+    await handle(request, response, () => {
+      passed = true
+    })
     return { status: response.statusCode, headers: response.headers, body: response.body, passed }
   }
 }
@@ -37,7 +49,8 @@ function middleware(folder) {
 async function setup(t) {
   const folder = await mkdtemp(join(tmpdir(), 'street-calibration-test-'))
   t.after(() => rm(folder, { recursive: true, force: true }))
-  const flag = join(folder, 'calibration-armed'), file = join(folder, 'calibration.json')
+  const flag = join(folder, 'calibration-armed'),
+    file = join(folder, 'calibration.json')
   return { folder, flag, file, arm: () => writeFile(flag, ''), call: middleware(folder) }
 }
 
@@ -106,7 +119,8 @@ test('invalid, nonmonotone or oversized JSON does not spend the flag', async t =
     { ...first, splits: [0, 20, 30, 40] },
     { ...first, elapsed: 60 },
     { ...first, elapsed: '75' },
-  ]) assert.equal((await call({ data: invalid })).status, 400)
+  ])
+    assert.equal((await call({ data: invalid })).status, 400)
   for (const body of ['{', '{"track":"track-1-v1-draft","splits":[10,20,30,40],"elapsed":1e999}']) {
     assert.equal((await call({ chunks: [Buffer.from(body)] })).status, 400)
   }
@@ -155,7 +169,13 @@ test('simultaneous POSTs publish one complete finish and leave only its record',
 test('Vite serves neither the armed flag nor the capture or its temporary files', async () => {
   const configFile = fileURLToPath(new URL('../vite.game.config.ts', import.meta.url))
   const config = await resolveConfig({ configFile }, 'serve')
-  for (const relative of ['.tmp/calibration-track-2.json', '.tmp/calibration-track-2-armed', '.tmp/calibration.json', '.tmp/calibration-armed', '.tmp/calibration-write-000/record.json']) {
+  for (const relative of [
+    '.tmp/calibration-track-2.json',
+    '.tmp/calibration-track-2-armed',
+    '.tmp/calibration.json',
+    '.tmp/calibration-armed',
+    '.tmp/calibration-write-000/record.json',
+  ]) {
     const file = normalizePath(fileURLToPath(new URL(`../${relative}`, import.meta.url)))
     assert.equal(isFileServingAllowed(config, `/@fs/${file}`), false)
   }

@@ -23,32 +23,52 @@ export async function prepareGrid(id) {
   return { ...world, track, plan, course: createCourse(track), route: createRoute(track, world.terrain) }
 }
 
-export function startGrid(town, players, startAt) {
-  const { course, track, route, plan, surfaces } = town
-  const model = town.candidate ?? packModel(town.trackId, players.filter(p => p.ai).length, players.length)
-  const humans = new Map()
-  const bots = players.flatMap(({ id, ai, car }, index) => {
-    if (!ai) return []
-    const session = createSession(town, index + 1, car)
-    const { drive } = session
-    placeOnGrid(drive, course, index)
-    drive.signalAt = signalSeconds
-    const controls = packDriver(track, route, drive, model, index)
-    return [{ id, session, drive, controls, onGrid: true,
-      race: raceControl(drive, plan.seconds), limits: createTrackLimits(route, track, surfaces, plan.roundabout) }]
-  })
-  const epoch = startAt + pulloutSeconds * 1000
-  let ticks = 0
-  const time = () => epoch + ticks * tickSeconds * 1000
-  function step() {
-    const active = bots.filter(bot => !bot.race.result)
+export function startGrid(...args) {
+  return new StartGridSession(...args).api()
+}
+
+class StartGridSession {
+  humans = new Map()
+  ticks = 0
+  constructor(town, players, startAt) {
+    const { course, track, route, plan, surfaces } = town
+    this.course = course
+    const model = town.candidate ?? packModel(town.trackId, players.filter(p => p.ai).length, players.length)
+
+    this.bots = players.flatMap(({ id, ai, car }, index) => {
+      if (!ai) return []
+      const session = createSession(town, index + 1, car)
+      const { drive } = session
+      placeOnGrid(drive, this.course, index)
+      drive.signalAt = signalSeconds
+      const controls = packDriver(track, route, drive, model, index)
+      return [
+        {
+          id,
+          session,
+          drive,
+          controls,
+          onGrid: true,
+          race: raceControl(drive, plan.seconds),
+          limits: createTrackLimits(route, track, surfaces, plan.roundabout),
+        },
+      ]
+    })
+    this.epoch = startAt + pulloutSeconds * 1000
+
+    this.time = () => this.epoch + this.ticks * tickSeconds * 1000
+    this.done = () => this.bots.every(bot => bot.race.result)
+  }
+
+  step = () => {
+    const active = this.bots.filter(bot => !bot.race.result)
     const traffic = []
-    for (const history of humans.values()) {
+    for (const history of this.humans.values()) {
       // The room advances several ticks per correction. Never use a future
       // packet to put a human in the path of a bot on an earlier tick.
-      while (history.length > 1 && history[1].poseAt <= time()) history.shift()
+      while (history.length > 1 && history[1].poseAt <= this.time()) history.shift()
       const { pose, poseAt } = history[0]
-      const age = time() - poseAt
+      const age = this.time() - poseAt
       if (age >= 0 && age <= 500) traffic.push(projectRival(pose, age / 1000))
     }
     const before = [...traffic, ...active.map(bot => drivingPose(bot.id, bot.drive))]
@@ -61,36 +81,56 @@ export function startGrid(town, players, startAt) {
     // Read every rival at the same tick before resolving either side of an impact.
     for (const bot of active) {
       const { drive, race } = bot
-      if (drive.finishedAt === undefined) collideRivals(drive, traffic.filter(p => p.id !== bot.id), tickSeconds)
+      if (drive.finishedAt === undefined)
+        collideRivals(
+          drive,
+          traffic.filter(p => p.id !== bot.id),
+          tickSeconds,
+        )
       race.observe(bot.metres)
-      if (bot.onGrid) bot.onGrid = onStartStraight(drive, course)
+      if (bot.onGrid) bot.onGrid = onStartStraight(drive, this.course)
       if (!bot.onGrid && !race.result) {
         if (bot.limits.step(drive, tickSeconds)) bot.controls.reset()
         else bot.controls.recover()
       }
     }
-    ticks++
+    this.ticks++
   }
-  const done = () => bots.every(bot => bot.race.result)
-  return {
-    done, bots, step,
-    human({ driver, pose, poseAt }) {
-      if (!pose) return humans.delete(driver)
-      const history = humans.get(driver) ?? []
-      history.push({ pose, poseAt })
-      if (history.length > 16) history.shift()
-      humans.set(driver, history)
-    },
-    advance(now, maxTicks = Infinity) {
-      const target = Math.min(ticks + maxTicks, Math.floor((now - epoch) / (tickSeconds * 1000) + 1e-6))
-      while (ticks < target && !done()) step()
-    },
-    snapshot() {
-      return bots.map(({ id, drive, race: { result } }) => ({
-        id, pose: { ...drivingPose(id, drive), gear: drive.gear, rpm: drive.rpm, checkpoint: drive.checkpoint,
-          yawRate: drive.yawRate, forwardSpeed: drive.forwardSpeed, shiftTime: drive.shiftTime, activeTime: drive.activeTime }, poseAt: time(),
-        result: result && { outcome: result.outcome, elapsed: result.elapsed },
-      }))
-    },
+
+  api() {
+    const owner = this
+    return {
+      done: owner.done,
+      bots: owner.bots,
+      step: owner.step,
+      human({ driver, pose, poseAt }) {
+        if (!pose) return owner.humans.delete(driver)
+        const history = owner.humans.get(driver) ?? []
+        history.push({ pose, poseAt })
+        if (history.length > 16) history.shift()
+        owner.humans.set(driver, history)
+      },
+      advance(now, maxTicks = Infinity) {
+        const target = Math.min(owner.ticks + maxTicks, Math.floor((now - owner.epoch) / (tickSeconds * 1000) + 1e-6))
+        while (owner.ticks < target && !owner.done()) owner.step()
+      },
+      snapshot() {
+        return owner.bots.map(({ id, drive, race: { result } }) => ({
+          id,
+          pose: {
+            ...drivingPose(id, drive),
+            gear: drive.gear,
+            rpm: drive.rpm,
+            checkpoint: drive.checkpoint,
+            yawRate: drive.yawRate,
+            forwardSpeed: drive.forwardSpeed,
+            shiftTime: drive.shiftTime,
+            activeTime: drive.activeTime,
+          },
+          poseAt: owner.time(),
+          result: result && { outcome: result.outcome, elapsed: result.elapsed },
+        }))
+      },
+    }
   }
 }

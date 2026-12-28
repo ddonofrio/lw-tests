@@ -3,10 +3,20 @@ type Ground = (x: number, z: number) => number
 type Bounds = { min: number; max: number }
 
 const eyeHeight = 1.7
-const maximumPitch = Math.PI / 2 - .01
+const maximumPitch = Math.PI / 2 - 0.01
 export const speedLevels = { min: 0, max: 10, initial: 4, reference: 2 } as const
 const controls = new Set([
-  'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ControlLeft', 'ControlRight', 'ShiftLeft', 'ShiftRight',
+  'KeyW',
+  'KeyA',
+  'KeyS',
+  'KeyD',
+  'KeyQ',
+  'KeyE',
+  'Space',
+  'ControlLeft',
+  'ControlRight',
+  'ShiftLeft',
+  'ShiftRight',
 ])
 
 export class Navigation {
@@ -38,7 +48,7 @@ export class Navigation {
     } else {
       this.lastSpace = time
       const { x, y, z } = this.position
-      if (!this.flying && y <= this.floor(x, z) + .001) this.verticalSpeed = 5.4
+      if (!this.flying && y <= this.floor(x, z) + 0.001) this.verticalSpeed = 5.4
     }
     return true
   }
@@ -57,12 +67,12 @@ export class Navigation {
   }
 
   look(dx: number, dy: number) {
-    this.position.yaw -= dx * .002
-    this.position.pitch = Math.max(-maximumPitch, Math.min(maximumPitch, this.position.pitch - dy * .002))
+    this.position.yaw -= dx * 0.002
+    this.position.pitch = Math.max(-maximumPitch, Math.min(maximumPitch, this.position.pitch - dy * 0.002))
   }
 
   dolly(amount: number) {
-    const distance = amount * this.speedLevel / speedLevels.reference
+    const distance = (amount * this.speedLevel) / speedLevels.reference
     if (distance === 0) return
     const { x, y, z, yaw, pitch } = this.position
     const horizontal = Math.cos(pitch) * distance
@@ -82,7 +92,7 @@ export class Navigation {
     this.position.x = this.clampCoordinate(x)
     this.position.z = this.clampCoordinate(z)
     this.position.y = this.floor(this.position.x, this.position.z) + (this.flying ? 30 : 0)
-    this.position.yaw = -bearing * Math.PI / 180
+    this.position.yaw = (-bearing * Math.PI) / 180
     this.position.pitch = this.flying ? -Math.PI / 7 : 0
   }
 
@@ -98,11 +108,11 @@ export class Navigation {
     const keys = this.keys
     const boost = keys.has('ShiftLeft') || keys.has('ShiftRight')
     const slowWalk = keys.has('ControlLeft') || keys.has('ControlRight')
-    const baseSpeed = this.flying ? (boost ? 112 : 32) : (slowWalk ? 2 : boost ? 9 : 5)
-    const speed = baseSpeed * this.speedLevel / speedLevels.reference
+    const baseSpeed = this.flying ? (boost ? 112 : 32) : slowWalk ? 2 : boost ? 9 : 5
+    const speed = (baseSpeed * this.speedLevel) / speedLevels.reference
     const forward = Number(keys.has('KeyW')) - Number(keys.has('KeyS'))
     const right = Number(keys.has('KeyD')) - Number(keys.has('KeyA'))
-    const step = dt * speed / Math.max(1, Math.hypot(forward, right))
+    const step = (dt * speed) / Math.max(1, Math.hypot(forward, right))
     const { x, z, yaw } = this.position
     const sin = Math.sin(yaw)
     const cos = Math.cos(yaw)
@@ -116,7 +126,7 @@ export class Navigation {
     if (this.flying) {
       const climb = Number(keys.has('KeyQ')) - Number(keys.has('KeyE'))
       this.position.y = Math.max(nextFloor, Math.min(11000, this.position.y + climb * speed * dt))
-    } else if (this.position.y <= previousFloor + .001 && this.verticalSpeed <= 0) {
+    } else if (this.position.y <= previousFloor + 0.001 && this.verticalSpeed <= 0) {
       this.position.y = nextFloor
     } else {
       this.verticalSpeed -= 14 * dt

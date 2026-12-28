@@ -20,7 +20,8 @@ const brake = { ...coast, brake: true }
 const drive = model => createDrive(course, flat, 51, undefined, undefined, model)
 
 function sprint(model) {
-  const car = drive(model), times = {}
+  const car = drive(model),
+    times = {}
   const targets = [30, 60, 100, 160, 210, 280]
   requestShift(car, 1)
   let peak = 0
@@ -36,7 +37,8 @@ function sprint(model) {
 }
 
 function stop(model, fromKmh) {
-  const car = drive(model), speed = fromKmh / 3.6
+  const car = drive(model),
+    speed = fromKmh / 3.6
   car.speed = car.forwardSpeed = car.vx = speed
   let ticks = 0
   while (car.speed && ticks++ < 10 / tickSeconds) stepMotion(car, brake, tickSeconds)
@@ -45,16 +47,20 @@ function stop(model, fromKmh) {
 }
 
 function turningResponse(model, kmh, holdTicks) {
-  const car = drive(model), speed = kmh / 3.6
+  const car = drive(model),
+    speed = kmh / 3.6
   car.speed = car.forwardSpeed = car.vx = speed
-  let turnIn = 0, path = 0
+  let turnIn = 0,
+    path = 0
   for (let tick = 0; tick < holdTicks; tick++) {
     path = Math.atan2(car.vz, car.vx)
     stepMotion(car, { ...coast, steer: 1 }, tickSeconds)
     if (tick === 7) turnIn = Math.abs(car.heading)
   }
   const bendRate = Math.abs(Math.atan2(car.vz, car.vx) - path) / tickSeconds
-  const radius = car.speed / bendRate, heading = Math.abs(car.heading), lock = Math.abs(car.steering)
+  const radius = car.speed / bendRate,
+    heading = Math.abs(car.heading),
+    lock = Math.abs(car.steering)
   for (let tick = 0; tick < 6; tick++) stepMotion(car, coast, tickSeconds)
   return { radius, turnIn, heading, remainingLock: Math.abs(car.steering) / lock }
 }
@@ -76,14 +82,15 @@ function rebound(model, roll) {
 
 function roadBump(model, kmh, height, length) {
   const center = 35
-  const ground = x => Math.abs(x - center) < length / 2
-    ? height / 2 * (1 + Math.cos((x - center) * 2 * Math.PI / length))
-    : 0
+  const ground = x => (Math.abs(x - center) < length / 2 ? (height / 2) * (1 + Math.cos(((x - center) * 2 * Math.PI) / length)) : 0)
   const car = createMotion([0, 0], 0, ground, 51, undefined, undefined, model)
   const speed = kmh / 3.6
   car.speed = car.forwardSpeed = car.vx = speed
   const rideHeight = car.bodyY
-  let clearance = 0, airborneTicks = 0, flightTicks = 0, rise = 0
+  let clearance = 0,
+    airborneTicks = 0,
+    flightTicks = 0,
+    rise = 0
   for (let tick = 0; tick < 5 / tickSeconds; tick++) {
     stepMotion(car, coast, tickSeconds)
     clearance = Math.max(clearance, car.bodyY - ground(car.point[0]) - rideHeight)
@@ -115,86 +122,101 @@ test('adding Torino does not change the default hatch’s measured launch, accel
 
 test('Torino is heavier, launches gently and still reaches 300 km/h', () => {
   assert.ok(carPhysics.torino.mass > carPhysics.hatch.mass)
-  const hatch = sprint(), torino = sprint('torino')
+  const hatch = sprint(),
+    torino = sprint('torino')
   assert.ok(torino.times[60] >= 3.25 && torino.times[60] <= 3.65, JSON.stringify(torino))
   assert.ok(torino.times[100] >= 4.7 && torino.times[100] <= 5.3, JSON.stringify(torino))
   assert.ok(torino.times[210] - torino.times[160] < hatch.times[210] - hatch.times[160])
-  assert.ok(hatch.peak < 220.01 && Math.abs(torino.peak - 300) < .1, JSON.stringify({ hatch, torino }))
+  assert.ok(hatch.peak < 220.01 && Math.abs(torino.peak - 300) < 0.1, JSON.stringify({ hatch, torino }))
 })
 
 test('Mini is the lightest car, has the quickest sprint and tops out at 180 km/h', () => {
-  const mini = sprint('mini'), hatch = sprint(), torino = sprint('torino')
-  assert.ok(carPhysics.mini.mass < carPhysics.hatch.mass * .75)
-  assert.ok(mini.times[30] < hatch.times[30] * .93, JSON.stringify({ mini, hatch }))
+  const mini = sprint('mini'),
+    hatch = sprint(),
+    torino = sprint('torino')
+  assert.ok(carPhysics.mini.mass < carPhysics.hatch.mass * 0.75)
+  assert.ok(mini.times[30] < hatch.times[30] * 0.93, JSON.stringify({ mini, hatch }))
   for (const speed of [60, 100, 160]) {
-    assert.ok(mini.times[speed] < Math.min(hatch.times[speed], torino.times[speed]),
-      JSON.stringify({ mini, hatch, torino }))
+    assert.ok(mini.times[speed] < Math.min(hatch.times[speed], torino.times[speed]), JSON.stringify({ mini, hatch, torino }))
   }
-  assert.ok(Math.abs(mini.peak - 180) < .1, JSON.stringify(mini))
+  assert.ok(Math.abs(mini.peak - 180) < 0.1, JSON.stringify(mini))
 })
 
 test('Mini turns in farther, makes a tighter turn and centers its steering sooner at street speed', () => {
-  const hatch = turningResponse('hatch', 25, 100), mini = turningResponse('mini', 25, 100)
+  const hatch = turningResponse('hatch', 25, 100),
+    mini = turningResponse('mini', 25, 100)
   const results = JSON.stringify({ hatch, mini })
   assert.ok(mini.turnIn > hatch.turnIn * 1.3, results)
-  assert.ok(mini.radius < hatch.radius * .8, results)
-  assert.ok(mini.remainingLock < hatch.remainingLock * .8, results)
+  assert.ok(mini.radius < hatch.radius * 0.8, results)
+  assert.ok(mini.remainingLock < hatch.remainingLock * 0.8, results)
 })
 
 test('Mini keeps a measured steering response at high speed', () => {
-  const hatch = turningResponse('hatch', 150, 30), mini = turningResponse('mini', 150, 30)
+  const hatch = turningResponse('hatch', 150, 30),
+    mini = turningResponse('mini', 150, 30)
   const results = JSON.stringify({ hatch, mini })
-  assert.ok(Math.abs(mini.heading / hatch.heading - 1) < .05, results)
-  assert.ok(Math.abs(mini.turnIn / hatch.turnIn - 1) < .05, results)
-  assert.ok(Math.abs(mini.remainingLock - hatch.remainingLock) < .005, results)
+  assert.ok(Math.abs(mini.heading / hatch.heading - 1) < 0.05, results)
+  assert.ok(Math.abs(mini.turnIn / hatch.turnIn - 1) < 0.05, results)
+  assert.ok(Math.abs(mini.remainingLock - hatch.remainingLock) < 0.005, results)
 })
 
 test('Torino carries its first three gears much farther before the limiter', () => {
   const { maxRpm } = carPhysics.torino
-  const redlines = [1, 2, 3, 4, 5].map(gear => maxRpm * 3.6 / lockedRpm(1, gear, 'torino'))
-  for (const [index, [min, max]] of [[108, 116], [150, 163], [195, 207], [240, 251], [303, 317]].entries()) {
+  const redlines = [1, 2, 3, 4, 5].map(gear => (maxRpm * 3.6) / lockedRpm(1, gear, 'torino'))
+  for (const [index, [min, max]] of [
+    [108, 116],
+    [150, 163],
+    [195, 207],
+    [240, 251],
+    [303, 317],
+  ].entries()) {
     assert.ok(redlines[index] >= min && redlines[index] <= max, JSON.stringify(redlines))
   }
 })
 
 test('Torino stops in less distance from 100 and 160 km/h on dry level ground', () => {
   for (const speed of [100, 160]) {
-    const hatch = stop('hatch', speed), torino = stop('torino', speed)
-    assert.ok(torino < hatch * .98 && torino > hatch * .85, `${speed} km/h: ${hatch} m vs ${torino} m`)
+    const hatch = stop('hatch', speed),
+      torino = stop('torino', speed)
+    assert.ok(torino < hatch * 0.98 && torino > hatch * 0.85, `${speed} km/h: ${hatch} m vs ${torino} m`)
   }
 })
 
 test('Mini needs about ten percent more distance to stop than the hatch', () => {
   for (const speed of [100, 160]) {
-    const hatch = stop('hatch', speed), mini = stop('mini', speed)
-    assert.ok(Math.abs(mini / hatch - 1.1) < .01, `${speed} km/h: ${hatch} m vs ${mini} m`)
+    const hatch = stop('hatch', speed),
+      mini = stop('mini', speed)
+    assert.ok(Math.abs(mini / hatch - 1.1) < 0.01, `${speed} km/h: ${hatch} m vs ${mini} m`)
   }
 })
 
 test('the Torino rebounds less than the hatch from the same roll onto flat ground', () => {
-  const hatch = rebound('hatch', Math.PI), torino = rebound('torino', Math.PI)
-  assert.ok(torino < hatch * .85, `${hatch} m/s vs ${torino} m/s`)
+  const hatch = rebound('hatch', Math.PI),
+    torino = rebound('torino', Math.PI)
+  assert.ok(torino < hatch * 0.85, `${hatch} m/s vs ${torino} m/s`)
 })
 
 test('Torino absorbs a paved speed hump and can still launch off a larger crest', () => {
-  const hatch = roadBump('hatch', 120, .28, 5)
-  const torino = roadBump('torino', 120, .28, 5)
+  const hatch = roadBump('hatch', 120, 0.28, 5)
+  const torino = roadBump('torino', 120, 0.28, 5)
   const comparison = JSON.stringify({ hatch, torino })
-  assert.ok(torino.clearance < hatch.clearance * .88, comparison)
-  assert.ok(torino.airborne < hatch.airborne * .88, comparison)
-  assert.ok(torino.rise < hatch.rise * .88, comparison)
-  const crest = roadBump('torino', 160, .45, 8)
-  assert.ok(crest.flight > .3 && crest.flight < .49 && crest.clearance > .4, JSON.stringify(crest))
+  assert.ok(torino.clearance < hatch.clearance * 0.88, comparison)
+  assert.ok(torino.airborne < hatch.airborne * 0.88, comparison)
+  assert.ok(torino.rise < hatch.rise * 0.88, comparison)
+  const crest = roadBump('torino', 160, 0.45, 8)
+  assert.ok(crest.flight > 0.3 && crest.flight < 0.49 && crest.clearance > 0.4, JSON.stringify(crest))
 })
 
 test('Mini clears the same paved speed hump about twenty percent higher than the hatch', () => {
-  const hatch = roadBump('hatch', 120, .28, 5), mini = roadBump('mini', 120, .28, 5)
-  assert.ok(Math.abs(mini.clearance / hatch.clearance - 1.2) < .025, JSON.stringify({ hatch, mini }))
+  const hatch = roadBump('hatch', 120, 0.28, 5),
+    mini = roadBump('mini', 120, 0.28, 5)
+  assert.ok(Math.abs(mini.clearance / hatch.clearance - 1.2) < 0.025, JSON.stringify({ hatch, mini }))
   assert.ok(mini.flight > hatch.flight)
 })
 
 test('a high-speed rollover flies the same arc before it hits the ground in either car', () => {
-  const hatch = drive(), torino = drive('torino')
+  const hatch = drive(),
+    torino = drive('torino')
   for (const car of [hatch, torino]) {
     Object.assign(car, { speed: 47, forwardSpeed: 47, vx: 47, bodyY: 3, verticalSpeed: 3 })
     takeOff(car)
@@ -209,7 +231,8 @@ test('a high-speed rollover flies the same arc before it hits the ground in eith
 
 test('the RPM forecast, shift grade and return to the bay use the selected gearbox', () => {
   const speed = 146 / 3.6
-  const hatch = drive(), torino = drive('torino')
+  const hatch = drive(),
+    torino = drive('torino')
   for (const car of [hatch, torino]) {
     car.gear = 4
     car.speed = car.forwardSpeed = car.vx = speed
@@ -230,9 +253,19 @@ test('the RPM forecast, shift grade and return to the bay use the selected gearb
 })
 
 test('a track-limit recovery keeps the Torino’s suspension load, speed and gearbox', () => {
-  const track = createTrack({ version: 1, name: 'Straight', points: [[4, 0], [20000, 0]], checkpoints: [] })
+  const track = createTrack({
+    version: 1,
+    name: 'Straight',
+    points: [
+      [4, 0],
+      [20000, 0],
+    ],
+    checkpoints: [],
+  })
   const limits = createTrackLimits(createRoute(track), track)
-  const car = drive('torino'), before = car.wheels.map(wheel => wheel.load), speed = 190 / 3.6
+  const car = drive('torino'),
+    before = car.wheels.map(wheel => wheel.load),
+    speed = 190 / 3.6
   for (let x = 5; x <= 65; x += 2) {
     car.point = [x, 0]
     limits.step(car, tickSeconds)
@@ -243,17 +276,22 @@ test('a track-limit recovery keeps the Torino’s suspension load, speed and gea
   assert.equal(car.speed, speed)
   assert.equal(car.gear, 4)
   assert.equal(car.rpm, lockedRpm(speed, 4, 'torino'))
-  assert.deepEqual(car.wheels.map(wheel => wheel.load), before)
+  assert.deepEqual(
+    car.wheels.map(wheel => wheel.load),
+    before,
+  )
 })
 
 function atRpm(model, gear, rpm) {
-  const car = drive(model), speed = rpm / lockedRpm(1, gear, model)
+  const car = drive(model),
+    speed = rpm / lockedRpm(1, gear, model)
   Object.assign(car, { gear, rpm, speed, forwardSpeed: speed, vx: speed })
   return car
 }
 
 function upshiftTrial(model, gear, target, hold) {
-  const car = atRpm(model, gear, 3700), judge = createShiftJudge()
+  const car = atRpm(model, gear, 3700),
+    judge = createShiftJudge()
   const limit = carPhysics[model].maxRpm
   let ticks = 0
   function step(input) {
@@ -277,7 +315,10 @@ function upshiftTrial(model, gear, target, hold) {
   return { rpm, grade, time }
 }
 
-for (const [model, name] of [['torino', 'Torino'], ['mini', 'Mini']]) {
+for (const [model, name] of [
+  ['torino', 'Torino'],
+  ['mini', 'Mini'],
+]) {
   test(`${name} rewards quick and clean upshifts in each gear`, () => {
     const limit = carPhysics[model].maxRpm
     for (const gear of [1, 2, 3, 4]) {
@@ -287,12 +328,18 @@ for (const [model, name] of [['torino', 'Torino'], ['mini', 'Mini']]) {
           const run = upshiftTrial(model, gear, rpm, hold)
           if (run.rpm < limit) trials.push(run)
         }
-        const fastest = trials.reduce((a, b) => a.time < b.time ? a : b)
+        const fastest = trials.reduce((a, b) => (a.time < b.time ? a : b))
         const perfect = trials.filter(run => run.grade === 'perfect')
         // The traction-limited Mini can reach the same speed within a tick with more than one shift point.
         const tolerance = model === 'mini' ? tickSeconds : 0
-        assert.ok(perfect.some(run => run.time - fastest.time <= tolerance), JSON.stringify({ gear, hold, fastest }))
-        assert.ok(perfect.every(run => run.time - fastest.time < .03), `gear ${gear}, clutch held ${hold} ticks`)
+        assert.ok(
+          perfect.some(run => run.time - fastest.time <= tolerance),
+          JSON.stringify({ gear, hold, fastest }),
+        )
+        assert.ok(
+          perfect.every(run => run.time - fastest.time < 0.03),
+          `gear ${gear}, clutch held ${hold} ticks`,
+        )
       }
       const car = atRpm(model, gear, 3700)
       let perfectTicks = 0

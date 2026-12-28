@@ -7,9 +7,17 @@ import test from 'node:test'
 import { editorSelections, saveStreetSelection } from '../editor/selections-server.mjs'
 
 const section = {
-  tile: '2_-1', roadIndex: 2, segmentIndex: 0, partIndex: 1,
-  name: 'Avenida de Adolfo Suárez', highway: 'living_street', widthMeters: 6,
-  points: [[810, -316], [830, -320]],
+  tile: '2_-1',
+  roadIndex: 2,
+  segmentIndex: 0,
+  partIndex: 1,
+  name: 'Avenida de Adolfo Suárez',
+  highway: 'living_street',
+  widthMeters: 6,
+  points: [
+    [810, -316],
+    [830, -320],
+  ],
 }
 
 async function editor(t, hook = 'configureServer') {
@@ -29,10 +37,16 @@ async function editor(t, hook = 'configureServer') {
     const data = { kind: 'street', name: 'Test Street', sections: [section] }
     const host = localAddress === '::1' ? '[::1]:5173' : localAddress + ':5173'
     const request = Object.assign(Readable.from([Buffer.from(JSON.stringify(data))]), {
-      method: 'POST', socket: { remoteAddress, localAddress },
+      method: 'POST',
+      socket: { remoteAddress, localAddress },
       headers: { host, origin: 'http://' + host, 'content-type': 'application/json', ...headers },
     })
-    const response = { setHeader() {}, end(body) { this.body = JSON.parse(body) } }
+    const response = {
+      setHeader() {},
+      end(body) {
+        this.body = JSON.parse(body)
+      },
+    }
     await post(request, response, assert.fail)
     return { status: response.statusCode, body: response.body, root }
   }

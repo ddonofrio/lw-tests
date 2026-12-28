@@ -23,15 +23,20 @@ test('Calvo park tints are corrected only on the park tile, at both terrain leve
     const detail = new THREE.Texture()
     terrain.addDetail(tile, detail)
 
-    for (const [material, base, expectedScale] of [[overviewMaterial, overview, 11200], [park.material, detail, 400]]) {
+    for (const [material, base, expectedScale] of [
+      [overviewMaterial, overview, 11200],
+      [park.material, detail, 400],
+    ]) {
       assert.equal(material.map, base, 'the exported image remains the underlying texture')
       const shader = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '#include <map_fragment>' }
       material.onBeforeCompile(shader)
       assert.equal(shader.uniforms.parkGroundSpan?.value, expectedScale, 'the material must correct its source texture')
       assert.match(shader.fragmentShader, /vMapUv\s*\+/)
       const grassBlend = shader.fragmentShader.indexOf('diffuseColor.rgb = mix(base, grass')
-      assert.ok(grassBlend >= 0 && grassBlend < shader.fragmentShader.indexOf('vec4 streetSurface ='),
-        'grass must be composited under the corridor atlas')
+      assert.ok(
+        grassBlend >= 0 && grassBlend < shader.fragmentShader.indexOf('vec4 streetSurface ='),
+        'grass must be composited under the corridor atlas',
+      )
     }
 
     terrain.removeDetail(tile)

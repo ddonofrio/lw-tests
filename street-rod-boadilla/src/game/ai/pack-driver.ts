@@ -9,7 +9,9 @@ import { wrap, type Hint, type Route } from './route.ts'
 import type { Track } from '../../track.ts'
 
 export type PackModel = Pick<SectorModel, 'version' | 'track' | 'sectors'> & {
-  spacing?: number; pass?: number; cover?: number
+  spacing?: number
+  pass?: number
+  cover?: number
   duel?: { clearance: number; reach: number; margin: number; response: number; release: number; launch: number; braking: number }
 }
 
@@ -21,7 +23,7 @@ export function racingShift(drive: Drive, frame: Frame) {
   delete frame.shift
   const { maxRpm, perfectMargin, downshiftBand } = carPhysics[model]
   const shaft = lockedRpm(speed, gear, model)
-  if (gear < 5 && shaft >= maxRpm - perfectMargin[gear] * .55) {
+  if (gear < 5 && shaft >= maxRpm - perfectMargin[gear] * 0.55) {
     frame.shift = (gear + 1) as Gear
   } else if (gear > 1 && lockedRpm(speed, (gear - 1) as Gear, model) <= downshiftBand[1]) {
     frame.shift = (gear - 1) as Gear
@@ -29,130 +31,195 @@ export function racingShift(drive: Drive, frame: Frame) {
 }
 
 // Use the trained racing line when clear and commit to one side during a pass.
-export function packDriver(track: Track, route: Route, drive: Drive, model: PackModel, index: number) {
-  const policy = () => createSectorPolicy(track, drive.terrain!, model)
-  let steer = policy(), lane = 0, pass = 0, hold = 0, stuck = 0, contacts = 0, since = Infinity, cover = 0
-  const side = index % 2 ? 1 : -1
-  let committed = 0
-  let hint: Hint | undefined
-  let covers = 0
-  function reset() {
-    steer = policy()
-    lane = pass = hold = stuck = cover = 0
-    contacts = drive.contactCount
-    committed = 0
-    hint = undefined
-    since = Infinity
+export function packDriver(...args: ConstructorParameters<typeof PackDriverSession>) {
+  return new PackDriverSession(...args).api()
+}
+
+class PackDriverSession {
+  route
+  drive
+  model
+  policy
+  steer
+  lane = 0
+  pass = 0
+  hold = 0
+  stuck = 0
+  contacts = 0
+  since
+  cover = 0
+  side
+  committed = 0
+  hint!: Hint | undefined
+  covers = 0
+  constructor(track: Track, route: Route, drive: Drive, model: PackModel, index: number) {
+    this.route = route
+    this.drive = drive
+    this.model = model
+
+    this.policy = () => createSectorPolicy(track, drive.terrain!, model)
+    this.steer = this.policy()
+
+    this.since = Infinity
+
+    this.side = index % 2 ? 1 : -1
   }
-  function duelFrame(attack: NonNullable<PackModel['duel']>, traffic: RivalPose[], id: string, dx: number, dz: number) {
+
+  reset = () => {
+    this.steer = this.policy()
+    this.lane = this.pass = this.hold = this.stuck = this.cover = 0
+    this.contacts = this.drive.contactCount
+    this.committed = 0
+    this.hint = undefined
+    this.since = Infinity
+  }
+
+  duelFrame = (attack: NonNullable<PackModel['duel']>, traffic: RivalPose[], id: string, dx: number, dz: number) => {
     const rival = traffic.find(p => p.id !== id && !p.grace)
-    const rx = rival ? rival.x - drive.point[0] : Infinity, rz = rival ? rival.z - drive.point[1] : Infinity
-    let target = 0, brake = false
+    const rx = rival ? rival.x - this.drive.point[0] : Infinity,
+      rz = rival ? rival.z - this.drive.point[1] : Infinity
+    let target = 0,
+      brake = false
     if (rival && rx * rx + rz * rz < 40 * 40) {
-      const ahead = rx * dx + rz * dz, across = rz * dx - rx * dz
-      const closing = drive.forwardSpeed - (rival.vx * dx + rival.vz * dz)
+      const ahead = rx * dx + rz * dz,
+        across = rz * dx - rx * dz
+      const closing = this.drive.forwardSpeed - (rival.vx * dx + rival.vz * dz)
       const opening = Math.min(attack.reach, 4.5 + Math.max(0, closing) * 1.2)
-      if (ahead < -attack.release || ahead > opening + 1.2) committed = 0
-      if (!committed && ahead >= -.5 && ahead < opening) {
-        committed = Math.abs(across) < .35 ? side : -Math.sign(across)
+      if (ahead < -attack.release || ahead > opening + 1.2) this.committed = 0
+      if (!this.committed && ahead >= -0.5 && ahead < opening) {
+        this.committed = Math.abs(across) < 0.35 ? this.side : -Math.sign(across)
       }
-      if (committed) {
-        const place = route.locate(drive.point, hint)
-        hint = place
+      if (this.committed) {
+        const place = this.route.locate(this.drive.point, this.hint)
+        this.hint = place
         const { distance, branch, offset } = place
-        const road = committed > 0 ? route.rightAt : route.leftAt
+        const road = this.committed > 0 ? this.route.rightAt : this.route.leftAt
         const width = Math.min(road(branch, distance), road(branch, distance + 8), road(branch, distance + 16))
         const space = Math.max(1, width - attack.margin)
-        const line = model.sectors[drive.checkpoint][8]
-        const needed = committed * (offset + across) + attack.clearance
+        const line = this.model.sectors[this.drive.checkpoint][8]
+        const needed = this.committed * (offset + across) + attack.clearance
         const room = Math.min(space, Math.max(attack.launch, needed))
-        target = committed * (distance < .1 ? attack.launch : room) - line
+        target = this.committed * (distance < 0.1 ? attack.launch : room) - line
         // Stay on the throttle alongside. Brake only when the bumpers
         // would meet before we can clear the other car laterally.
-        brake = ahead > 3 && ahead < 4.5 + .24 * closing && closing > 1 && Math.abs(across) < 1.94
-      } else if (ahead < -6 && ahead > -10 && closing < -2 && Math.abs(drive.yawRate) < .1) {
-        target = Math.max(-.25, Math.min(.25, across))
+        brake = ahead > 3 && ahead < 4.5 + 0.24 * closing && closing > 1 && Math.abs(across) < 1.94
+      } else if (ahead < -6 && ahead > -10 && closing < -2 && Math.abs(this.drive.yawRate) < 0.1) {
+        target = Math.max(-0.25, Math.min(0.25, across))
       }
-    } else committed = 0
-    lane += (target - lane) * attack.response
-    if (!committed) hint = undefined
-    const frame = steer(drive, lane, committed ? attack.braking : 0)
+    } else this.committed = 0
+    this.lane += (target - this.lane) * attack.response
+    if (!this.committed) this.hint = undefined
+    const frame = this.steer(this.drive, this.lane, this.committed ? attack.braking : 0)
     // Keep the front wheels straight while launching from the staggered grid.
-    if (drive.activeTime < drive.signalAt! + 1.15) frame.steer = 0
-    if (brake) { frame.throttle = false; frame.brake = true }
-    racingShift(drive, frame)
+    if (this.drive.activeTime < this.drive.signalAt! + 1.15) frame.steer = 0
+    if (brake) {
+      frame.throttle = false
+      frame.brake = true
+    }
+    racingShift(this.drive, frame)
     return frame
   }
 
-  return {
-    reset,
-    get covers() { return covers },
-    frame(traffic: RivalPose[], id: string) {
-      if (drive.activeTime < drive.signalAt! - 1e-6) return idleFrame
-      const dx = Math.cos(drive.heading), dz = Math.sin(drive.heading)
-      if (model.duel) return duelFrame(model.duel, traffic, id, dx, dz)
-      let closing = 0, gap = Infinity, across = 0, rear = 14, defend = 0
-      for (const other of traffic) {
-        if (other.id === id || other.grace) continue
-        const rx = other.x - drive.point[0], rz = other.z - drive.point[1]
-        const ahead = rx * dx + rz * dz, offset = rz * dx - rx * dz
-        // Cover the line once while a faster car is still behind. Leave
-        // room once it reaches our rear bumper or the road bends sharply.
-        if (ahead < -4.7 && -ahead < rear && Math.abs(offset) < 3 &&
-            Math.abs(drive.yawRate) < .22 && other.vx * dx + other.vz * dz > drive.forwardSpeed + .8) {
-          rear = -ahead
-          defend = Math.max(-1, Math.min(1, offset)) * (model.cover ?? .8)
-        }
-        if (ahead <= 0 || ahead >= gap || ahead > 17 || Math.abs(offset) > 2) continue
-        gap = ahead
-        across = offset
-        closing = drive.forwardSpeed - (other.vx * dx + other.vz * dz)
+  onFrame = (traffic: RivalPose[], id: string) => {
+    if (this.drive.activeTime < this.drive.signalAt! - 1e-6) return idleFrame
+    const dx = Math.cos(this.drive.heading),
+      dz = Math.sin(this.drive.heading)
+    if (this.model.duel) return this.duelFrame(this.model.duel, traffic, id, dx, dz)
+    let closing = 0,
+      gap = Infinity,
+      across = 0,
+      rear = 14,
+      defend = 0
+    for (const other of traffic) {
+      if (other.id === id || other.grace) continue
+      const rx = other.x - this.drive.point[0],
+        rz = other.z - this.drive.point[1]
+      const ahead = rx * dx + rz * dz,
+        offset = rz * dx - rx * dz
+      // Cover the line once while a faster car is still behind. Leave
+      // room once it reaches our rear bumper or the road bends sharply.
+      if (
+        ahead < -4.7 &&
+        -ahead < rear &&
+        Math.abs(offset) < 3 &&
+        Math.abs(this.drive.yawRate) < 0.22 &&
+        other.vx * dx + other.vz * dz > this.drive.forwardSpeed + 0.8
+      ) {
+        rear = -ahead
+        defend = Math.max(-1, Math.min(1, offset)) * (this.model.cover ?? 0.8)
       }
-      hold -= tickSeconds
-      cover -= tickSeconds
-      if (closing > 1 && gap < 8 + closing * .55 && hold <= 0) {
-        pass = (Math.abs(across) < .25 ? side : -Math.sign(across)) * (model.pass ?? 1.25)
-        hold = .65
-      } else if (defend && cover <= 0 && hold <= 0 && gap > 10) {
-        pass = defend
-        covers++
-        hold = .36
-        cover = 1.4
-      }
-      const desired = hold > 0 ? pass : 0
-      lane += (desired - lane) * .045
-      const frame = steer(drive, lane)
-      if (closing > 0 && gap < (model.spacing ?? 4.8) + .06 * drive.speed + closing * .3) {
-        frame.throttle = false
-        frame.brake = closing > 2
-      }
-      racingShift(drive, frame)
-      return frame
-    },
-    // Let a glancing blow play out. Only recover a grounded, drivable car
-    // that has lost forward progress or is still pointing away after impact.
-    recover() {
-      if (drive.contactCount !== contacts) {
-        contacts = drive.contactCount
-        since = 0
-      }
-      since += tickSeconds
-      if (drive.flight.flying || drive.harm.dead || drive.engineFailed || drive.wreck.rest ||
-          drive.activeTime < drive.signalAt! || since > 3 && drive.speed > 2) {
-        stuck = 0
-        return false
-      }
-      const place = route.locate(drive.point)
-      const spun = Math.abs(wrap(drive.heading - place.heading)) > 1.2
-      if (drive.forwardSpeed > 2 && !spun || place.distance < .1) {
-        stuck = 0
-        return false
-      }
-      stuck += tickSeconds
-      if (stuck < (spun ? .35 : .65)) return false
-      rejoin(drive, route, { branch: place.branch, distance: Math.max(0, place.distance - 2) })
-      reset()
-      return true
-    },
+      if (ahead <= 0 || ahead >= gap || ahead > 17 || Math.abs(offset) > 2) continue
+      gap = ahead
+      across = offset
+      closing = this.drive.forwardSpeed - (other.vx * dx + other.vz * dz)
+    }
+    return this.nextControls(closing, gap, across, defend)
+  }
+
+  // Let a glancing blow play out. Only recover a grounded, drivable car
+  // that has lost forward progress or is still pointing away after impact.
+  onRecover = () => {
+    if (this.drive.contactCount !== this.contacts) {
+      this.contacts = this.drive.contactCount
+      this.since = 0
+    }
+    this.since += tickSeconds
+    if (
+      this.drive.flight.flying ||
+      this.drive.harm.dead ||
+      this.drive.engineFailed ||
+      this.drive.wreck.rest ||
+      this.drive.activeTime < this.drive.signalAt! ||
+      (this.since > 3 && this.drive.speed > 2)
+    ) {
+      this.stuck = 0
+      return false
+    }
+    const place = this.route.locate(this.drive.point)
+    const spun = Math.abs(wrap(this.drive.heading - place.heading)) > 1.2
+    if ((this.drive.forwardSpeed > 2 && !spun) || place.distance < 0.1) {
+      this.stuck = 0
+      return false
+    }
+    this.stuck += tickSeconds
+    if (this.stuck < (spun ? 0.35 : 0.65)) return false
+    rejoin(this.drive, this.route, { branch: place.branch, distance: Math.max(0, place.distance - 2) })
+    this.reset()
+    return true
+  }
+
+  api() {
+    const owner = this
+    return {
+      reset: owner.reset,
+      get covers() {
+        return owner.covers
+      },
+      frame: this.onFrame,
+      recover: this.onRecover,
+    }
+  }
+
+  nextControls(closing: number, gap: number, across: number, defend: number) {
+    this.hold -= tickSeconds
+    this.cover -= tickSeconds
+    if (closing > 1 && gap < 8 + closing * 0.55 && this.hold <= 0) {
+      this.pass = (Math.abs(across) < 0.25 ? this.side : -Math.sign(across)) * (this.model.pass ?? 1.25)
+      this.hold = 0.65
+    } else if (defend && this.cover <= 0 && this.hold <= 0 && gap > 10) {
+      this.pass = defend
+      this.covers++
+      this.hold = 0.36
+      this.cover = 1.4
+    }
+    const desired = this.hold > 0 ? this.pass : 0
+    this.lane += (desired - this.lane) * 0.045
+    const frame = this.steer(this.drive, this.lane)
+    if (closing > 0 && gap < (this.model.spacing ?? 4.8) + 0.06 * this.drive.speed + closing * 0.3) {
+      frame.throttle = false
+      frame.brake = closing > 2
+    }
+    racingShift(this.drive, frame)
+    return frame
   }
 }

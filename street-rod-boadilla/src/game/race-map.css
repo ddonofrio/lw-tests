@@ -1,0 +1,390 @@
+@import './car-radio.css';
+
+.srb-race-hud,
+.srb-race-map-outline,
+.srb-game-shifter {
+  --race-ink: #f3fbff;
+  --race-muted: #a9bdcb;
+  --race-accent: #83fbe5;
+  --race-warn: #ff826e;
+  --race-next: #ffd178;
+  --race-deep: #09121d;
+}
+
+.srb-race-hud {
+  --race-top: max(1.05rem, env(safe-area-inset-top));
+  --race-left: max(1rem, env(safe-area-inset-left));
+  --race-right: max(1rem, env(safe-area-inset-right));
+  --race-type: Bahnschrift, 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+  --timer-scale: min(calc((100vw - 2rem) / 40), max(0.85rem, 3.1vh), 1.45rem);
+  --timing-top: calc(max(0.6rem, env(safe-area-inset-top)) + 1rem);
+  --timing-bottom: calc(var(--timing-top) + 2.7 * var(--timer-scale));
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  color: var(--race-ink);
+  font-family: var(--race-type);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  user-select: none;
+}
+
+.srb-race-live,
+.srb-race-results {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    translate 0.28s ease,
+    visibility 0s linear 0.2s;
+}
+
+.srb-race-live {
+  position: absolute;
+  inset: 0;
+  translate: 0 -0.5rem;
+}
+
+.srb-race-hud[data-state='driving'] .srb-race-live,
+.srb-race-hud[data-state='results'] .srb-race-results {
+  opacity: 1;
+  visibility: visible;
+  translate: 0;
+  transition:
+    opacity 0.22s ease-out,
+    translate 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s;
+}
+
+.srb-race-label {
+  color: var(--race-muted);
+  font-size: 0.68rem;
+  font-weight: 720;
+  letter-spacing: 0.12em;
+  line-height: 1.15;
+  text-transform: uppercase;
+}
+
+.srb-race-timers {
+  --clock-gap: 0.58em;
+  --sector-width: 5.65em;
+  --split-width: 4.1em;
+  position: absolute;
+  top: var(--timing-top);
+  right: var(--race-right);
+  display: flex;
+  align-items: start;
+  gap: var(--clock-gap);
+  visibility: hidden;
+  white-space: nowrap;
+  font-size: var(--timer-scale);
+  font-style: italic;
+  line-height: 1;
+  text-shadow:
+    0 0.07em 0.11em #02101e,
+    0 0 0.27em #020b17;
+}
+
+.srb-race-timers[aria-hidden='false'] {
+  visibility: visible;
+}
+
+.srb-race-sectors,
+.srb-race-sector-history {
+  display: flex;
+  gap: var(--clock-gap);
+}
+
+.srb-race-remaining,
+.srb-race-total,
+.srb-race-sector,
+.srb-race-sector-split {
+  position: relative;
+  display: grid;
+  justify-items: end;
+  gap: 0.1em;
+}
+
+.srb-race-timers .srb-race-label {
+  font-size: 0.67em;
+  color: inherit;
+}
+
+.srb-race-total {
+  width: 6.1em;
+}
+.srb-race-sector {
+  width: var(--sector-width);
+  color: var(--race-next);
+}
+.srb-race-sector[hidden],
+.srb-race-sector-history:empty {
+  display: none;
+}
+
+.srb-race-sector-split {
+  width: var(--split-width);
+  padding-top: 0.19em;
+  color: #d0e1eb;
+}
+
+.srb-race-sector-split[data-slide='true'] {
+  animation: srb-race-sector-lock 0.34s cubic-bezier(0.17, 0.76, 0.26, 1) both;
+}
+
+.srb-race-total-time,
+.srb-race-remaining-time,
+.srb-race-sector-time,
+.srb-race-split-time {
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  font-size: 1.58em;
+}
+
+.srb-race-sector-time {
+  font-size: 1.45em;
+}
+.srb-race-split-time {
+  font-size: 1.09em;
+}
+
+@keyframes srb-race-sector-lock {
+  from {
+    translate: var(--split-start-x) var(--split-start-y);
+    color: var(--race-next);
+    opacity: 0.65;
+  }
+}
+
+.srb-race-remaining {
+  --time-accent: var(--race-accent);
+  width: 4.25em;
+  color: var(--time-accent);
+  padding-bottom: 0.2em;
+}
+
+.srb-race-seconds {
+  margin-left: 0.12em;
+  font-weight: 680;
+  font-size: 0.8em;
+}
+.srb-race-remaining[data-critical='true'] {
+  --time-accent: var(--race-warn);
+}
+.srb-race-hud[data-state='results'] .srb-race-remaining {
+  display: none;
+}
+
+.srb-race-drain {
+  position: absolute;
+  bottom: 0;
+  left: 0.65em;
+  right: 0;
+  height: 0.14em;
+  background: #e6f4ff24;
+  transform: skewX(-15deg);
+}
+
+.srb-race-drain-fill {
+  height: 100%;
+  background: currentColor;
+  transform-origin: left center;
+}
+
+.srb-race-map-area {
+  position: absolute;
+  top: var(--timing-bottom);
+  right: max(0.45rem, env(safe-area-inset-right));
+  width: clamp(13rem, min(32vw, 52vh), 24rem);
+}
+
+.srb-race-live-map {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  height: auto;
+  filter: drop-shadow(0 1px 2px #07111b99);
+}
+
+.srb-race-live-map :is(.srb-race-route, .srb-race-route-edge) {
+  vector-effect: non-scaling-stroke;
+}
+
+.srb-race-map-outline {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: hidden;
+}
+
+.srb-race-route,
+.srb-race-route-edge {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.srb-race-route {
+  stroke: #fff;
+  stroke-width: 3.1;
+}
+.srb-race-route-edge {
+  stroke: #081524cf;
+  stroke-width: 5.5;
+}
+.srb-race-map-outline .srb-race-route {
+  stroke-width: 2.55;
+}
+.srb-race-map-outline .srb-race-route-edge {
+  stroke-width: 5;
+  stroke: #041224;
+  filter: drop-shadow(0 0 2px #36ffdeaa);
+}
+
+.srb-race-start-shape {
+  fill: var(--race-deep);
+  stroke: var(--race-accent);
+  stroke-width: 1.8;
+}
+.srb-race-finish-shape {
+  fill: var(--race-ink);
+  stroke: var(--race-deep);
+  stroke-width: 1.3;
+}
+.srb-race-finish-checks {
+  fill: var(--race-deep);
+}
+.srb-race-checkpoint-shape {
+  fill: var(--race-deep);
+  stroke: var(--race-next);
+  stroke-width: 1.3;
+}
+.srb-race-checkpoint[data-state='next'] .srb-race-checkpoint-shape {
+  fill: var(--race-next);
+  stroke: var(--race-deep);
+}
+.srb-race-checkpoint[data-state='passed'] .srb-race-checkpoint-shape {
+  stroke: var(--race-accent);
+  opacity: 0.7;
+}
+
+.srb-race-car-pointer {
+  fill: var(--race-accent);
+  stroke: var(--race-deep);
+  stroke-width: 1.9;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 0.2rem #83fbe577);
+}
+
+.srb-race-notice {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: max-content;
+  max-width: calc(100% - 1.4rem);
+  translate: -50% -50%;
+  text-align: center;
+}
+
+.srb-race-stamp {
+  --notice-accent: var(--race-ink);
+  position: relative;
+  isolation: isolate;
+  padding: 0.12em 0.53em 0.19em 0.43em;
+  color: var(--notice-accent);
+  font-size: clamp(2.15rem, 7.2vw, 5.8rem);
+  font-weight: 900;
+  font-style: italic;
+  letter-spacing: -0.055em;
+  line-height: 0.9;
+  white-space: nowrap;
+  text-shadow: 0.035em 0.045em 0 #000c;
+  filter: drop-shadow(0 0.14em 0.22em #0009);
+  animation: srb-race-stamp 0.24s cubic-bezier(0.14, 0.8, 0.26, 1) both;
+}
+
+.srb-race-stamp:not([data-kind='checkpoint'])::before {
+  content: '';
+  position: absolute;
+  inset: 0 0.11em;
+  z-index: -1;
+  border-block: 1px solid color-mix(in srgb, var(--notice-accent) 70%, transparent);
+  border-left: 0.065em solid var(--notice-accent);
+  background:
+    linear-gradient(
+      -68deg,
+      transparent 0.14em,
+      #dbfaff2f 0.145em 0.18em,
+      transparent 0.185em 0.25em,
+      #dbfaff1d 0.255em 0.285em,
+      transparent 0.29em
+    ),
+    linear-gradient(118deg, #172b3af5, #09121df2 70%);
+  transform: skewX(-17deg);
+}
+
+.srb-race-stamp[data-kind='count'],
+.srb-race-stamp[data-kind='go'] {
+  font-size: clamp(3.65rem, 11vw, 8.1rem);
+}
+.srb-race-stamp[data-kind='go'] {
+  --notice-accent: var(--race-accent);
+}
+.srb-race-notice:has([data-kind='outside']) {
+  top: 26%;
+}
+.srb-race-stamp[data-kind='outside'] {
+  --notice-accent: var(--race-warn);
+  font-size: min(6vw, 8vh);
+}
+.srb-race-notice:has([data-kind='checkpoint']),
+.srb-race-turn {
+  top: 20%;
+}
+.srb-race-notice:has([data-kind='checkpoint']),
+.srb-race-turn[data-visible='true'] {
+  opacity: 0.88;
+}
+.srb-race-notice:has([data-kind='checkpoint']) + .srb-race-turn {
+  visibility: hidden;
+}
+.srb-race-stamp[data-kind='checkpoint'],
+.srb-race-turn {
+  --notice-accent: var(--race-next);
+  font-size: min(7.2vw, 10.5vh, 5.8rem);
+}
+.srb-race-stamp[data-kind='checkpoint'] {
+  padding: 0;
+  animation: srb-race-checkpoint 0.98s ease both;
+}
+
+.srb-race-turn {
+  position: absolute;
+  left: 50%;
+  width: 1.25em;
+  translate: -50% -62%;
+  opacity: 0;
+  filter: drop-shadow(0.035em 0.045em 0 #000c) drop-shadow(0 0.14em 0.22em #0009);
+  transition:
+    opacity 0.13s ease,
+    translate 0.16s ease;
+}
+
+.srb-race-turn[data-visible='true'] {
+  translate: -50% -50%;
+}
+
+.srb-race-turn-arrow {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.srb-race-turn[data-direction='left'] .srb-race-turn-arrow {
+  scale: -1 1;
+}
+.srb-race-arrow-shape {
+  fill: var(--notice-accent);
+}

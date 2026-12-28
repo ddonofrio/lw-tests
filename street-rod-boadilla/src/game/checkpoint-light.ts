@@ -4,10 +4,10 @@ import type { Track } from '../track.ts'
 import { surfaceNumber } from './surfaces.ts'
 import type { SurfaceAt } from './track-road-edge.ts'
 
-const lift = .045
+const lift = 0.045
 const halfDepth = 1.05
-const stripeWidth = .4 // metres along the road, excluding the glow
-const veilHeight = .46
+const stripeWidth = 0.4 // metres along the road, excluding the glow
+const veilHeight = 0.46
 const edgeReach = 12
 
 const vertexShader = `
@@ -64,21 +64,26 @@ function roadMaterial(surface: number) {
 }
 
 function gateGeometry(gate: Track['start'], ground: Elevation, surfaceAt: SurfaceAt) {
-  const [x, z] = gate.point, [dx, dz] = gate.direction
+  const [x, z] = gate.point,
+    [dx, dz] = gate.direction
 
   function onRoad(px: number, pz: number) {
     const surface = surfaceAt(px, pz)
     // A transverse join in the road can be paving even though the driving lanes continue on each side.
-    return roadMaterial(surface) || surface === surfaceNumber.paving &&
-      roadMaterial(surfaceAt(px - .8 * dx, pz - .8 * dz)) && roadMaterial(surfaceAt(px + .8 * dx, pz + .8 * dz))
+    return (
+      roadMaterial(surface) ||
+      (surface === surfaceNumber.paving &&
+        roadMaterial(surfaceAt(px - 0.8 * dx, pz - 0.8 * dz)) &&
+        roadMaterial(surfaceAt(px + 0.8 * dx, pz + 0.8 * dz)))
+    )
   }
 
   function border(cx: number, cz: number, side: number) {
     const contains = (across: number) => onRoad(cx - dz * across * side, cz + dx * across * side)
     let inside = 0
-    while (inside < edgeReach && contains(inside + .2)) inside += .2
+    while (inside < edgeReach && contains(inside + 0.2)) inside += 0.2
     if (inside >= edgeReach) return edgeReach
-    let outside = inside + .2
+    let outside = inside + 0.2
     for (let i = 0; i < 7; i++) {
       const middle = (inside + outside) / 2
       if (contains(middle)) inside = middle
@@ -92,11 +97,25 @@ function gateGeometry(gate: Track['start'], ground: Elevation, surfaceAt: Surfac
     return { left: border(cx, cz, -1), right: border(cx, cz, 1) }
   }
 
+  return buildStripe(ground, x, z, dx, dz, span)
+}
+
+function buildStripe(
+  ground: Elevation,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  span: (cx: number, cz: number) => { left: number; right: number } | undefined,
+) {
   const centreSpan = span(x, z)
   if (!centreSpan || centreSpan.left + centreSpan.right < 1) return
   const centre = centreSpan
-  const columns = Math.ceil((centre.left + centre.right) / .25)
-  const positions: number[] = [], uvs: number[] = [], layers: number[] = [], indices: number[] = []
+  const columns = Math.ceil((centre.left + centre.right) / 0.25)
+  const positions: number[] = [],
+    uvs: number[] = [],
+    layers: number[] = [],
+    indices: number[] = []
 
   // Both the pool of light and its low haze use samples from the road, including its crown and camber.
   function strip(rows: number, veil: boolean) {
@@ -104,13 +123,15 @@ function gateGeometry(gate: Track['start'], ground: Elevation, surfaceAt: Surfac
     for (let row = 0; row <= rows; row++) {
       const v = row / rows
       const along = veil ? 0 : (v * 2 - 1) * halfDepth
-      const cx = x + dx * along, cz = z + dz * along
-      const extent = veil || along === 0 ? centre : span(cx, cz) ?? centre
+      const cx = x + dx * along,
+        cz = z + dz * along
+      const extent = veil || along === 0 ? centre : (span(cx, cz) ?? centre)
       const up = lift + (veil ? v * veilHeight : 0)
       for (let column = 0; column <= columns; column++) {
         const u = column / columns
         const across = u * (extent.left + extent.right) - extent.left
-        const px = cx - dz * across, pz = cz + dx * across
+        const px = cx - dz * across,
+          pz = cz + dx * across
         const py = ground(px, pz)
         if (!Number.isFinite(py) || py === -50) return false
         positions.push(px, py + up, pz)
@@ -125,6 +146,10 @@ function gateGeometry(gate: Track['start'], ground: Elevation, surfaceAt: Surfac
   }
 
   if (!strip(10, false) || !strip(1, true)) return
+  return stripeGeometry(positions, uvs, layers, indices)
+}
+
+function stripeGeometry(positions: number[], uvs: number[], layers: number[], indices: number[]) {
   const geometry = new THREE.BufferGeometry()
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2))
@@ -137,12 +162,22 @@ function gateGeometry(gate: Track['start'], ground: Elevation, surfaceAt: Surfac
 export function createCheckpointLight(checkpoints: readonly Track['start'][], ground: Elevation, surfaceAt: SurfaceAt) {
   const group = new THREE.Group()
   group.name = 'Checkpoint lights'
-  const phase = { value: 0 }, motion = { value: 1 }
+  const phase = { value: 0 },
+    motion = { value: 1 }
   const material = new THREE.ShaderMaterial({
-    vertexShader, fragmentShader, uniforms: { phase, motion, coreHalfWidth: { value: stripeWidth / (2 * halfDepth) } },
-    blending: THREE.AdditiveBlending, transparent: true, depthTest: true, depthWrite: false,
-    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-    side: THREE.DoubleSide, forceSinglePass: true, toneMapped: false,
+    vertexShader,
+    fragmentShader,
+    uniforms: { phase, motion, coreHalfWidth: { value: stripeWidth / (2 * halfDepth) } },
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -2,
+    side: THREE.DoubleSide,
+    forceSinglePass: true,
+    toneMapped: false,
   })
   const meshes = checkpoints.map((gate, index) => {
     const geometry = gateGeometry(gate, ground, surfaceAt)
@@ -154,7 +189,24 @@ export function createCheckpointLight(checkpoints: readonly Track['start'][], gr
     group.add(mesh)
     return mesh
   })
-  let visible: typeof meshes[number]
+  return showCheckpoint(group, phase, motion, material, meshes)
+}
+
+function showCheckpoint(
+  group: THREE.Group<THREE.Object3DEventMap>,
+  phase: { value: number },
+  motion: { value: number },
+  material: THREE.ShaderMaterial,
+  meshes: (
+    | THREE.Mesh<
+        THREE.BufferGeometry<THREE.NormalBufferAttributes, THREE.BufferGeometryEventMap>,
+        THREE.ShaderMaterial,
+        THREE.Object3DEventMap
+      >
+    | undefined
+  )[],
+) {
+  let visible: (typeof meshes)[number]
 
   return {
     group,
@@ -166,7 +218,7 @@ export function createCheckpointLight(checkpoints: readonly Track['start'][], gr
         visible = next
       }
       if (!visible) return
-      phase.value = reduced ? 0 : seconds / 1.48 % 1
+      phase.value = reduced ? 0 : (seconds / 1.48) % 1
       motion.value = reduced ? 0 : 1
     },
     dispose() {

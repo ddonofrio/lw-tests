@@ -3,7 +3,7 @@ import { lockedRpm, requestShift, type Motion } from './dynamics.ts'
 import { carPhysics } from './car-physics.ts'
 
 const grades = ['perfect', 'excellent', 'great', 'good', 'okay', 'poor', 'horrible'] as const
-export type ShiftGrade = typeof grades[number]
+export type ShiftGrade = (typeof grades)[number]
 
 function penalty(error: number, limits: number[]) {
   const index = limits.findIndex(limit => error <= limit)
@@ -21,7 +21,8 @@ function sample(car: Motion) {
 }
 
 function score(start: ReturnType<typeof sample>, car: Motion): ShiftGrade | undefined {
-  const from = start.gear, to = car.gear
+  const from = start.gear,
+    to = car.gear
   if (from <= 0 || to <= 0 || from === to) return
   const { maxRpm, perfectMargin, downshiftBand } = carPhysics[car.model]
   const landing = lockedRpm(car.forwardSpeed, to, car.model)
@@ -38,7 +39,7 @@ function score(start: ReturnType<typeof sample>, car: Motion): ShiftGrade | unde
   const early = maxRpm - rpm
   const margin = perfectMargin[from]
   const timing = penalty(early, [margin, margin + 350, margin + 900, 2100, 3400, 4700])
-  const late = Math.max(Number(start.cut), penalty(start.late, [0, .075, .15, .3, .6, 1.25]))
+  const late = Math.max(Number(start.cut), penalty(start.late, [0, 0.075, 0.15, 0.3, 0.6, 1.25]))
   const skipped = to - from - 1
   return grades[Math.min(6, Math.max(timing, late) + 2 * skipped)]
 }
@@ -46,7 +47,9 @@ function score(start: ReturnType<typeof sample>, car: Motion): ShiftGrade | unde
 export function createShiftJudge() {
   let start: ReturnType<typeof sample> | undefined
   return {
-    reset() { start = undefined },
+    reset() {
+      start = undefined
+    },
     tick(car: Motion, clutch: boolean, gear?: Gear) {
       if (gear === undefined) {
         if (clutch) start ??= sample(car)

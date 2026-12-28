@@ -33,20 +33,14 @@ const fragmentShader = `
 export function createSootMarks() {
   const group = new THREE.Group()
   group.name = 'Soot marks'
-  const mark = (geometry: THREE.BufferGeometry, round: number) => {
-    const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, uniforms: { round_: { value: round }, dark: { value: 0 } }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12 })
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.renderOrder = 2
-    mesh.visible = false
-    group.add(mesh)
-    return { mesh, material }
-  }
-  const plume = mark(new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), 0), sleeve = mark(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, .5, 0), 1)
+  const mark = markGeometry(group)
+  const plume = mark(new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0), 0),
+    sleeve = mark(new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).translate(0, 0.5, 0), 1)
   return {
     group,
     // `out` points out of the wall, and `y` is its foot.
     wall(x: number, y: number, z: number, outX: number, outZ: number, wide: number, tall: number) {
-      plume.mesh.position.set(x + .012 * outX, y, z + .012 * outZ)
+      plume.mesh.position.set(x + 0.012 * outX, y, z + 0.012 * outZ)
       plume.mesh.rotation.y = Math.atan2(outX, outZ)
       plume.mesh.scale.set(wide, tall, 1)
       plume.mesh.visible = true
@@ -57,8 +51,12 @@ export function createSootMarks() {
       sleeve.mesh.visible = true
     },
     // How black they are, 0 to 1.
-    darken(level: number) { plume.material.uniforms.dark.value = sleeve.material.uniforms.dark.value = level },
-    clear() { plume.mesh.visible = sleeve.mesh.visible = false },
+    darken(level: number) {
+      plume.material.uniforms.dark.value = sleeve.material.uniforms.dark.value = level
+    },
+    clear() {
+      plume.mesh.visible = sleeve.mesh.visible = false
+    },
     dispose() {
       group.removeFromParent()
       for (const { mesh, material } of [plume, sleeve]) {
@@ -68,4 +66,26 @@ export function createSootMarks() {
     },
   }
 }
+
+function markGeometry(group: THREE.Group<THREE.Object3DEventMap>) {
+  const mark = (geometry: THREE.BufferGeometry, round: number) => {
+    const material = new THREE.ShaderMaterial({
+      vertexShader,
+      fragmentShader,
+      uniforms: { round_: { value: round }, dark: { value: 0 } },
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -12,
+    })
+    const mesh = new THREE.Mesh(geometry, material)
+    mesh.renderOrder = 2
+    mesh.visible = false
+    group.add(mesh)
+    return { mesh, material }
+  }
+  return mark
+}
+
 export type SootMarks = ReturnType<typeof createSootMarks>

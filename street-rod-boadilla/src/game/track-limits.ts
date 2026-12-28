@@ -17,12 +17,15 @@ type Passage = { fork: string; branch: number; entry: number; exit: number; turn
 type Warning = { at: number; end: number; turn: Turn; fork?: string; lookAhead?: number }
 type Leaving = Readonly<{ side: 'inside' | 'outside'; metres: number; seconds: number }>
 
-const insideMetres = 2, outsideMetres = 5, insideSeconds = 10, setback = 10
+const insideMetres = 2,
+  outsideMetres = 5,
+  insideSeconds = 10,
+  setback = 10
 const warningSeconds = 2
 const distanceGraceSeconds = 2
 const precision = 1e-7
 const isRoad = (surface: number) => surface === surfaceNumber.asphalt || surface === surfaceNumber.stone
-const directionOf = (angle: number): Turn => angle < 0 ? 'left' : 'right'
+const directionOf = (angle: number): Turn => (angle < 0 ? 'left' : 'right')
 
 // Parallel legs describe the choices around a junction. Their common approach and exit give it one warning.
 function passagesOf(track: Track) {
@@ -34,12 +37,16 @@ function passagesOf(track: Track) {
 
   // Follow the same leg order as Route, so the distance on each choice stays local to that choice.
   function walk(leg: Leg, at: number, found: Omit<Passage, 'branch'>[], before?: Leg) {
-    const end = at + leg.lengthMeters, next = leg.to === undefined ? [] : outgoing(leg.to)
+    const end = at + leg.lengthMeters,
+      next = leg.to === undefined ? [] : outgoing(leg.to)
     if (leg.from !== undefined && before && next.length === 1) {
       const options = outgoing(leg.from)
       if (options.length > 1 && options.every(option => option.to === leg.to)) {
         const change = wrap(heading(next[0].sample(0)) - heading(before.sample(before.lengthMeters)))
-        found = [...found, { fork: leg.from, entry: at, exit: end, turn: Math.abs(change) >= Math.PI / 6 ? directionOf(change) : undefined }]
+        found = [
+          ...found,
+          { fork: leg.from, entry: at, exit: end, turn: Math.abs(change) >= Math.PI / 6 ? directionOf(change) : undefined },
+        ]
       }
     }
     if (!next.length) passages.push(found.map(passage => ({ ...passage, branch: passages.length })))
@@ -51,8 +58,9 @@ function passagesOf(track: Track) {
 }
 
 function warningsOf(route: Route, branch: number, { length }: Route['branches'][number], passages: readonly Passage[]) {
-  const warnings: Warning[] = passages.flatMap(({ entry, turn, fork }) => turn ? [{ at: entry, end: entry + 2, turn, fork }] : [])
-  let turn: Warning | undefined, strongest = 0
+  const warnings: Warning[] = passages.flatMap(({ entry, turn, fork }) => (turn ? [{ at: entry, end: entry + 2, turn, fork }] : []))
+  let turn: Warning | undefined,
+    strongest = 0
   for (let distance = 0; distance <= length; distance++) {
     const angle = wrap(route.headingAt(branch, distance + 12) - route.headingAt(branch, distance - 12))
     // Reserve the entire approach for the exit cue, including the bend before the island.
@@ -66,7 +74,7 @@ function warningsOf(route: Route, branch: number, { length }: Route['branches'][
       strongest = 0
       warnings.push(turn)
     }
-    if (Math.abs(angle) > strongest + .005) {
+    if (Math.abs(angle) > strongest + 0.005) {
       strongest = Math.abs(angle)
       turn.end = distance + 3
     }
@@ -80,13 +88,13 @@ function warningsOf(route: Route, branch: number, { length }: Route['branches'][
 function edgeAlong(across: (metres: number) => number, away: number) {
   let edge = 0
   if (across(0) === surfaceNumber.paving) {
-    while (edge < 1 && across(edge) === surfaceNumber.paving) edge += .2
+    while (edge < 1 && across(edge) === surfaceNumber.paving) edge += 0.2
   }
   if (!isRoad(across(edge))) return
   while (edge < away) {
-    let off = Math.min(edge + .2, away)
+    let off = Math.min(edge + 0.2, away)
     let probe = off
-    while (across(probe) === surfaceNumber.paving && probe < edge + 1.2) probe += .1
+    while (across(probe) === surfaceNumber.paving && probe < edge + 1.2) probe += 0.1
     if (isRoad(across(probe))) {
       edge = probe
       continue
@@ -102,12 +110,16 @@ function edgeAlong(across: (metres: number) => number, away: number) {
 }
 
 function beyondEdge(route: Route, point: TrackPoint, { branch, distance, offset, heading }: Place, surfaceAt?: SurfaceAt) {
-  const away = Math.abs(offset), width = offset < 0 ? route.leftAt(branch, distance) : route.rightAt(branch, distance)
+  const away = Math.abs(offset),
+    width = offset < 0 ? route.leftAt(branch, distance) : route.rightAt(branch, distance)
   const nominal = Math.max(0, away - width)
   if (!surfaceAt || away <= precision) return nominal
 
-  const [x, z] = route.pointAt(branch, distance), side = Math.sign(offset)
-  const dx = point[0] - x, dz = point[1] - z, length = Math.hypot(dx, dz)
+  const [x, z] = route.pointAt(branch, distance),
+    side = Math.sign(offset)
+  const dx = point[0] - x,
+    dz = point[1] - z,
+    length = Math.hypot(dx, dz)
   const radial = Math.abs(away - length) <= precision
   const nx = radial ? dx / length : -Math.sin(heading) * side
   const nz = radial ? dz / length : Math.cos(heading) * side
@@ -124,117 +136,204 @@ function pastEnd(route: Route, track: Track, point: TrackPoint, { branch, distan
 }
 
 export function rejoin(drive: Drive, route: Route, { branch, distance }: Hint) {
-  const point = route.pointAt(branch, distance), heading = route.headingAt(branch, distance)
+  const point = route.pointAt(branch, distance),
+    heading = route.headingAt(branch, distance)
   const { speed, ground, terrain, frontDrop, kerbCount, landingCount, flight } = drive
-  const suspension = createSuspension(point, heading, ground, terrain, drive.model), gear = gearAtSpeed(speed, drive.model)
-  suspension.wheels.forEach((wheel, i) => { wheel.drop = drive.wheels[i].drop })
+  const suspension = createSuspension(point, heading, ground, terrain, drive.model),
+    gear = gearAtSpeed(speed, drive.model)
+  suspension.wheels.forEach((wheel, i) => {
+    wheel.drop = drive.wheels[i].drop
+  })
   Object.assign(drive, suspension, {
-    point, heading, forwardSpeed: speed, vx: speed * Math.cos(heading), vz: speed * Math.sin(heading),
-    yawRate: 0, sideslip: 0, steering: 0, rearSlide: 0, skid: 0, gear,
+    point,
+    heading,
+    forwardSpeed: speed,
+    vx: speed * Math.cos(heading),
+    vz: speed * Math.sin(heading),
+    yawRate: 0,
+    sideslip: 0,
+    steering: 0,
+    rearSlide: 0,
+    skid: 0,
+    gear,
     rpm: drive.engineFailed ? drive.rpm : Math.max(900, lockedRpm(speed, gear, drive.model)),
-    shiftTime: 0, engagementPending: false, frontDrop, kerbCount, landingCount,
-    pinned: 0, stun: 0, touching: 0, touchAge: Infinity, over: 0, collisionGrace: protectionSeconds,
+    shiftTime: 0,
+    engagementPending: false,
+    frontDrop,
+    kerbCount,
+    landingCount,
+    pinned: 0,
+    stun: 0,
+    touching: 0,
+    touchAge: Infinity,
+    over: 0,
+    collisionGrace: protectionSeconds,
     flight: { ...createFlight(), launches: flight.launches, slams: flight.slams },
   })
 }
 
-export function createTrackLimits(route: Route, track: Track, surfaces?: readonly CorridorSurfaces[], roundabout?: Roundabout) {
-  const passages = passagesOf(track)
-  // A linear route may trace only one side of the island. Read the exit direction
-  // from the two adjoining streets, outside the smoothed headings at the corners.
-  if (roundabout) {
-    const { entry, exit } = roundabout
-    const angle = wrap(route.headingAt(0, exit + 8) - route.headingAt(0, entry - 8))
-    passages[0].push({ branch: 0, fork: 'roundabout', entry, exit, turn: Math.abs(angle) >= Math.PI / 6 ? directionOf(angle) : undefined })
+export function createTrackLimits(...args: ConstructorParameters<typeof TrackLimitsSession>) {
+  return new TrackLimitsSession(...args).api()
+}
+
+class TrackLimitsSession {
+  route
+  track
+  roundabout
+  passages
+  allPassages
+  warnings
+  announced
+  approach!: string | undefined
+  painted
+  hint: Readonly<Hint>
+  turn!: Turn | undefined
+  outside!: Leaving | undefined
+  timeOffRoad = 0
+  timeBeyondLimit = 0
+  constructor(route: Route, track: Track, surfaces?: readonly CorridorSurfaces[], roundabout?: Roundabout) {
+    this.route = route
+    this.track = track
+    this.roundabout = roundabout
+
+    this.passages = passagesOf(track)
+    // A linear route may trace only one side of the island. Read the exit direction
+    // from the two adjoining streets, outside the smoothed headings at the corners.
+    if (roundabout) {
+      const { entry, exit } = roundabout
+      const angle = wrap(route.headingAt(0, exit + 8) - route.headingAt(0, entry - 8))
+      this.passages[0].push({
+        branch: 0,
+        fork: 'roundabout',
+        entry,
+        exit,
+        turn: Math.abs(angle) >= Math.PI / 6 ? directionOf(angle) : undefined,
+      })
+    }
+    this.allPassages = this.passages.flat()
+    this.warnings = route.branches.map((line, branch) => warningsOf(route, branch, line, this.passages[branch]))
+    if (track.name === 'Track 2') {
+      const secondCurve = this.warnings.flat().filter(warning => !warning.fork)[1]
+      if (secondCurve) secondCurve.lookAhead = 25
+    }
+    this.announced = new Set<string>()
+
+    this.painted = surfaces?.length ? createRoadDistance(surfaces, outsideMetres) : undefined
+    this.hint = { branch: 0, distance: 0 }
   }
-  const allPassages = passages.flat()
-  const warnings = route.branches.map((line, branch) => warningsOf(route, branch, line, passages[branch]))
-  if (track.name === 'Track 2') {
-    const secondCurve = warnings.flat().filter(warning => !warning.fork)[1]
-    if (secondCurve) secondCurve.lookAhead = 25
-  }
-  const announced = new Set<string>()
-  let approach: string | undefined
-  const painted = surfaces?.length ? createRoadDistance(surfaces, outsideMetres) : undefined
-  let hint: Readonly<Hint> = { branch: 0, distance: 0 }, turn: Turn | undefined, outside: Leaving | undefined
-  let timeOffRoad = 0, timeBeyondLimit = 0
 
   // An asphalt apron can connect the carriageway on both sides of an island. Check the other line there only.
-  function nearbyPassage(point: TrackPoint, passage: Passage, surfaceAt: SurfaceAt) {
+  nearbyPassage = (point: TrackPoint, passage: Passage, surfaceAt: SurfaceAt) => {
     if (!isRoad(surfaceAt(...point))) return
-    for (const other of allPassages) {
+    for (const other of this.allPassages) {
       if (other.fork !== passage.fork || other.branch === passage.branch) continue
       for (let at = other.entry; at < other.exit + 8; at += 12) {
-        const place = route.locate(point, { branch: other.branch, distance: at })
-        if (place.branch === other.branch && !beyondEdge(route, point, place, surfaceAt)) return place
+        const place = this.route.locate(point, { branch: other.branch, distance: at })
+        if (place.branch === other.branch && !beyondEdge(this.route, point, place, surfaceAt)) return place
       }
     }
   }
 
-  return {
-    get turn() { return turn },
-    get outside() { return outside },
-    get warning() { return timeOffRoad + precision >= warningSeconds },
-    get position() { return hint },
-    step(drive: Drive, seconds: number) {
-      const surfaceAt = painted?.surface ?? drive.terrain?.surfaceAt
-      let place = route.locate(drive.point, hint)
-      const passage = passages[place.branch].find(({ entry, exit }) => place.distance >= entry - 4 && place.distance <= exit + 4)
-      let beyond = painted ? painted.distance(drive.point, drive.heading) : beyondEdge(route, drive.point, place, surfaceAt)
-      // Some crossings replace the entire road surface with paving. Continue the
-      // width of the adjoining lanes across them, without counting the sidewalks.
-      const crossing = painted && beyond > precision && painted.surface(...drive.point) === surfaceNumber.paving &&
-        painted.surface(...route.pointAt(place.branch, place.distance)) === surfaceNumber.paving
-      if (!painted || crossing) {
-        const angle = drive.heading - place.heading
-        const extent = Math.abs(Math.sin(angle)) * footprint.length + Math.abs(Math.cos(angle)) * footprint.width
-        if (crossing) {
-          const width = place.offset < 0 ? route.leftAt(place.branch, place.distance) : route.rightAt(place.branch, place.distance)
-          beyond = Math.min(beyond, Math.max(0, Math.abs(place.offset) - width - extent))
-        } else beyond = Math.max(0, beyond - extent)
+  onStep = (drive: Drive, seconds: number) => {
+    const surfaceAt = this.painted?.surface ?? drive.terrain?.surfaceAt
+    let place = this.route.locate(drive.point, this.hint)
+    const passage = this.passages[place.branch].find(({ entry, exit }) => place.distance >= entry - 4 && place.distance <= exit + 4)
+    let beyond = this.painted ? this.painted.distance(drive.point, drive.heading) : beyondEdge(this.route, drive.point, place, surfaceAt)
+    // Some crossings replace the entire road surface with paving. Continue the
+    // width of the adjoining lanes across them, without counting the sidewalks.
+    const crossing =
+      this.painted &&
+      beyond > precision &&
+      this.painted.surface(...drive.point) === surfaceNumber.paving &&
+      this.painted.surface(...this.route.pointAt(place.branch, place.distance)) === surfaceNumber.paving
+    if (!this.painted || crossing) {
+      const angle = drive.heading - place.heading
+      const extent = Math.abs(Math.sin(angle)) * footprint.length + Math.abs(Math.cos(angle)) * footprint.width
+      if (crossing) {
+        const width = place.offset < 0 ? this.route.leftAt(place.branch, place.distance) : this.route.rightAt(place.branch, place.distance)
+        beyond = Math.min(beyond, Math.max(0, Math.abs(place.offset) - width - extent))
+      } else beyond = Math.max(0, beyond - extent)
+    }
+    if (
+      passage &&
+      surfaceAt &&
+      Math.abs(place.offset) > place.halfWidth &&
+      beyondEdge(this.route, drive.point, place, surfaceAt) > precision
+    ) {
+      const other = this.nearbyPassage(drive.point, passage, surfaceAt)
+      if (other) {
+        place = other
+        beyond = 0
       }
-      if (passage && surfaceAt && Math.abs(place.offset) > place.halfWidth && beyondEdge(route, drive.point, place, surfaceAt) > precision) {
-        const other = nearbyPassage(drive.point, passage, surfaceAt)
-        if (other) { place = other; beyond = 0 }
-      }
-      hint = place
-      const { branch, distance, offset } = place
-      const bend = wrap(route.headingAt(branch, distance + 7) - route.headingAt(branch, distance - 7))
-      const inside = Math.abs(bend) >= .05 && offset * bend > 0
-      const side = inside ? 'inside' : 'outside'
-      outside = beyond > precision ? { side, metres: beyond, seconds: (outside?.side === side ? outside.seconds : 0) + seconds } : undefined
-      // The HUD delay continues across a change of bend. The inside limit has its own timer.
-      timeOffRoad = outside ? timeOffRoad + seconds : 0
-      const tooLong = inside && outside && outside.seconds > insideSeconds + precision
-      // Only consecutive time beyond the current distance limit counts. A car
-      // can move back within that limit while still entirely off the road.
-      const tooFar = beyond > (inside ? insideMetres : outsideMetres) + precision
-      timeBeyondLimit = tooFar ? timeBeyondLimit + seconds : 0
-      // Rejoining replaces the chassis pose. Let a tumbling car land first.
-      if (drive.flight.flying && (drive.wreck.live || tumbling(drive))) return false
-      if (timeBeyondLimit + precision >= distanceGraceSeconds || tooLong || pastEnd(route, track, drive.point, place) > outsideMetres + precision) {
-        hint = { branch, distance: Math.max(0, distance - setback) }
-        rejoin(drive, route, hint)
-        outside = undefined
-        timeOffRoad = timeBeyondLimit = 0
-        approach = undefined
-        turn = undefined
-        return true
-      }
-      const ahead = Math.min(90, 18 + drive.forwardSpeed * 1.35)
-      // Share a single cue between both ways around the same island. Braking
-      // shortens the look-ahead, but must not retrigger the cue on acceleration.
-      const cue = warnings[branch].find(({ at, end, fork, lookAhead }) =>
-        (!roundabout || !passage || at <= roundabout.exit) &&
-        distance <= end && (fork && fork === approach || drive.forwardSpeed >= 3 && at - distance <= (lookAhead ?? ahead)))
-      if (cue?.fork && cue.fork !== approach && announced.has(cue.fork)) {
-        turn = undefined
-      } else {
-        approach = cue?.fork
-        if (approach) announced.add(approach)
-        turn = cue?.turn
-      }
-      return false
-    },
+    }
+    this.hint = place
+    return this.checkLimits(drive, seconds, place, passage, beyond)
+  }
+
+  api() {
+    const owner = this
+    return {
+      get turn() {
+        return owner.turn
+      },
+      get outside() {
+        return owner.outside
+      },
+      get warning() {
+        return owner.timeOffRoad + precision >= warningSeconds
+      },
+      get position() {
+        return owner.hint
+      },
+      step: this.onStep,
+    }
+  }
+
+  checkLimits(drive: Drive, seconds: number, place: Place, passage: Passage | undefined, beyond: number) {
+    const { branch, distance, offset } = place
+    const bend = wrap(this.route.headingAt(branch, distance + 7) - this.route.headingAt(branch, distance - 7))
+    const inside = Math.abs(bend) >= 0.05 && offset * bend > 0
+    const side = inside ? 'inside' : 'outside'
+    this.outside =
+      beyond > precision ? { side, metres: beyond, seconds: (this.outside?.side === side ? this.outside.seconds : 0) + seconds } : undefined
+    // The HUD delay continues across a change of bend. The inside limit has its own timer.
+    this.timeOffRoad = this.outside ? this.timeOffRoad + seconds : 0
+    const tooLong = inside && this.outside && this.outside.seconds > insideSeconds + precision
+    // Only consecutive time beyond the current distance limit counts. A car
+    // can move back within that limit while still entirely off the road.
+    const tooFar = beyond > (inside ? insideMetres : outsideMetres) + precision
+    this.timeBeyondLimit = tooFar ? this.timeBeyondLimit + seconds : 0
+    // Rejoining replaces the chassis pose. Let a tumbling car land first.
+    if (drive.flight.flying && (drive.wreck.live || tumbling(drive))) return false
+    if (
+      this.timeBeyondLimit + precision >= distanceGraceSeconds ||
+      tooLong ||
+      pastEnd(this.route, this.track, drive.point, place) > outsideMetres + precision
+    ) {
+      this.hint = { branch, distance: Math.max(0, distance - setback) }
+      rejoin(drive, this.route, this.hint)
+      this.outside = undefined
+      this.timeOffRoad = this.timeBeyondLimit = 0
+      this.approach = undefined
+      this.turn = undefined
+      return true
+    }
+    const ahead = Math.min(90, 18 + drive.forwardSpeed * 1.35)
+    // Share a single cue between both ways around the same island. Braking
+    // shortens the look-ahead, but must not retrigger the cue on acceleration.
+    const cue = this.warnings[branch].find(
+      ({ at, end, fork, lookAhead }) =>
+        (!this.roundabout || !passage || at <= this.roundabout.exit) &&
+        distance <= end &&
+        ((fork && fork === this.approach) || (drive.forwardSpeed >= 3 && at - distance <= (lookAhead ?? ahead))),
+    )
+    if (cue?.fork && cue.fork !== this.approach && this.announced.has(cue.fork)) {
+      this.turn = undefined
+    } else {
+      this.approach = cue?.fork
+      if (this.approach) this.announced.add(this.approach)
+      this.turn = cue?.turn
+    }
+    return false
   }
 }

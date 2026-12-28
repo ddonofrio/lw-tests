@@ -37,12 +37,23 @@ export function engineRpm({ speed, gear, rpm, model }: Pick<Drive, 'speed' | 'ge
   return rpm ?? Math.max(900, lockedRpm(speed, gear, model))
 }
 
-export function createDrive(course: Course, ground: Elevation = () => 0, seed = 1, obstacles?: Obstacles,
-  terrain?: TerrainMap, model: CarModel = 'hatch'): Drive {
-  const { point: [x, z], direction: [dx, dz] } = course.start
+export function createDrive(
+  course: Course,
+  ground: Elevation = () => 0,
+  seed = 1,
+  obstacles?: Obstacles,
+  terrain?: TerrainMap,
+  model: CarModel = 'hatch',
+): Drive {
+  const {
+    point: [x, z],
+    direction: [dx, dz],
+  } = course.start
   return {
     ...createMotion([x - 4 * dx, z - 4 * dz], Math.atan2(dz, dx), ground, seed, obstacles, terrain, model),
-    activeTime: 0, checkpoint: 0, checkpointTimes: [],
+    activeTime: 0,
+    checkpoint: 0,
+    checkpointTimes: [],
   }
 }
 
@@ -103,7 +114,7 @@ export function stepDrive(course: Course, drive: Drive, input: DriveInput, secon
   if (drive.flight.flying) return travel * finish
   drive.point = [from[0] + (to[0] - from[0]) * finish, from[1] + (to[1] - from[1]) * finish]
   drive.heading = heading + (drive.heading - heading) * finish
-  if (input.handbrake && drive.rearSlide > .2 && Math.abs(drive.sideslip) > .1 && drive.skid > 0) {
+  if (input.handbrake && drive.rearSlide > 0.2 && Math.abs(drive.sideslip) > 0.1 && drive.skid > 0) {
     drive.finishDrift = { age: 0, metres: 0 }
   } else drive.speed = drive.forwardSpeed = drive.vx = drive.vz = drive.yawRate = 0
   return travel * finish
@@ -117,15 +128,15 @@ const sliding: DriveInput = { throttle: false, brake: false, steer: 0, handbrake
 export function coastOut(drive: Drive, seconds: number) {
   const drift = drive.finishDrift
   if (drift) {
-    drift.metres += stepMotion(drive, drift.age < .12 ? sliding : braking, seconds)
+    drift.metres += stepMotion(drive, drift.age < 0.12 ? sliding : braking, seconds)
     drift.age += seconds
-    if (drift.age >= .6 || drift.metres >= 9 || drive.speed < 1 || drive.flight.flying) {
+    if (drift.age >= 0.6 || drift.metres >= 9 || drive.speed < 1 || drive.flight.flying) {
       drive.finishDrift = undefined
       drive.finishSpeed = drive.forwardSpeed < 0 ? -drive.speed : drive.speed
     }
     return true
   }
-  if (drive.finishedAt === undefined || drive.flight.asleep || !drive.flight.flying && !drive.speed) return false
+  if (drive.finishedAt === undefined || drive.flight.asleep || (!drive.flight.flying && !drive.speed)) return false
   stepMotion(drive, braking, seconds)
   return true
 }

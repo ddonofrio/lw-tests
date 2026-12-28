@@ -27,20 +27,32 @@ export function createModeSelect(root: HTMLElement, signal: AbortSignal, openArc
     hide()
     openArcade()
   }
-  arcade.addEventListener('click', () => {
-    if (menu.hidden || menu.dataset.leaving) return
-    menu.dataset.leaving = 'true'
-    // Reduced motion skips the exit. A preference change mid-animation can cancel it.
-    const [exit] = menu.getAnimations()
-    if (exit) void exit.finished.then(enterArcade, enterArcade)
-    else enterArcade()
-  }, { signal })
+  arcade.addEventListener(
+    'click',
+    () => {
+      if (menu.hidden || menu.dataset.leaving) return
+      menu.dataset.leaving = 'true'
+      // Reduced motion skips the exit. A preference change mid-animation can cancel it.
+      const [exit] = menu.getAnimations()
+      if (exit) void exit.finished.then(enterArcade, enterArcade)
+      else enterArcade()
+    },
+    { signal },
+  )
   root.append(menu)
   signal.addEventListener('abort', () => menu.remove(), { once: true })
 
+  return menuActions(menu, arcade, hide)
+}
+
+function menuActions(menu: HTMLElement, arcade: HTMLButtonElement, hide: () => void) {
   return {
-    get visible() { return !menu.hidden },
-    get coversScene() { return !menu.hidden && !menu.dataset.leaving },
+    get visible() {
+      return !menu.hidden
+    },
+    get coversScene() {
+      return !menu.hidden && !menu.dataset.leaving
+    },
     show() {
       menu.hidden = false
       arcade.focus({ preventScroll: true })

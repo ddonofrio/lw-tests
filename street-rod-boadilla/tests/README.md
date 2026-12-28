@@ -2,6 +2,8 @@
 
 Run all tests with `npm test`. The [documentation suite](docs.test.mjs) checks relative file links and the README tree. The [editor navigation suite](editor-navigation.test.mjs) checks flight, acceleration, jumping, diagonal movement and input reset.
 
+The [quality tests](quality.test.mjs) cover the file and function limits on both sides of each boundary. The [Arcade flow tests](arcade-flow.test.mjs) cover starts, checkpoint credit, deadline enforcement and frozen results for Warm Up, Quick Race and multiplayer. Neighbouring suites share setup through their fixtures.
+
 Run the navigation suite in isolation with `node --test tests/editor-navigation.test.mjs`.
 
 The [map asset suite](editor-map-assets.test.mjs) checks export coverage and landmark geometry.

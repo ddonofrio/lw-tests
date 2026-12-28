@@ -5,7 +5,7 @@ const sweep = 264
 const tachMaximum = 10000
 
 export function dialAngle(value: number, maximum: number) {
-  return sweep * (Math.max(0, Math.min(1, value / maximum)) - .5)
+  return sweep * (Math.max(0, Math.min(1, value / maximum)) - 0.5)
 }
 
 function dial(name: string, units: string, maximum: number, step: number, divisor: number, redline = Infinity) {
@@ -16,25 +16,7 @@ function dial(name: string, units: string, maximum: number, step: number, diviso
   face.setAttribute('aria-valuemin', '0')
   face.setAttribute('aria-valuemax', String(maximum))
 
-  for (let value = 0; value <= maximum; value += step) {
-    const tick = document.createElement('span')
-    tick.className = 'srb-game-dial-tick'
-    const angle = dialAngle(value, maximum)
-    tick.style.rotate = `${angle}deg`
-    tick.classList.toggle('srb-game-dial-redline', value >= redline)
-    if (value % (step * 4) === 0) {
-      tick.classList.add('srb-game-dial-major')
-      const label = document.createElement('span')
-      label.className = 'srb-game-dial-number'
-      const radians = angle * Math.PI / 180
-      const radius = divisor === 1 ? 31 : 37
-      label.style.left = `${50 + radius * Math.sin(radians)}%`
-      label.style.top = `${50 - radius * Math.cos(radians)}%`
-      label.textContent = String(value / divisor)
-      face.append(label)
-    }
-    face.append(tick)
-  }
+  drawTicks(maximum, step, divisor, redline, face)
 
   const unitLabel = document.createElement('span')
   unitLabel.className = 'srb-game-dial-units'
@@ -58,6 +40,28 @@ function dial(name: string, units: string, maximum: number, step: number, diviso
       face.setAttribute('aria-valuenow', String(reading))
       face.setAttribute('aria-valuetext', `${reading} ${divisor === 1 ? units : 'RPM'}`)
     },
+  }
+}
+
+function drawTicks(maximum: number, step: number, divisor: number, redline: number, face: HTMLDivElement) {
+  for (let value = 0; value <= maximum; value += step) {
+    const tick = document.createElement('span')
+    tick.className = 'srb-game-dial-tick'
+    const angle = dialAngle(value, maximum)
+    tick.style.rotate = `${angle}deg`
+    tick.classList.toggle('srb-game-dial-redline', value >= redline)
+    if (value % (step * 4) === 0) {
+      tick.classList.add('srb-game-dial-major')
+      const label = document.createElement('span')
+      label.className = 'srb-game-dial-number'
+      const radians = (angle * Math.PI) / 180
+      const radius = divisor === 1 ? 31 : 37
+      label.style.left = `${50 + radius * Math.sin(radians)}%`
+      label.style.top = `${50 - radius * Math.cos(radians)}%`
+      label.textContent = String(value / divisor)
+      face.append(label)
+    }
+    face.append(tick)
   }
 }
 
@@ -93,15 +97,15 @@ export function drivingInstruments(host: HTMLElement, model: CarModel = 'hatch')
   let warningUntil = 0
   return (kilometresPerHour: number, rpm: number, { gear, damage, limiter, failed, time }: EngineState) => {
     const reset = previous === undefined || time < previous
-    const blend = reset ? 1 : 1 - Math.exp(-(time - previous!) / .03)
+    const blend = reset ? 1 : 1 - Math.exp(-(time - previous!) / 0.03)
     previous = time
     speedometer.set(kilometresPerHour, blend)
     tachometer.set(rpm, blend)
     tach.style.setProperty('--damage', `${damage * 68}deg`)
     lamp.classList.toggle('is-lit', !failed && gear > 0 && gear < 5 && rpm >= shiftLampRpm)
     if (reset) warningUntil = 0
-    if (rpm > mechanicalRpm) warningUntil = time + .65
-    else if (limiter) warningUntil = Math.max(warningUntil, time + .25)
+    if (rpm > mechanicalRpm) warningUntil = time + 0.65
+    else if (limiter) warningUntil = Math.max(warningUntil, time + 0.25)
     const message = failed ? 'Engine failure' : time < warningUntil ? 'Engine over-rev' : ''
     if (status.textContent === message && !reset) return
     warning.hidden = !message

@@ -16,8 +16,7 @@ export type MapManifest = {
 }
 
 export function isAssetPath(path: unknown): path is string {
-  return typeof path === 'string' && path.split('/').every(part =>
-    /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part))
+  return typeof path === 'string' && path.split('/').every(part => /^[a-zA-Z0-9_-][a-zA-Z0-9_.-]*$/.test(part))
 }
 
 export function manifestPayload(totalBytes: number, packs: MapPack[]) {
@@ -38,15 +37,29 @@ function isByteCount(value: unknown): value is number {
 
 export function parseMapManifest(value: unknown): MapManifest {
   const invalid = () => new Error('Invalid map manifest')
-  if (!isRecord(value) || value.schema !== mapSchema || !isHash(value.version) ||
-      !isByteCount(value.totalBytes) || !Array.isArray(value.packs) || !value.packs.length) throw invalid()
+  if (
+    !isRecord(value) ||
+    value.schema !== mapSchema ||
+    !isHash(value.version) ||
+    !isByteCount(value.totalBytes) ||
+    !Array.isArray(value.packs) ||
+    !value.packs.length
+  )
+    throw invalid()
   const { totalBytes, version } = value
   const paths = new Set<string>()
   const hashes = new Set<string>()
   let total = 0
   const packs = value.packs.map((pack: unknown): MapPack => {
-    if (!isRecord(pack) || !isHash(pack.sha256) || hashes.has(pack.sha256) ||
-        !isByteCount(pack.bytes) || !Array.isArray(pack.files) || !pack.files.length) throw invalid()
+    if (
+      !isRecord(pack) ||
+      !isHash(pack.sha256) ||
+      hashes.has(pack.sha256) ||
+      !isByteCount(pack.bytes) ||
+      !Array.isArray(pack.files) ||
+      !pack.files.length
+    )
+      throw invalid()
     hashes.add(pack.sha256)
     total += pack.bytes
     if (total > totalBytes) throw invalid()

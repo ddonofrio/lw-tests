@@ -15,7 +15,8 @@ import { loadWorld } from '../tools/ai/node-world.mjs'
 const read = async url => JSON.parse(await readFile(url, 'utf8'))
 const world = await loadWorld()
 const { race: plan } = (await read('public/tracks/index.json')).tracks[0]
-const track = prepareRace(world.track, plan), course = createCourse(track)
+const track = prepareRace(world.track, plan),
+  course = createCourse(track)
 const modelFile = new URL('../src/game/ai/models/track-1-sectors.json', import.meta.url)
 const player = { ...idleFrame, steer: -1, brake: true }
 const adapter = model => createAiDriver(track, world.terrain, model)
@@ -36,8 +37,11 @@ test('with the adapter disabled, the tick takes the player’s inputs and shift 
 })
 
 test('the adapter sends no inputs until the real start signal, and starts the policy on that tick', async () => {
-  const model = await read(modelFile), ai = adapter(model), active = session()
-  const { drive } = active, staged = drive.point
+  const model = await read(modelFile),
+    ai = adapter(model),
+    active = session()
+  const { drive } = active,
+    staged = drive.point
   const { createSectorPolicy } = await import('../src/game/ai/sector-policy.ts')
   const policy = createSectorPolicy(track, world.terrain, model)
   drive.signalAt = signalSeconds
@@ -69,8 +73,9 @@ test('Sector best uses the selected gearbox for Torino launches and shifts', asy
 
 test('the Lab driver can take both alternate cars through all four gates and the finish', async () => {
   const ai = adapter(await read(modelFile))
-  const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(id =>
-    read(`public/map-details/corridors/${id}-surfaces.json`)))
+  const surfaces = await Promise.all(
+    ['nacedero', ...streetBands.map(([id]) => id)].map(id => read(`public/map-details/corridors/${id}-surfaces.json`)),
+  )
   const route = createRoute(track, world.terrain)
   ai.enable(true)
   for (const model of ['torino', 'mini']) {
@@ -90,12 +95,15 @@ test('the Lab driver can take both alternate cars through all four gates and the
 })
 
 test('Sector best completes the actual checkpoints and road rules from the jacket signal', async () => {
-  const model = await read(modelFile), ai = adapter(model), active = session()
+  const model = await read(modelFile),
+    ai = adapter(model),
+    active = session()
   const { drive } = active
   drive.signalAt = signalSeconds
   const race = raceControl(drive, plan.seconds)
-  const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(id =>
-    read(`public/map-details/corridors/${id}-surfaces.json`)))
+  const surfaces = await Promise.all(
+    ['nacedero', ...streetBands.map(([id]) => id)].map(id => read(`public/map-details/corridors/${id}-surfaces.json`)),
+  )
   const limits = createTrackLimits(createRoute(track, world.terrain), track, surfaces)
   ai.enable(true)
   while (!race.result && drive.activeTime < 130) {
@@ -113,7 +121,9 @@ test('Sector best completes the actual checkpoints and road rules from the jacke
 })
 
 test('the player can take over in motion and reactivating uses a fresh policy at that position', async () => {
-  const model = await read(modelFile), ai = adapter(model), active = session()
+  const model = await read(modelFile),
+    ai = adapter(model),
+    active = session()
   const { drive } = active
   drive.signalAt = 0
   ai.enable(true)
@@ -142,7 +152,10 @@ test('the player can take over in motion and reactivating uses a fresh policy at
 })
 
 test('a different drive begins again at the first sector and leaves the previous one alone', async () => {
-  const model = await read(modelFile), ai = adapter(model), first = session(), second = session()
+  const model = await read(modelFile),
+    ai = adapter(model),
+    first = session(),
+    second = session()
   first.drive.signalAt = second.drive.signalAt = 0
   ai.enable(true)
   for (let i = 0; i < 1250; i++) step(ai, first)
@@ -159,7 +172,9 @@ test('a different drive begins again at the first sector and leaves the previous
 })
 
 test('moving the hatch far away in the lab resets the policy’s view of the road', async () => {
-  const model = await read(modelFile), ai = adapter(model), current = session()
+  const model = await read(modelFile),
+    ai = adapter(model),
+    current = session()
   current.drive.signalAt = 0
   ai.enable(true)
   for (let i = 0; i < 200; i++) step(ai, current)
@@ -174,11 +189,13 @@ test('moving the hatch far away in the lab resets the policy’s view of the roa
 test('Track 2 Lab driver reproduces the ghost times from the jacket with every car', async () => {
   const town = await loadWorld('track-2')
   const plan = (await read('public/tracks/index.json')).tracks[1].race
-  const road = prepareRace(town.track, plan), course = createCourse(road)
+  const road = prepareRace(town.track, plan),
+    course = createCourse(road)
   const route = createRoute(road, town.terrain)
   const models = await Promise.all(['sectors', 'mini', 'torino'].map(name => read('src/game/ai/models/track-2-' + name + '.json')))
-  const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(id =>
-    read('public/map-details/corridors/' + id + '-surfaces.json')))
+  const surfaces = await Promise.all(
+    ['nacedero', ...streetBands.map(([id]) => id)].map(id => read('public/map-details/corridors/' + id + '-surfaces.json')),
+  )
   const ai = createAiDriver(road, town.terrain, ...models)
   ai.enable(true)
   for (const model of models) {

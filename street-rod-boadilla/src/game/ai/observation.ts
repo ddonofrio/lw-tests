@@ -3,17 +3,32 @@ import type { Drive } from '../course.ts'
 import { wrap, type Place, type Route } from './route.ts'
 
 export const observationVersion = 'obs-v1'
-export const bends = [10, 20, 35, 55, 80, 110, 150] as const, widths = [0, 15, 30] as const
+export const bends = [10, 20, 35, 55, 80, 110, 150] as const,
+  widths = [0, 15, 30] as const
 export const observationNames = [
-  'forward speed', 'lateral speed', 'yaw rate', 'rpm', 'gear', 'engine damage', 'on the ground', 'offset', 'heading error',
-  ...bends.map(metres => `heading in ${metres} m`), ...widths.flatMap(metres => [`room on the left in ${metres} m`, `room on the right in ${metres} m`]),
+  'forward speed',
+  'lateral speed',
+  'yaw rate',
+  'rpm',
+  'gear',
+  'engine damage',
+  'on the ground',
+  'offset',
+  'heading error',
+  ...bends.map(metres => `heading in ${metres} m`),
+  ...widths.flatMap(metres => [`room on the left in ${metres} m`, `room on the right in ${metres} m`]),
 ]
 export const observationSize = observationNames.length
 
 const scales = { speed: 60, lateral: 15, yaw: 3, rpm: 8000, gear: 5, room: 8 } // m/s, m/s, rad/s, rpm, gears and metres
 const within = (value: number, most: number) => Math.max(-most, Math.min(most, value))
 
-export function observe(drive: Drive, route: Route, { branch, distance, offset, heading, halfWidth }: Place, out = new Float32Array(observationSize)) {
+export function observe(
+  drive: Drive,
+  route: Route,
+  { branch, distance, offset, heading, halfWidth }: Place,
+  out = new Float32Array(observationSize),
+) {
   const side = Math.cos(drive.heading) * drive.vz - Math.sin(drive.heading) * drive.vx
   // An angle of more than a radian is just as far off.
   const turn = (to: number) => within(wrap(to - drive.heading), 1)

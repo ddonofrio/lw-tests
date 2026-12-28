@@ -30,11 +30,30 @@ function instances(meshes) {
 }
 
 test('trees get conical meshes for 40 m on both sides and around both ends', () => {
-  const points = [[150, 140], [150, 60], [60, 100], [240, 100], [150, 140.1], [59.9, 100], [240.1, 100]]
+  const points = [
+    [150, 140],
+    [150, 60],
+    [60, 100],
+    [240, 100],
+    [150, 140.1],
+    [59.9, 100],
+    [240.1, 100],
+  ]
   const atlas = new Texture()
-  const layer = createTreeLayer(atlas, [[100, 100], [200, 100]])
+  const layer = createTreeLayer(atlas, [
+    [100, 100],
+    [200, 100],
+  ])
   const tile = treeTile(points)
-  const drawn = instances(layer.tile('0_0', tile, () => 17, () => false, () => false))
+  const drawn = instances(
+    layer.tile(
+      '0_0',
+      tile,
+      () => 17,
+      () => false,
+      () => false,
+    ),
+  )
   const conifer = layer.single(5, 2).children[0].geometry
 
   assert.equal(drawn.size, points.length)
@@ -81,9 +100,24 @@ test('the saved Track 2 route promotes exported trees by Pedro González and pre
 
 test('the corridor reaches trees across a tile boundary and measures to a segment rather than its bounds', () => {
   const atlas = new Texture()
-  const layer = createTreeLayer(atlas, [[380, 380], [395, 395]])
-  const tile = treeTile([[0, 0], [30, 30], [80, 80]])
-  const drawn = instances(layer.tile('1_1', tile, () => 0, () => false, () => false))
+  const layer = createTreeLayer(atlas, [
+    [380, 380],
+    [395, 395],
+  ])
+  const tile = treeTile([
+    [0, 0],
+    [30, 30],
+    [80, 80],
+  ])
+  const drawn = instances(
+    layer.tile(
+      '1_1',
+      tile,
+      () => 0,
+      () => false,
+      () => false,
+    ),
+  )
 
   assert.equal(drawn.get('400.0,400.0').mesh.material.map, null)
   assert.equal(drawn.get('430.0,430.0').mesh.material.map, atlas)

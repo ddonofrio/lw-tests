@@ -11,17 +11,25 @@ type Road = Pick<Track, 'legs'>
 function measure(track: Road) {
   const route = createRoute(track)
   const radii = route.branches.map(({ length }, branch) =>
-    Array.from({ length: Math.ceil(length) + 1 }, (_, m) =>
-      14 / Math.max(.001, Math.abs(wrap(route.headingAt(branch, m + 7) - route.headingAt(branch, m - 7))))))
+    Array.from(
+      { length: Math.ceil(length) + 1 },
+      (_, m) => 14 / Math.max(0.001, Math.abs(wrap(route.headingAt(branch, m + 7) - route.headingAt(branch, m - 7)))),
+    ),
+  )
   return { route, radii }
 }
 const roads = new WeakMap<Road, ReturnType<typeof measure>>()
 
-export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: Pick<SectorModel, 'sectors'>): (drive: Drive, passing?: number, lateBrake?: number) => Frame {
+export function createSectorPolicy(
+  track: Road,
+  _terrain: TerrainMap,
+  model: Pick<SectorModel, 'sectors'>,
+): (drive: Drive, passing?: number, lateBrake?: number) => Frame {
   const road = roads.get(track) ?? measure(track)
   roads.set(track, road)
   const { route, radii } = road
-  let hint: Hint | undefined, sector = -1
+  let hint: Hint | undefined,
+    sector = -1
   return (drive, passing = 0, lateBrake = 0) => {
     const [look, base, damping, dead, lateral, braking, lead, rpm, line] = model.sectors[drive.checkpoint]
     const offset = line + passing
@@ -32,20 +40,25 @@ export function createSectorPolicy(track: Road, _terrain: TerrainMap, model: Pic
     hint = place
     const { branch, distance } = place
     const aim = distance + base + look * Math.max(0, speed)
-    const [x, z] = route.pointAt(branch, aim), heading = route.headingAt(branch, aim)
+    const [x, z] = route.pointAt(branch, aim),
+      heading = route.headingAt(branch, aim)
     const target = Math.atan2(z + Math.cos(heading) * offset - point[1], x - Math.sin(heading) * offset - point[0])
     const error = wrap(target - drive.heading - drive.sideslip - drive.yawRate * damping)
     // Work back from the speed each corner permits over the braking distance.
     let limit = 62 ** 2
     // The heavier coupe needs a little more margin at the roundabout and on corner entry.
-    const cornering = drive.model === 'torino' ? lateral * .94 : lateral
+    const cornering = drive.model === 'torino' ? lateral * 0.94 : lateral
     const curve = radii[branch]
     for (let m = Math.floor(distance); m < curve.length && m < distance + 180; m += 2) {
       limit = Math.min(limit, cornering * curve[m] + 2 * braking * Math.max(0, m - distance - lead + lateBrake))
     }
     const desired = Math.sqrt(limit)
-    const frame: Frame = { ...idleFrame, steer: error > dead ? 1 : error < -dead ? -1 : 0,
-      throttle: speed < desired, brake: speed > desired + .35 }
+    const frame: Frame = {
+      ...idleFrame,
+      steer: error > dead ? 1 : error < -dead ? -1 : 0,
+      throttle: speed < desired,
+      brake: speed > desired + 0.35,
+    }
     if (!drive.shiftTime) {
       // The training marks were measured on the hatch. Keep their fraction of the rev range.
       const scale = carPhysics[drive.model].maxRpm / carPhysics.hatch.maxRpm

@@ -11,17 +11,23 @@ function render(t, project) {
         tag,
         attributes: new Map(),
         children: [],
-        setAttribute(name, value) { this.attributes.set(name, value) },
-        append(...children) { this.children.push(...children) },
+        setAttribute(name, value) {
+          this.attributes.set(name, value)
+        },
+        append(...children) {
+          this.children.push(...children)
+        },
       }
     },
   }
-  t.after(() => { globalThis.document = previous })
+  t.after(() => {
+    globalThis.document = previous
+  })
   return trackBackdrop(project)
 }
 
 test('the card map applies the track projection to its street and building layers', t => {
-  const backdrop = render(t, ([x, z]) => [250 + x * .3, 170 + z * .3])
+  const backdrop = render(t, ([x, z]) => [250 + x * 0.3, 170 + z * 0.3])
   assert.equal(backdrop.tag, 'g')
   assert.equal(backdrop.attributes.get('aria-hidden'), 'true')
   assert.match(backdrop.attributes.get('transform'), /^matrix\(0\.3 0 0 0\.3 250 170\)$/)

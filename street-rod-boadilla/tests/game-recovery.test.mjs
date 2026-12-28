@@ -14,8 +14,12 @@ function hatch({ speed = 0, obstacles, terrain, grace = 0 } = {}) {
   const drive = createDrive(course, () => 0, 1, obstacles, terrain)
   assert.equal(drive.collisionGrace, 0)
   return Object.assign(drive, {
-    collisionGrace: grace, gear: 3, rpm: Math.max(900, lockedRpm(speed, 3)),
-    speed, forwardSpeed: speed, vx: speed,
+    collisionGrace: grace,
+    gear: 3,
+    rpm: Math.max(900, lockedRpm(speed, 3)),
+    speed,
+    forwardSpeed: speed,
+    vx: speed,
   })
 }
 
@@ -24,7 +28,7 @@ function run(drive, ticks, input = coast) {
 }
 
 function wall(obstacles, x) {
-  return obstacles.add({ kind: 'wall', at: [x, -10], to: [x, 10], base: 0, radius: .12, bottom: 0, top: 8 })
+  return obstacles.add({ kind: 'wall', at: [x, -10], to: [x, 10], base: 0, radius: 0.12, bottom: 0, top: 8 })
 }
 
 test('four 100 ms blinks finish as impact protection expires after exactly 180 ticks', () => {
@@ -67,7 +71,8 @@ test('the first protected tick still responds to steering, throttle and braking'
 
 test('walls stay in the map and become solid again immediately after recovery', () => {
   const obstacles = createObstacles()
-  const near = wall(obstacles, 5), far = wall(obstacles, 30.48)
+  const near = wall(obstacles, 5),
+    far = wall(obstacles, 30.48)
   const drive = hatch({ speed: 20, obstacles, grace: protectionSeconds })
   run(drive, 180)
   assert.ok(drive.point[0] > 28 && drive.point[0] < 31)
@@ -97,9 +102,19 @@ test('the hatch passes a wall in flight while gravity and landing still apply', 
 })
 
 test('a raised kerb lifts the wheels only after protection expires', () => {
-  const terrain = createTerrainMap([], [
-    [[5, -8], [5, 8]], [[20, -8], [20, 8]],
-  ])
+  const terrain = createTerrainMap(
+    [],
+    [
+      [
+        [5, -8],
+        [5, 8],
+      ],
+      [
+        [20, -8],
+        [20, 8],
+      ],
+    ],
+  )
   const drive = hatch({ speed: 10, terrain, grace: protectionSeconds })
   run(drive, 180)
   assert.equal(drive.kerbCount, 0)
@@ -112,12 +127,11 @@ test('falling debris passes through the protected hatch and keeps falling', () =
   const drive = hatch({ grace: protectionSeconds })
   const plain = hatch()
   for (const car of [drive, plain]) {
-    letFall(car, 'masonry', -1, { x: 0, y: 1.6, z: 0, half: .1, radius: .1 },
-      { wait: 0, aimAhead: 0, aimRight: 0, spin: 0 })
+    letFall(car, 'masonry', -1, { x: 0, y: 1.6, z: 0, half: 0.1, radius: 0.1 }, { wait: 0, aimAhead: 0, aimRight: 0, spin: 0 })
     run(car, 70)
   }
   const [stone] = drive.loose
-  assert.ok(stone.y < .5 && stone.bounces > 0)
+  assert.ok(stone.y < 0.5 && stone.bounces > 0)
   assert.equal(drive.contactCount, 0)
   assert.ok(plain.contactCount > 0)
 })

@@ -8,7 +8,8 @@ const root = new URL('../../public/', import.meta.url)
 export const diskFiles = {
   json: async path => JSON.parse(await readFile(new URL(path, root), 'utf8')),
   async bytes(path) {
-    const file = await readFile(new URL(path, root)), data = file[0] === 0x1f && file[1] === 0x8b ? gunzipSync(file) : file
+    const file = await readFile(new URL(path, root)),
+      data = file[0] === 0x1f && file[1] === 0x8b ? gunzipSync(file) : file
     return data.buffer.slice(data.byteOffset, data.byteOffset + data.length)
   },
 }

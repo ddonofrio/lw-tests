@@ -6,10 +6,10 @@ import type { Point } from './loft.ts'
 // Distances are in the metres the character is drawn in, so they grow with its height.
 export type Pose = {
   turns: Record<string, Point>
-  lift?: number                    // above the ground
-  sway?: Point                     // moves the pelvis: to the character's left, up and forward. The feet stay where they are
-  steps?: Record<string, Point>    // moves an ankle from where the legs of the pose put it, by the name of its foot joint
-  feet?: Record<string, Footing>   // by the name of the foot joint. Whoever walks or turns the character sets it last
+  lift?: number // above the ground
+  sway?: Point // moves the pelvis: to the character's left, up and forward. The feet stay where they are
+  steps?: Record<string, Point> // moves an ankle from where the legs of the pose put it, by the name of its foot joint
+  feet?: Record<string, Footing> // by the name of the foot joint. Whoever walks or turns the character sets it last
 }
 
 // Where one foot stands, as a move of the whole stance of the pose: `at` shifts it, `yaw` turns it in degrees about the
@@ -21,18 +21,20 @@ export function blend(a: Pose, b: Pose, k: number): Pose {
   const turns: Record<string, Point> = {}
   const mix = (from: number, to: number) => from + (to - from) * k
   for (const joint of new Set([...Object.keys(a.turns), ...Object.keys(b.turns)])) {
-    const from = a.turns[joint] ?? [0, 0, 0], to = b.turns[joint] ?? [0, 0, 0]
+    const from = a.turns[joint] ?? [0, 0, 0],
+      to = b.turns[joint] ?? [0, 0, 0]
     turns[joint] = [mix(from[0], to[0]), mix(from[1], to[1]), mix(from[2], to[2])]
   }
   const point = (from: Point = [0, 0, 0], to: Point = [0, 0, 0]): Point => [mix(from[0], to[0]), mix(from[1], to[1]), mix(from[2], to[2])]
   const steps: Record<string, Point> = {}
-  for (const foot of new Set([...Object.keys(a.steps ?? {}), ...Object.keys(b.steps ?? {})])) steps[foot] = point(a.steps?.[foot], b.steps?.[foot])
+  for (const foot of new Set([...Object.keys(a.steps ?? {}), ...Object.keys(b.steps ?? {})]))
+    steps[foot] = point(a.steps?.[foot], b.steps?.[foot])
   return { turns, lift: mix(a.lift ?? 0, b.lift ?? 0), sway: point(a.sway, b.sway), steps }
 }
 
 // The move of an ankle that lifts the heel by `degrees` and leaves the toes where they are. Add the same turn about X to the foot.
 export function tiptoe(degrees: number, ankleHeight: number, toeAhead: number): Point {
-  const a = degrees * Math.PI / 180
+  const a = (degrees * Math.PI) / 180
   return [0, ankleHeight * (Math.cos(a) - 1) + toeAhead * Math.sin(a), toeAhead * (1 - Math.cos(a)) + ankleHeight * Math.sin(a)]
 }
 

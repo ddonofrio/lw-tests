@@ -12,12 +12,22 @@ import { wreckHere } from '../src/game/wreck.ts'
 
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
 const coast = { throttle: false, brake: false, steer: 0 }
-const tall = { bollard: .64, sign: 2.6, lamppost: 4.3, tallLamp: 6.4, youngTree: 4.4, tree: 8 }
-const post = (kind, x, z = .12) => ({ kind, at: [x, z], radius: { sign: .035, bollard: .17 }[kind] ?? .12, base: 0, bottom: 0, top: tall[kind], crown: kind.endsWith('ree') ? 1.2 : undefined })
-const wall = (from, to) => ({ kind: 'wall', at: from, to, radius: .15, base: 0, bottom: 0, top: 3 })
+const tall = { bollard: 0.64, sign: 2.6, lamppost: 4.3, tallLamp: 6.4, youngTree: 4.4, tree: 8 }
+const post = (kind, x, z = 0.12) => ({
+  kind,
+  at: [x, z],
+  radius: { sign: 0.035, bollard: 0.17 }[kind] ?? 0.12,
+  base: 0,
+  bottom: 0,
+  top: tall[kind],
+  crown: kind.endsWith('ree') ? 1.2 : undefined,
+})
+const wall = (from, to) => ({ kind: 'wall', at: from, to, radius: 0.15, base: 0, bottom: 0, top: 3 })
 
 function car(things, kmh, { seed = 1, plan = 0 } = {}) {
-  const obstacles = createObstacles(), ids = things.map(thing => obstacles.add(thing)), speed = kmh / 3.6
+  const obstacles = createObstacles(),
+    ids = things.map(thing => obstacles.add(thing)),
+    speed = kmh / 3.6
   const drive = Object.assign(createDrive(course, undefined, seed, obstacles), { point: [0, 0], speed, forwardSpeed: speed, gear: 3 })
   drive.crashCombos.plan = plan
   return { drive, ids }
@@ -29,23 +39,35 @@ const run = (drive, seconds, each) => {
   }
   return drive
 }
-const row = [post('bollard', 7, .3), ...[0, 1, 2, 3].map(i => post('bollard', 13 + 1.9 * i, -2.4 - .3 * i))]
-const line = [post('lamppost', 8, -.4), post('tallLamp', 22, 3.4), post('youngTree', 27.5, 3.6), post('sign', 31, 3.7)]
+const row = [post('bollard', 7, 0.3), ...[0, 1, 2, 3].map(i => post('bollard', 13 + 1.9 * i, -2.4 - 0.3 * i))]
+const line = [post('lamppost', 8, -0.4), post('tallLamp', 22, 3.4), post('youngTree', 27.5, 3.6), post('sign', 31, 3.7)]
 const lose = drive => {
   drive.harm.limbs[1].lost = drive.harm.lame = true
 }
 
 test('every crash combo has its own bit, for good', () => {
-  assert.deepEqual(crashCombos.map(({ bit }, i) => bit === 1 << i), crashCombos.map(() => true))
-  assert.deepEqual(crashCombos.slice(0, 5).map(({ id }) => id), ['bowling', 'dominoes', 'pinball', 'runaway', 'encore'])
+  assert.deepEqual(
+    crashCombos.map(({ bit }, i) => bit === 1 << i),
+    crashCombos.map(() => true),
+  )
+  assert.deepEqual(
+    crashCombos.slice(0, 5).map(({ id }) => id),
+    ['bowling', 'dominoes', 'pinball', 'runaway', 'encore'],
+  )
   assert.equal(crashCombos.length, 12)
 })
 
 test('a bollard that is torn out rolls through a row, one after the other', () => {
-  const { drive, ids } = car(row, 61, { plan: crashComboBit.bowling }), order = []
-  run(drive, 3, () => { for (const id of drive.gone) if (!order.includes(id)) order.push(id) })
+  const { drive, ids } = car(row, 61, { plan: crashComboBit.bowling }),
+    order = []
+  run(drive, 3, () => {
+    for (const id of drive.gone) if (!order.includes(id)) order.push(id)
+  })
   assert.deepEqual(order, ids)
-  assert.deepEqual(drive.loose.slice(1).map(({ order }) => order), [1, 2, 3, 4])
+  assert.deepEqual(
+    drive.loose.slice(1).map(({ order }) => order),
+    [1, 2, 3, 4],
+  )
   assert.ok(drive.crashCombos.begun & crashComboBit.bowling)
   assert.equal(drive.contactCount, 1, 'the car touched only the first')
 })
@@ -55,13 +77,16 @@ test('a lamppost brings down the next thing in its line, and that the one after 
   drive.crashPlan = kinds.lamppost.outcomes.find(({ id }) => id === 'tear').bit
   run(drive, 5)
   assert.deepEqual(drive.gone, ids)
-  assert.deepEqual(drive.loose.slice(1).map(({ order }) => order), [1, 2, 3])
-  for (const body of drive.loose) assert.ok(body.y < .7 && body.y > 0, `${body.kind} lies on the ground`)
+  assert.deepEqual(
+    drive.loose.slice(1).map(({ order }) => order),
+    [1, 2, 3],
+  )
+  for (const body of drive.loose) assert.ok(body.y < 0.7 && body.y > 0, `${body.kind} lies on the ground`)
 })
 
 test('three walls within a few seconds are a pinball, and one long scrape is not', () => {
-  const { drive } = car([wall([8, 3.8], [16, .6]), wall([20, -3.6], [28, -4])], 72)
-  run(drive, .1)
+  const { drive } = car([wall([8, 3.8], [16, 0.6]), wall([20, -3.6], [28, -4])], 72)
+  run(drive, 0.1)
   // The third one comes from the record, wherever the car goes by then.
   run(drive, 1.6)
   const { rebounds } = drive.crashCombos
@@ -69,7 +94,7 @@ test('three walls within a few seconds are a pinball, and one long scrape is not
   const last = drive.contacts.at(-1)
   for (let i = rebounds; i < 3; i++) {
     drive.contacts.push({ ...last, serial: ++drive.contactCount, closing: 6, aloft: false, faceX: i % 2 ? 0 : 1, faceZ: i % 2 ? 1 : 0 })
-    run(drive, .5)
+    run(drive, 0.5)
   }
   assert.ok(drive.crashCombos.begun & crashComboBit.pinball)
   const long = car([wall([-5, 1.6], [400, -14])], 120).drive
@@ -79,25 +104,30 @@ test('three walls within a few seconds are a pinball, and one long scrape is not
 
 test('a lost wheel overtakes the car and knocks a sign over', () => {
   const { drive, ids } = car([post('sign', 34, 1.8)], 76, { plan: crashComboBit.runaway })
-  run(drive, .1)
+  run(drive, 0.1)
   lose(drive)
   let passed = false
-  run(drive, 1.9, () => { passed ||= drive.crashCombos.wheel.x > drive.point[0] + 3 })
+  run(drive, 1.9, () => {
+    passed ||= drive.crashCombos.wheel.x > drive.point[0] + 3
+  })
   assert.ok(passed)
   assert.deepEqual(drive.gone, ids)
   run(drive, 8)
   assert.ok(drive.crashCombos.wheel.resting)
   // Without anything ahead it is an ordinary lost wheel.
   const alone = car([], 76, { plan: crashComboBit.runaway }).drive
-  run(alone, .1)
+  run(alone, 0.1)
   lose(alone)
   assert.equal(run(alone, 1).crashCombos.wheel.index, -1)
 })
 
 test('the hubcap of a wreck topples what leans', () => {
-  for (const [leans, falls] of [[true, 1], [false, 0]]) {
-    const { drive, ids } = car([post('sign', 3.2, .6)], 0, { plan: crashComboBit.encore })
-    if (leans) drive.leaning.push({ id: ids[0], angle: .4, heading: 0 })
+  for (const [leans, falls] of [
+    [true, 1],
+    [false, 0],
+  ]) {
+    const { drive, ids } = car([post('sign', 3.2, 0.6)], 0, { plan: crashComboBit.encore })
+    if (leans) drive.leaning.push({ id: ids[0], angle: 0.4, heading: 0 })
     wreckHere(drive, 'wheels', endingBit.hubcap)
     run(drive, 6)
     assert.equal(drive.gone.length, falls)
@@ -109,12 +139,12 @@ const outcome = (kind, id) => kinds[kind].outcomes.find(one => one.id === id).bi
 const has = (drive, id) => (drive.crashCombos.begun & crashComboBit[id]) !== 0
 
 test('a part that is torn off comes back down on the roof', () => {
-  const { drive } = car([post('tree', 8, .1)], 90, { plan: crashComboBit.boomerang })
+  const { drive } = car([post('tree', 8, 0.1)], 90, { plan: crashComboBit.boomerang })
   drive.harm.parts.bonnet.state = 'loose'
-  run(drive, .1)
+  run(drive, 0.1)
   let level = 0
   run(drive, 3, () => {
-    if (drive.contactCount && drive.harm.parts.bonnet.state !== 'gone' && drive.touchAge < .1) drive.harm.parts.bonnet.state = 'gone'
+    if (drive.contactCount && drive.harm.parts.bonnet.state !== 'gone' && drive.touchAge < 0.1) drive.harm.parts.bonnet.state = 'gone'
     if (has(drive, 'boomerang') && drive.crashCombos.ages[5] < 1.7) level = drive.harm.roofLeft + drive.harm.roofRight
   })
   assert.ok(has(drive, 'boomerang'))
@@ -123,8 +153,11 @@ test('a part that is torn off comes back down on the roof', () => {
 })
 
 test('the lantern waits for the wreck to stand still, and stays on its roof', () => {
-  for (const [plan, perched] of [[crashComboBit.christmasTree, true], [1 << 30, false]]) {
-    const { drive } = car([post('lamppost', 13, .1)], 150, { plan })
+  for (const [plan, perched] of [
+    [crashComboBit.christmasTree, true],
+    [1 << 30, false],
+  ]) {
+    const { drive } = car([post('lamppost', 13, 0.1)], 150, { plan })
     drive.crashPlan = outcome('lamppost', 'drop')
     drive.wreck.plan = endingBit.ticking
     run(drive, 7)
@@ -138,9 +171,12 @@ test('the lantern waits for the wreck to stand still, and stays on its roof', ()
 })
 
 test('a car without glass loses its roof as it slides on it', () => {
-  for (const [glass, open] of [[false, true], [true, false]]) {
+  for (const [glass, open] of [
+    [false, true],
+    [true, false],
+  ]) {
     const { drive } = car([], 90, { plan: crashComboBit.convertible })
-    run(drive, .05)
+    run(drive, 0.05)
     if (!glass) for (let i = 0; i < 6; i++) burstWindow(drive.harm, i)
     wreckHere(drive, 'roof', endingBit.ticking)
     if (glass) for (const pane of drive.harm.panes) pane.burst = false
@@ -155,9 +191,9 @@ test('a car without glass loses its roof as it slides on it', () => {
 
 test('an explosion throws what is loose, fells what leans and strips the next tree', () => {
   const { drive, ids } = car([post('bollard', 4, 3), post('sign', 3, -4), post('tree', 5, 6), post('lamppost', -6, 5)], 0)
-  run(drive, .1)
+  run(drive, 0.1)
   knockOver(drive, drive.obstacles.get(ids[0]), 0, 1, 2)
-  drive.leaning.push({ id: ids[1], angle: .3, heading: -1 })
+  drive.leaning.push({ id: ids[1], angle: 0.3, heading: -1 })
   run(drive, 3)
   wreckHere(drive, 'wheels', endingBit.lateBlast)
   const before = Math.hypot(drive.loose[0].x, drive.loose[0].z)
@@ -186,20 +222,25 @@ test('the kick is the last straw: the wheels fold, or it blows up', () => {
 })
 
 test('a hedge in his way catches the driver', () => {
-  const hedge = x => ({ kind: 'hedge', at: [x, -3], to: [x, 3], radius: .4, base: 0, bottom: 0, top: 1 })
-  for (const [x, caught] of [[21, true], [34, false]]) {
-    const { drive } = car([post('tree', 13, .1), hedge(x)], 145, { plan: crashComboBit.softLanding })
+  const hedge = x => ({ kind: 'hedge', at: [x, -3], to: [x, 3], radius: 0.4, base: 0, bottom: 0, top: 1 })
+  for (const [x, caught] of [
+    [21, true],
+    [34, false],
+  ]) {
+    const { drive } = car([post('tree', 13, 0.1), hedge(x)], 145, { plan: crashComboBit.softLanding })
     drive.pilot.plan = driverBit.throwAhead
     drive.wreck.plan = endingBit.ticking
     run(drive, 2)
     assert.ok(drive.pilot.begun & driverBit.throwAhead)
     assert.equal(has(drive, 'softLanding'), caught)
-    if (caught) assert.ok(Math.abs(drive.crashCombos.nest.x - x) < .1)
+    if (caught) assert.ok(Math.abs(drive.crashCombos.nest.x - x) < 0.1)
   }
 })
 
 test('a wall that has buried the nose drops one more piece on the tail', () => {
-  const { drive } = car([{ kind: 'wall', at: [14, -40], to: [14, 40], radius: .15, base: 0, bottom: 0, top: 15, eaves: 9 }], 160, { plan: crashComboBit.buriedTwice })
+  const { drive } = car([{ kind: 'wall', at: [14, -40], to: [14, 40], radius: 0.15, base: 0, bottom: 0, top: 15, eaves: 9 }], 160, {
+    plan: crashComboBit.buriedTwice,
+  })
   drive.crashPlan = outcome('wall', 'embed')
   drive.wreck.plan = endingBit.buried
   run(drive, 6)
@@ -221,13 +262,23 @@ test('the numbers of the crash decide, the same ones every time, and the obstacl
 })
 
 test('the shows leave the drive alone, and every rebound is louder than the last', () => {
-  const rings = [], show = createCrashComboShows({ car: {}, scene: {}, ground: () => 0, debris: { throw() {} }, particles: { emit() {} }, sound: { knock() {}, thud() {}, clang() {}, boom() {}, tube: (_, pitch) => rings.push(pitch) }, camera: { direct() {} }, random: () => .5 })
+  const rings = [],
+    show = createCrashComboShows({
+      car: {},
+      scene: {},
+      ground: () => 0,
+      debris: { throw() {} },
+      particles: { emit() {} },
+      sound: { knock() {}, thud() {}, clang() {}, boom() {}, tube: (_, pitch) => rings.push(pitch) },
+      camera: { direct() {} },
+      random: () => 0.5,
+    })
   const { drive } = car([], 60)
   for (let n = 1; n <= 4; n++) {
     drive.crashCombos.rebounds = n
     const before = JSON.stringify({ ...drive, obstacles: 0 })
     show.observe(drive)
-    show.render(drive, .1)
+    show.render(drive, 0.1)
     assert.equal(JSON.stringify({ ...drive, obstacles: 0 }), before)
   }
   assert.equal(rings.length, 3)

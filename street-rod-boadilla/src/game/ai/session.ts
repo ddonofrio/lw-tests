@@ -14,8 +14,11 @@ export function createSession({ course, ground, obstacles, terrain }: SessionWor
   const drive = createDrive(course, ground, seed, obstacles, terrain, model)
   let ticks = 0
   return {
-    drive, seed,
-    get ticks() { return ticks },
+    drive,
+    seed,
+    get ticks() {
+      return ticks
+    },
     // Returns the metres travelled.
     step(frame: Frame) {
       if (drive.finishedAt !== undefined) return 0

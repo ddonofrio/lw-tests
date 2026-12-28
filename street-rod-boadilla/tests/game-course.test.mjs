@@ -30,8 +30,11 @@ test('the Palace crossing finishes Track 1 at the actual crossing time', () => {
     const drive = createDrive(course)
     requestShift(drive, 1)
     while (drive.startedAt === undefined) stepDrive(course, drive, throttle, dt)
-    const { point: [x, z], direction: [dx, dz] } = track.finish
-    drive.point = [x - dx * .05 - dz * lateral, z - dz * .05 + dx * lateral]
+    const {
+      point: [x, z],
+      direction: [dx, dz],
+    } = track.finish
+    drive.point = [x - dx * 0.05 - dz * lateral, z - dz * 0.05 + dx * lateral]
     drive.heading = Math.atan2(dz, dx)
     drive.speed = 10
     const time = drive.activeTime
@@ -47,13 +50,20 @@ test('the Palace crossing finishes Track 1 at the actual crossing time', () => {
 })
 
 test('finish timing requires a started run and a forward crossing within its width', () => {
-  const { point: [x, z], direction: [dx, dz] } = track.finish
-  for (const [startedAt, direction, lateral] of [[undefined, 1, 0], [1, -1, 0], [1, 1, 20]]) {
+  const {
+    point: [x, z],
+    direction: [dx, dz],
+  } = track.finish
+  for (const [startedAt, direction, lateral] of [
+    [undefined, 1, 0],
+    [1, -1, 0],
+    [1, 1, 20],
+  ]) {
     const drive = createDrive(course)
     drive.gear = 1
     drive.startedAt = startedAt
     drive.activeTime = 5
-    drive.point = [x - dx * .05 * direction - dz * lateral, z - dz * .05 * direction + dx * lateral]
+    drive.point = [x - dx * 0.05 * direction - dz * lateral, z - dz * 0.05 * direction + dx * lateral]
     drive.heading = Math.atan2(dz * direction, dx * direction)
     drive.speed = 10
     stepDrive(course, drive, throttle, dt)
@@ -63,14 +73,29 @@ test('finish timing requires a started run and a forward crossing within its wid
 })
 
 test('a course requires all checkpoints in order before the finish', () => {
-  const route = createCourse(createTrack({
-    version: 1, name: 'Test course', points: [[0, 0], [30, 0]], checkpoints: [10, 20],
-  }))
+  const route = createCourse(
+    createTrack({
+      version: 1,
+      name: 'Test course',
+      points: [
+        [0, 0],
+        [30, 0],
+      ],
+      checkpoints: [10, 20],
+    }),
+  )
   const drive = createDrive(route)
   requestShift(drive, 1)
   while (drive.startedAt === undefined) stepDrive(route, drive, throttle, dt)
-  for (const [x, expected] of [[20, 0], [30, 0], [10, 1], [30, 1], [20, 2], [30, 2]]) {
-    drive.point = [x - .05, 0]
+  for (const [x, expected] of [
+    [20, 0],
+    [30, 0],
+    [10, 1],
+    [30, 1],
+    [20, 2],
+    [30, 2],
+  ]) {
+    drive.point = [x - 0.05, 0]
     drive.speed = 10
     stepDrive(route, drive, throttle, dt)
     assert.equal(drive.checkpoint, expected)
@@ -90,7 +115,10 @@ test('clock waits for the crossing and resets per run', () => {
   assert.ok(drive.startedAt > 3)
   assert.ok(visibleClock(drive) >= 0)
   const reset = createDrive(course)
-  const { point: [x, z], direction: [dx, dz] } = track.start
+  const {
+    point: [x, z],
+    direction: [dx, dz],
+  } = track.start
   assert.deepEqual(sampleCar(reset).point, [x - 4 * dx, z - 4 * dz])
   assert.equal(reset.activeTime, 0)
   assert.equal(reset.gear, 0)
@@ -126,7 +154,8 @@ test('Space works with both steering layouts and clears on release, blur and pau
   Object.assign(globalThis, { window, document })
   try {
     const controls = drivingControls(canvas, lifecycle.signal, {
-      acceptsKeys: () => true, escape: () => {},
+      acceptsKeys: () => true,
+      escape: () => {},
     })
     send(window, 'keydown', { code: 'KeyW' })
     assert.equal(controls.read().throttle, true)
@@ -162,20 +191,26 @@ test('Space works with both steering layouts and clears on release, blur and pau
 test('wheel contacts follow the ground and reset when the car leaves a slope', () => {
   const car = createRallyCar()
   const radius = car.wheels[0].pivot.position.y
-  const ground = (x, z) => 100 + .14 * x - .12 * z + .018 * Math.sin(x + z)
-  const direction = [.8, -.6]
+  const ground = (x, z) => 100 + 0.14 * x - 0.12 * z + 0.018 * Math.sin(x + z)
+  const direction = [0.8, -0.6]
   for (let i = 0; i < 10; i++) placeCar(car, radius, ground, [0, 0], direction)
   for (const { pivot } of car.wheels) {
     const contact = car.group.localToWorld(new Vector3(pivot.position.x, pivot.position.y - radius, pivot.position.z))
-    assert.ok(Math.abs(contact.y - ground(contact.x, contact.z)) < .012)
+    assert.ok(Math.abs(contact.y - ground(contact.x, contact.z)) < 0.012)
   }
   const nose = new Vector3(0, 0, -1).applyQuaternion(car.group.quaternion)
-  assert.ok(Math.abs(nose.x / Math.hypot(nose.x, nose.z) - .8) < .001)
+  assert.ok(Math.abs(nose.x / Math.hypot(nose.x, nose.z) - 0.8) < 0.001)
   placeCar(car, radius, () => 101, [0, 0], direction)
-  assert.deepEqual(car.wheels.map(({ pivot }) => pivot.position.y), [radius, radius, radius, radius])
-  car.setSteering(.25)
+  assert.deepEqual(
+    car.wheels.map(({ pivot }) => pivot.position.y),
+    [radius, radius, radius, radius],
+  )
+  car.setSteering(0.25)
   car.roll(2)
-  assert.deepEqual(car.wheels.map(({ pivot }) => pivot.rotation.y), [.25, .25, 0, 0])
+  assert.deepEqual(
+    car.wheels.map(({ pivot }) => pivot.rotation.y),
+    [0.25, 0.25, 0, 0],
+  )
   assert.ok(car.wheels.every(({ axle }) => axle.rotation.x < 0))
 })
 

@@ -32,8 +32,13 @@ function subdivide(tile: string, tileRoads: Road[]) {
       const count = Math.ceil(Math.hypot(dx, dz) / sectionLength)
       for (let partIndex = 0; partIndex < count; partIndex++) {
         sections.push({
-          tile, roadIndex, segmentIndex, partIndex,
-          name: road.n || null, highway: road.t, widthMeters: road.w,
+          tile,
+          roadIndex,
+          segmentIndex,
+          partIndex,
+          name: road.n || null,
+          highway: road.t,
+          widthMeters: road.w,
           points: [
             [x + dx * (partIndex / count), z + dz * (partIndex / count)],
             [x + dx * ((partIndex + 1) / count), z + dz * ((partIndex + 1) / count)],
@@ -108,59 +113,82 @@ function connectedSections(start: RoadSection, end: RoadSection, sections: RoadS
   }
 }
 
-export function createRoadIndex(readJson: ReadJson) {
-  let tileIndex: Promise<Set<string>> | undefined
-  const sectionsByTile = new Map<string, Promise<RoadSection[]>>()
+export function createRoadIndex(...args: ConstructorParameters<typeof RoadIndexSession>) {
+  return new RoadIndexSession(...args).api()
+}
 
-  function readSections(tile: string) {
-    let sections = sectionsByTile.get(tile)
+class RoadIndexSession {
+  readJson
+  tileIndex!: Promise<Set<string>> | undefined
+  sectionsByTile
+  constructor(readJson: ReadJson) {
+    this.readJson = readJson
+
+    this.sectionsByTile = new Map<string, Promise<RoadSection[]>>()
+  }
+
+  readSections = (tile: string) => {
+    let sections = this.sectionsByTile.get(tile)
     if (!sections) {
-      sections = readJson<{ roads: Road[] }>(`geo/${tile}.json`).then(data => subdivide(tile, data.roads)).catch(error => {
-        sectionsByTile.delete(tile)
-        throw error
-      })
-      sectionsByTile.set(tile, sections)
+      sections = this.readJson<{ roads: Road[] }>(`geo/${tile}.json`)
+        .then(data => subdivide(tile, data.roads))
+        .catch(error => {
+          this.sectionsByTile.delete(tile)
+          throw error
+        })
+      this.sectionsByTile.set(tile, sections)
     }
     return sections
   }
 
-  async function sectionsWithin(minX: number, minZ: number, maxX: number, maxZ: number) {
-    tileIndex ??= readJson<string[]>('geo/index.json').then(tiles => new Set(tiles)).catch(error => {
-      tileIndex = undefined
-      throw error
-    })
-    const index = await tileIndex
+  sectionsWithin = async (minX: number, minZ: number, maxX: number, maxZ: number) => {
+    this.tileIndex ??= this.readJson<string[]>('geo/index.json')
+      .then(tiles => new Set(tiles))
+      .catch(error => {
+        this.tileIndex = undefined
+        throw error
+      })
+    const index = await this.tileIndex
     const [left, top] = tileCoordinates(minX, minZ)
     const [right, bottom] = tileCoordinates(maxX, maxZ)
     const requests = []
     for (let row = top; row <= bottom; row++) {
       for (let col = left; col <= right; col++) {
         const tile = `${col}_${row}`
-        if (index.has(tile)) requests.push(readSections(tile))
+        if (index.has(tile)) requests.push(this.readSections(tile))
       }
     }
     return (await Promise.all(requests)).flat()
   }
 
-  async function pick(x: number, z: number) {
-    const sections = await sectionsWithin(x - pickRadius, z - pickRadius, x + pickRadius, z + pickRadius)
+  pick = async (x: number, z: number) => {
+    const sections = await this.sectionsWithin(x - pickRadius, z - pickRadius, x + pickRadius, z + pickRadius)
     return nearest(sections, x, z, section => section.widthMeters / 2 + 5)
   }
 
-  async function nearestNamed(x: number, z: number, radius: number) {
-    const sections = await sectionsWithin(x - radius, z - radius, x + radius, z + radius)
-    return nearest(sections.filter(section => section.name), x, z, () => radius)?.name ?? ''
+  nearestNamed = async (x: number, z: number, radius: number) => {
+    const sections = await this.sectionsWithin(x - radius, z - radius, x + radius, z + radius)
+    return (
+      nearest(
+        sections.filter(section => section.name),
+        x,
+        z,
+        () => radius,
+      )?.name ?? ''
+    )
   }
 
-  async function extend(start: RoadSection, end: RoadSection) {
+  extend = async (start: RoadSection, end: RoadSection) => {
     if (sectionKey(start) === sectionKey(end)) return [end]
 
     const points = [...start.points, ...end.points]
     const x = points.map(point => point[0])
     const z = points.map(point => point[1])
-    const nearby = await sectionsWithin(
-      Math.min(...x) - tileSize, Math.min(...z) - tileSize,
-      Math.max(...x) + tileSize, Math.max(...z) + tileSize,
+    const nearby = await this.sectionsWithin(
+      Math.min(...x) - tileSize,
+      Math.min(...z) - tileSize,
+      Math.max(...x) + tileSize,
+      Math.max(...z) + tileSize,
     )
     if (start.name === end.name && (start.name || start.highway === end.highway)) {
       const sameStreet = nearby.filter(section => section.name === start.name && (start.name || section.highway === start.highway))
@@ -170,5 +198,8 @@ export function createRoadIndex(readJson: ReadJson) {
     return connectedSections(start, end, nearby) ?? [end]
   }
 
-  return { pick, extend, nearestNamed }
+  api() {
+    const owner = this
+    return { pick: owner.pick, extend: owner.extend, nearestNamed: owner.nearestNamed }
+  }
 }

@@ -16,16 +16,17 @@ import { loadWorld } from '../tools/ai/node-world.mjs'
 const read = async url => JSON.parse(await readFile(url, 'utf8'))
 const world = await loadWorld()
 const { race: plan } = (await read('public/tracks/index.json')).tracks[0]
-const track = prepareRace(world.track, plan), course = createCourse(track)
+const track = prepareRace(world.track, plan),
+  course = createCourse(track)
 const route = createRoute(track, world.terrain)
-const surfaces = await Promise.all(['nacedero', ...streetBands.map(([id]) => id)].map(id =>
-  read(`public/map-details/corridors/${id}-surfaces.json`)))
+const surfaces = await Promise.all(
+  ['nacedero', ...streetBands.map(([id]) => id)].map(id => read(`public/map-details/corridors/${id}-surfaces.json`)),
+)
 const modelFile = new URL('../src/game/ai/models/track-1-sectors.json', import.meta.url)
 const model = await read(modelFile)
 
-const ghosts = (scene = new Group(), budgets = plan.seconds) => createGhost(
-  { ...world, track, course, route, surfaces, budgets }, createAiDriver(track, world.terrain, model), scene,
-)
+const ghosts = (scene = new Group(), budgets = plan.seconds) =>
+  createGhost({ ...world, track, course, route, surfaces, budgets }, createAiDriver(track, world.terrain, model), scene)
 const start = () => Object.assign(createDrive(course, world.ground, 5, world.obstacles, world.terrain), { signalAt: signalSeconds })
 // A player who sets off early, weaves and shifts up.
 function play(drive, i) {
@@ -36,7 +37,10 @@ function play(drive, i) {
 const plain = ({ ground, obstacles, terrain, ...drive }) => structuredClone(drive)
 
 test('without the tick in the lab there is no ghost', () => {
-  const scene = new Group(), ghost = ghosts(scene), player = start(), before = plain(player)
+  const scene = new Group(),
+    ghost = ghosts(scene),
+    player = start(),
+    before = plain(player)
   ghost.tick(player)
   ghost.render(player, 0, new Vector3())
   assert.equal(ghost.drive, undefined)
@@ -45,7 +49,8 @@ test('without the tick in the lab there is no ghost', () => {
 })
 
 test('it stands still up to the third beep, and moves after it', () => {
-  const ghost = ghosts(), player = start()
+  const ghost = ghosts(),
+    player = start()
   ghost.enable(true)
   let beep
   while (beep !== 'go') {
@@ -55,7 +60,9 @@ test('it stands still up to the third beep, and moves after it', () => {
     ghost.tick(player)
     assert.equal(ghost.drive.activeTime, 0)
   }
-  const { point: [x, z] } = ghost.drive
+  const {
+    point: [x, z],
+  } = ghost.drive
   assert.deepEqual([x, z], start().point)
   stepDrive(course, player, idleFrame, tickSeconds)
   ghost.tick(player)
@@ -68,13 +75,16 @@ test('it stands still up to the third beep, and moves after it', () => {
 })
 
 test('the drive of the player is the same with it and without it', () => {
-  const ghost = ghosts(), beside = start(), alone = start(), size = world.obstacles.size
+  const ghost = ghosts(),
+    beside = start(),
+    alone = start(),
+    size = world.obstacles.size
   ghost.enable(true)
   for (let i = 0; i < 2400; i++) {
     play(alone, i)
     play(beside, i)
     ghost.tick(beside)
-    ghost.render(beside, .5, new Vector3())
+    ghost.render(beside, 0.5, new Vector3())
   }
   assert.ok(ghost.drive.activeTime > 10)
   assert.deepEqual(plain(beside), plain(alone))
@@ -82,7 +92,8 @@ test('the drive of the player is the same with it and without it', () => {
 })
 
 test('its lap and checkpoints match Sector best from zero, and it stays at the finish', () => {
-  const ghost = ghosts(), player = start()
+  const ghost = ghosts(),
+    player = start()
   ghost.enable(true)
   for (let i = 0; i < (model.elapsed + signalSeconds + 8) / tickSeconds && !ghost.result; i++) {
     stepDrive(course, player, idleFrame, tickSeconds)
@@ -104,14 +115,15 @@ test('its lap and checkpoints match Sector best from zero, and it stays at the f
 })
 
 test('a late ghost times out under the same sector deadlines as the player', () => {
-  const ghost = ghosts(undefined, [.05, ...plan.seconds.slice(1)]), player = start()
+  const ghost = ghosts(undefined, [0.05, ...plan.seconds.slice(1)]),
+    player = start()
   ghost.enable(true)
   for (let i = 0; i < 500 && !ghost.result; i++) {
     stepDrive(course, player, idleFrame, tickSeconds)
     ghost.tick(player)
   }
   assert.equal(ghost.result?.outcome, 'timeout')
-  assert.equal(ghost.result.elapsed, .05)
+  assert.equal(ghost.result.elapsed, 0.05)
   assert.equal(ghost.drive.finishedAt, undefined)
   const at = ghost.drive.point
   ghost.tick(player)
@@ -119,7 +131,8 @@ test('a late ghost times out under the same sector deadlines as the player', () 
 })
 
 test('each start gets a new one, but not a drive that is already on its way', () => {
-  const ghost = ghosts(), player = start()
+  const ghost = ghosts(),
+    player = start()
   for (let i = 0; i < 500; i++) stepDrive(course, player, idleFrame, tickSeconds)
   ghost.enable(true)
   ghost.tick(player)
@@ -135,7 +148,10 @@ test('each start gets a new one, but not a drive that is already on its way', ()
 })
 
 test('one sees through it, it casts no shadow, and it is gone where both cars are one', () => {
-  const scene = new Group(), ghost = ghosts(scene), player = start(), at = new Vector3()
+  const scene = new Group(),
+    ghost = ghosts(scene),
+    player = start(),
+    at = new Vector3()
   ghost.enable(true)
   ghost.render(player, 0, at)
   const [group] = scene.children
@@ -147,7 +163,7 @@ test('one sees through it, it casts no shadow, and it is gone where both cars ar
     assert.ok(material.transparent)
     if (!material.colorWrite) return
     colours++
-    assert.ok(material.opacity >= .4 && material.opacity <= .5)
+    assert.ok(material.opacity >= 0.4 && material.opacity <= 0.5)
   })
   assert.ok(colours > 4)
   ghost.render(player, 0, group.position.clone())
@@ -167,9 +183,18 @@ test('the Track 2 ghost takes all four gates and finishes within the calibrated 
   const course = createCourse(road)
   const models = await Promise.all(['sectors', 'mini', 'torino'].map(name => read('src/game/ai/models/track-2-' + name + '.json')))
   const scene = new Group()
-  const ghost = createGhost({
-    ...town, track: road, course, route: createRoute(road, town.terrain), surfaces, budgets: plan.seconds,
-  }, createAiDriver(road, town.terrain, ...models), scene)
+  const ghost = createGhost(
+    {
+      ...town,
+      track: road,
+      course,
+      route: createRoute(road, town.terrain),
+      surfaces,
+      budgets: plan.seconds,
+    },
+    createAiDriver(road, town.terrain, ...models),
+    scene,
+  )
   ghost.enable(true)
   for (const model of models) {
     const car = model.car ?? 'hatch'

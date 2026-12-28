@@ -2,6 +2,8 @@
 
 Run the commands from the project directory after following the [development setup](../DEVELOPMENT.md).
 
+[lint.mjs](lint.mjs) runs the project [quality checks](../DEVELOPMENT.md#checks) and applies Prettier with the same file list.
+
 ## Race tracks
 
 - [Train a Mini duel](../docs/architecture/ai-driver.md#train-a-mini-duel) with [train-duel.mjs](ai/train-duel.mjs) and compare full races with [refine-duel.mjs](ai/refine-duel.mjs).

@@ -3,12 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "postinstall": "node -e \"require('node:fs').mkdirSync('.tmp', { recursive: true })\"",
     "dev": "vite",
-    "test": "node --test tests/*.test.mjs",
-    "check": "tsc --noEmit",
+    "test": "npm run quality && node --test --test-concurrency=6 tests/*.test.mjs",
+    "check": "npm run quality && tsc --noEmit",
     "build": "npm run check && vite build",
     "preview": "vite preview",
     "game:dev": "vite --config vite.game.config.ts",
@@ -18,7 +20,11 @@
     "ai:train": "node tools/ai/train.mjs",
     "ai:grid": "node tools/ai/train-grid.mjs",
     "ai:watch": "node tools/ai/watch.mjs",
-    "ai:robust": "node tools/ai/robust.mjs"
+    "ai:robust": "node tools/ai/robust.mjs",
+    "lint": "node tools/lint.mjs",
+    "format": "node tools/lint.mjs write",
+    "format:check": "node tools/lint.mjs check",
+    "quality": "npm run lint && npm run format:check"
   },
   "dependencies": {
     "three": "0.184.0",
@@ -26,7 +32,9 @@
   },
   "devDependencies": {
     "@types/three": "0.184.0",
+    "prettier": "3.10.1",
     "typescript": "7.1.2",
+    "typescript-parser": "npm:typescript@6.0.3",
     "vite": "8.4.5"
   }
 }

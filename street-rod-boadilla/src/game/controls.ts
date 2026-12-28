@@ -14,16 +14,20 @@ export function canDriveReport(outcome: RaceResult['outcome'] | undefined, shown
   return outcome === 'engine' && shown
 }
 
-export function drivingControls(canvas: HTMLCanvasElement, signal: AbortSignal, options: {
-  acceptsKeys: () => boolean
-  inputChanged?: (input: DriveInput) => void
-  radio?: {
-    available: () => boolean
-    isOpen: () => boolean
-    command: (command: RadioCommand) => void
-  }
-  escape: () => void
-}) {
+export function drivingControls(
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+  options: {
+    acceptsKeys: () => boolean
+    inputChanged?: (input: DriveInput) => void
+    radio?: {
+      available: () => boolean
+      isOpen: () => boolean
+      command: (command: RadioCommand) => void
+    }
+    escape: () => void
+  },
+) {
   const keys = new Set<string>()
   const drivingKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'Space'])
 
@@ -38,36 +42,76 @@ export function drivingControls(canvas: HTMLCanvasElement, signal: AbortSignal, 
     }
   }
 
+  return bindControls(canvas, signal, options, keys, drivingKeys, read)
+}
+
+function bindControls(
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+  options: {
+    acceptsKeys: () => boolean
+    inputChanged?: (input: DriveInput) => void
+    radio?: { available: () => boolean; isOpen: () => boolean; command: (command: RadioCommand) => void }
+    escape: () => void
+  },
+  keys: Set<string>,
+  drivingKeys: Set<string>,
+  read: () => DriveInput,
+) {
   function clear() {
     keys.clear()
     options.inputChanged?.(read())
   }
 
-  window.addEventListener('keydown', event => {
-    const command = radioKeys.get(event.code)
-    const radio = options.radio
-    if (command && radio?.available() && (command === 'toggle' || radio.isOpen())) {
-      if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
-      const target = event.composedPath()[0]
-      if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]'))) return
-      event.preventDefault()
-      if (!event.repeat || command === 'volumeUp' || command === 'volumeDown') radio.command(command)
-      return
-    }
-    if (event.code === 'Escape' && !event.repeat) options.escape()
-    if (!drivingKeys.has(event.code) || !options.acceptsKeys()) return
-    event.preventDefault()
-    if (keys.has(event.code)) return
-    keys.add(event.code)
-    options.inputChanged?.(read())
-  }, { signal })
-  window.addEventListener('keyup', event => {
-    if (keys.delete(event.code)) options.inputChanged?.(read())
-  }, { signal })
+  bindKeys(signal, options, keys, drivingKeys, read)
+  window.addEventListener(
+    'keyup',
+    event => {
+      if (keys.delete(event.code)) options.inputChanged?.(read())
+    },
+    { signal },
+  )
   window.addEventListener('blur', clear, { signal })
   document.addEventListener('visibilitychange', clear, { signal })
   signal.addEventListener('abort', clear, { once: true })
   canvas.addEventListener('contextmenu', event => event.preventDefault(), { signal })
 
   return { clear, read }
+}
+
+function bindKeys(
+  signal: AbortSignal,
+  options: {
+    acceptsKeys: () => boolean
+    inputChanged?: (input: DriveInput) => void
+    radio?: { available: () => boolean; isOpen: () => boolean; command: (command: RadioCommand) => void }
+    escape: () => void
+  },
+  keys: Set<string>,
+  drivingKeys: Set<string>,
+  read: () => DriveInput,
+) {
+  window.addEventListener(
+    'keydown',
+    event => {
+      const command = radioKeys.get(event.code)
+      const radio = options.radio
+      if (command && radio?.available() && (command === 'toggle' || radio.isOpen())) {
+        if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+        const target = event.composedPath()[0]
+        if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="textbox"]')))
+          return
+        event.preventDefault()
+        if (!event.repeat || command === 'volumeUp' || command === 'volumeDown') radio.command(command)
+        return
+      }
+      if (event.code === 'Escape' && !event.repeat) options.escape()
+      if (!drivingKeys.has(event.code) || !options.acceptsKeys()) return
+      event.preventDefault()
+      if (keys.has(event.code)) return
+      keys.add(event.code)
+      options.inputChanged?.(read())
+    },
+    { signal },
+  )
 }

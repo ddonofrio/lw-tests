@@ -15,9 +15,270 @@ import type { Particles } from './particles.ts'
 import type { Props } from './props.ts'
 
 // Presentation only. It watches the drive for new outcomes and plays one show for each.
-export function createFailureEffects({
-  particles, debris, props, oil, fire, fireballs, decals, flash, scene, ground, sound, car, camera, random = Math.random,
-}: {
+export function createFailureEffects(...args: ConstructorParameters<typeof FailureEffectsSession>) {
+  return new FailureEffectsSession(...args).api()
+}
+
+class FailureEffectsSession {
+  particles
+  debris
+  props
+  oil
+  fire
+  fireballs
+  decals
+  flash
+  scene!: THREE.Object3D<THREE.Object3DEventMap>
+  ground!: (x: number, z: number) => number
+  sound!: FailureSound
+  car!: FailureCar
+  camera!: FailureCamera
+  random!: () => number
+  wanted: Partial<Record<'steam' | 'scrape' | 'fire', number>> = {}
+  mixed!: FailureSound
+  backward = new THREE.Vector3()
+  running: { show: Show; context: ShowContext; age: number }[] = []
+  seen = 0
+  seenCombos = 0
+  cylinders = 4
+  reducedMotion = false
+  tickRest = 0
+  burnt!: Map<unknown, number>
+  room = 1
+  stream: ShowContext['stream']
+  constructor({
+    particles,
+    debris,
+    props,
+    oil,
+    fire,
+    fireballs,
+    decals,
+    flash,
+    scene,
+    ground,
+    sound,
+    car,
+    camera,
+    random = Math.random,
+  }: FailureDependencies) {
+    const owner = this
+    this.particles = particles
+    this.debris = debris
+    this.props = props
+    this.oil = oil
+    this.fire = fire
+    this.fireballs = fireballs
+    this.decals = decals
+    this.flash = flash
+    this.setupEffects(scene, ground, sound, car, camera, random)
+
+    let credit = 0
+    this.stream = {
+      emit(particle) {
+        credit += owner.room
+        if (credit < 1) return
+        credit -= 1
+        particles.emit(particle)
+      },
+    }
+  }
+
+  mix = () => {
+    for (const name of ['steam', 'scrape', 'fire'] as const) {
+      const level = this.wanted[name]
+      if (level !== undefined) this.sound[name](level)
+      this.wanted[name] = undefined
+    }
+  }
+
+  aim = () => {
+    this.car.outlets.forEach((outlet, i) => this.car.tailpipe(i, outlet, this.backward))
+  }
+
+  // Combos take their fixed details from slots of their own, after the outcomes.
+  begin = (drive: Drive, show: Show | undefined, index: number) => {
+    if (!show) return
+    const { failureSeed: seed, failureSeverity: severity } = drive
+    const context: ShowContext = {
+      drive,
+      severity,
+      param: slot => failureParam(seed, index, slot),
+      flash: {
+        flash: (strength: number) => {
+          if (!this.reducedMotion) this.flash.flash(strength)
+        },
+      },
+      particles: this.particles,
+      stream: this.stream,
+      burnt: this.burnt,
+      debris: this.debris,
+      props: this.props,
+      oil: this.oil,
+      fire: this.fire,
+      fireballs: this.fireballs,
+      decals: this.decals,
+      scene: this.scene,
+      ground: this.ground,
+      sound: this.mixed,
+      car: this.car,
+      outlets: this.car.outlets,
+      backward: this.backward,
+      reduced: this.reducedMotion,
+      random: this.random,
+      beat: beat => this.camera.direct(beat, 0.5 + 0.5 * severity),
+      shake: (shake, shakeHold = 0) => this.camera.direct({ shake, shakeHold }),
+      side: failureParam(seed, index, 7) < 0.5 ? -1 : 1,
+    }
+    show.start?.(context)
+    if (show.frame) this.running.push({ show, context, age: 0 })
+  }
+
+  // Parts strike sparks from the road. The ticks are rationed, so a shower of parts does not turn into noise.
+  bounce = (x: number, y: number, z: number, speed: number, heavy = false) => {
+    if (speed > 3 || heavy)
+      for (let i = heavy ? 12 : 3; i > 0; i--)
+        this.particles.emit({
+          x,
+          y,
+          z,
+          vx: (this.random() * 2 - 1) * 3,
+          vy: 1 + 2 * this.random(),
+          vz: (this.random() * 2 - 1) * 3,
+          shape: 1,
+          glow: 1,
+          r: 1,
+          g: 0.7,
+          b: 0.3,
+          alpha: 1,
+          size: 0.02,
+          grow: 0.02,
+          life: 0.2 + 0.2 * this.random(),
+          drag: 0.6,
+          lift: -9.8,
+        })
+    if (heavy) {
+      this.sound.clang(Math.min(1, speed / 6))
+      this.sound.bang({ crack: 0, thump: Math.min(1, speed / 6), decay: 0.08 })
+      return
+    }
+    if (this.tickRest > 0) return
+    this.tickRest = 1 / 12
+    this.sound.tick(Math.min(1, speed / 8))
+  }
+
+  // An explosion without a failure, to compare the strengths in the lab.
+  onBoom = (strength: number) => {
+    explode(
+      { sound: this.sound, beat: this.camera.direct, shake: (shake, shakeHold) => this.camera.direct({ shake, shakeHold }) },
+      strength,
+    )
+  }
+
+  onObserve = (drive: Drive) => {
+    let fresh = drive.failures & ~this.seen
+    // A limping engine can lose another cylinder. The outcome is the same one again.
+    if (drive.cylinders < this.cylinders) fresh |= drive.failures & bit.limp
+    this.cylinders = drive.cylinders
+    const combos = combosIn(drive.combos & ~this.seenCombos)
+    if (!fresh && !combos.length) return
+    this.seen |= fresh
+    this.seenCombos |= drive.combos
+    this.aim()
+    const replaced = combos.reduce((mask, combo) => mask | combo.replaces, 0)
+    for (const outcome of catalogue) if (fresh & outcome.bit & ~replaced) this.begin(drive, shows[outcome.id], outcome.index)
+    for (const combo of combos) this.begin(drive, comboShows[combo.id], comboSlot + combo.index)
+    if (fresh) for (const extra of extrasIn(drive.extras)) this.begin(drive, extraShows[extra.id], extraSlot + extra.index)
+  }
+
+  onRender = (drive: Drive, seconds: number, reduced: boolean) => {
+    this.reducedMotion = reduced
+    this.tickRest -= seconds
+    this.debris.update(seconds, this.bounce)
+    this.props.update(seconds, this.bounce)
+    this.fireballs.advance(seconds)
+    this.decals.advance(seconds)
+    this.flash.advance(seconds, reduced)
+    this.oil.advance(seconds)
+    this.fire.advance(seconds)
+    if (!this.running.length) return
+    this.room = Math.max(0.25, Math.min(1, (1800 - this.particles.stats().live) / 700))
+    this.burnt.clear()
+    this.aim()
+    // In the order they started, so a combo has the last word over its ingredients.
+    for (let i = 0; i < this.running.length;) {
+      const entry = this.running[i]
+      entry.age += seconds
+      entry.context.drive = drive
+      entry.context.reduced = reduced
+      if (entry.show.frame!(entry.context, entry.age, seconds)) i++
+      else this.running.splice(i, 1)
+    }
+    this.mix()
+  }
+
+  onReset = () => {
+    this.running.length = 0
+    this.seen = this.seenCombos = 0
+    this.cylinders = 4
+    this.debris.clear()
+    this.props.clear()
+    this.fireballs.clear()
+    this.decals.clear()
+    this.flash.clear()
+    this.oil.clear()
+    this.fire.clear()
+    for (const name of ['steam', 'scrape', 'fire'] as const) this.wanted[name] = undefined
+    this.sound.steam(0)
+    this.sound.scrape(0)
+    this.sound.fire(0)
+    this.car.restore()
+  }
+
+  api() {
+    const owner = this
+    return {
+      boom: this.onBoom,
+      observe: this.onObserve,
+      render: this.onRender,
+      reset: this.onReset,
+      get running() {
+        return owner.running.length
+      },
+    }
+  }
+
+  mixSounds(sound: FailureSound) {
+    // Shows share these three lasting sounds. The loudest request of each frame wins.
+
+    const want = (name: keyof typeof this.wanted) => (level: number) => {
+      this.wanted[name] = Math.max(this.wanted[name] ?? 0, level)
+    }
+    this.mixed = { ...sound, steam: want('steam'), scrape: want('scrape'), fire: want('fire') }
+
+    // Above 1,100 live particles the lasting smoke and fire thin out, down to a quarter, so bursts always find room.
+    this.burnt = new Map<unknown, number>()
+  }
+
+  setupEffects(
+    scene: THREE.Object3D<THREE.Object3DEventMap>,
+    ground: (x: number, z: number) => number,
+    sound: FailureSound,
+    car: FailureCar,
+    camera: FailureCamera,
+    random: () => number,
+  ) {
+    this.scene = scene
+    this.ground = ground
+    this.sound = sound
+    this.car = car
+    this.camera = camera
+    this.random = random
+    this.mixSounds(sound)
+  }
+}
+
+type FailureDependencies = {
   particles: Pick<Particles, 'emit' | 'stats'>
   debris: Pick<Debris, 'throw' | 'update' | 'clear'>
   props: Pick<Props, 'launch' | 'release' | 'update' | 'clear'>
@@ -32,132 +293,4 @@ export function createFailureEffects({
   car: FailureCar
   camera: FailureCamera
   random?: () => number
-}) {
-  // Shows share these three lasting sounds. The loudest request of each frame wins.
-  const wanted: Partial<Record<'steam' | 'scrape' | 'fire', number>> = {}
-  const want = (name: keyof typeof wanted) => (level: number) => { wanted[name] = Math.max(wanted[name] ?? 0, level) }
-  const mixed: FailureSound = { ...sound, steam: want('steam'), scrape: want('scrape'), fire: want('fire') }
-  function mix() {
-    for (const name of ['steam', 'scrape', 'fire'] as const) {
-      const level = wanted[name]
-      if (level !== undefined) sound[name](level)
-      wanted[name] = undefined
-    }
-  }
-  const backward = new THREE.Vector3()
-  const running: { show: Show; context: ShowContext; age: number }[] = []
-  let seen = 0, seenCombos = 0, cylinders = 4, reducedMotion = false, tickRest = 0
-
-  // Above 1,100 live particles the lasting smoke and fire thin out, down to a quarter, so bursts always find room.
-  const burnt = new Map<unknown, number>()
-  let room = 1, credit = 0
-  const stream: ShowContext['stream'] = {
-    emit(particle) {
-      credit += room
-      if (credit < 1) return
-      credit -= 1
-      particles.emit(particle)
-    },
-  }
-
-  function aim() {
-    car.outlets.forEach((outlet, i) => car.tailpipe(i, outlet, backward))
-  }
-
-  // Combos take their fixed details from slots of their own, after the outcomes.
-  function begin(drive: Drive, show: Show | undefined, index: number) {
-    if (!show) return
-    const { failureSeed: seed, failureSeverity: severity } = drive
-    const context: ShowContext = {
-      drive, severity, param: slot => failureParam(seed, index, slot),
-      flash: { flash: (strength: number) => { if (!reducedMotion) flash.flash(strength) } },
-      particles, stream, burnt, debris, props, oil, fire, fireballs, decals, scene, ground, sound: mixed, car, outlets: car.outlets, backward, reduced: reducedMotion, random,
-      beat: beat => camera.direct(beat, .5 + .5 * severity),
-      shake: (shake, shakeHold = 0) => camera.direct({ shake, shakeHold }),
-      side: failureParam(seed, index, 7) < .5 ? -1 : 1,
-    }
-    show.start?.(context)
-    if (show.frame) running.push({ show, context, age: 0 })
-  }
-
-  // Parts strike sparks from the road. The ticks are rationed, so a shower of parts does not turn into noise.
-  function bounce(x: number, y: number, z: number, speed: number, heavy = false) {
-    if (speed > 3 || heavy) for (let i = heavy ? 12 : 3; i > 0; i--) particles.emit({
-      x, y, z, vx: (random() * 2 - 1) * 3, vy: 1 + 2 * random(), vz: (random() * 2 - 1) * 3,
-      shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .02, grow: .02, life: .2 + .2 * random(), drag: .6, lift: -9.8,
-    })
-    if (heavy) {
-      sound.clang(Math.min(1, speed / 6))
-      sound.bang({ crack: 0, thump: Math.min(1, speed / 6), decay: .08 })
-      return
-    }
-    if (tickRest > 0) return
-    tickRest = 1 / 12
-    sound.tick(Math.min(1, speed / 8))
-  }
-
-  return {
-    // An explosion without a failure, to compare the strengths in the lab.
-    boom(strength: number) {
-      explode({ sound, beat: camera.direct, shake: (shake, shakeHold) => camera.direct({ shake, shakeHold }) }, strength)
-    },
-    observe(drive: Drive) {
-      let fresh = drive.failures & ~seen
-      // A limping engine can lose another cylinder. The outcome is the same one again.
-      if (drive.cylinders < cylinders) fresh |= drive.failures & bit.limp
-      cylinders = drive.cylinders
-      const combos = combosIn(drive.combos & ~seenCombos)
-      if (!fresh && !combos.length) return
-      seen |= fresh
-      seenCombos |= drive.combos
-      aim()
-      const replaced = combos.reduce((mask, combo) => mask | combo.replaces, 0)
-      for (const outcome of catalogue) if (fresh & outcome.bit & ~replaced) begin(drive, shows[outcome.id], outcome.index)
-      for (const combo of combos) begin(drive, comboShows[combo.id], comboSlot + combo.index)
-      if (fresh) for (const extra of extrasIn(drive.extras)) begin(drive, extraShows[extra.id], extraSlot + extra.index)
-    },
-    render(drive: Drive, seconds: number, reduced: boolean) {
-      reducedMotion = reduced
-      tickRest -= seconds
-      debris.update(seconds, bounce)
-      props.update(seconds, bounce)
-      fireballs.advance(seconds)
-      decals.advance(seconds)
-      flash.advance(seconds, reduced)
-      oil.advance(seconds)
-      fire.advance(seconds)
-      if (!running.length) return
-      room = Math.max(.25, Math.min(1, (1800 - particles.stats().live) / 700))
-      burnt.clear()
-      aim()
-      // In the order they started, so a combo has the last word over its ingredients.
-      for (let i = 0; i < running.length;) {
-        const entry = running[i]
-        entry.age += seconds
-        entry.context.drive = drive
-        entry.context.reduced = reduced
-        if (entry.show.frame!(entry.context, entry.age, seconds)) i++
-        else running.splice(i, 1)
-      }
-      mix()
-    },
-    reset() {
-      running.length = 0
-      seen = seenCombos = 0
-      cylinders = 4
-      debris.clear()
-      props.clear()
-      fireballs.clear()
-      decals.clear()
-      flash.clear()
-      oil.clear()
-      fire.clear()
-      for (const name of ['steam', 'scrape', 'fire'] as const) wanted[name] = undefined
-      sound.steam(0)
-      sound.scrape(0)
-      sound.fire(0)
-      car.restore()
-    },
-    get running() { return running.length },
-  }
 }

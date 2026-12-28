@@ -5,7 +5,7 @@ import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js
 import type { RoadSection } from './roads.ts'
 
 export function createStreetHighlight(scene: Scene, ground: (x: number, z: number) => number) {
-  const material = new LineMaterial({ color: 0xffc460, linewidth: 4, transparent: true, opacity: .94, depthWrite: false })
+  const material = new LineMaterial({ color: 0xffc460, linewidth: 4, transparent: true, opacity: 0.94, depthWrite: false })
   let line: LineSegments2 | undefined
 
   function show(sections: RoadSection[]) {
@@ -26,7 +26,7 @@ export function createStreetHighlight(scene: Scene, ground: (x: number, z: numbe
         for (const t of [step / steps, (step + 1) / steps]) {
           const px = x + dx * t
           const pz = z + dz * t
-          positions.push(px, ground(px, pz) + .3, pz)
+          positions.push(px, ground(px, pz) + 0.3, pz)
         }
       }
     }

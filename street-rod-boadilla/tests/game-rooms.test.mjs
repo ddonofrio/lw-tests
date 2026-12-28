@@ -6,16 +6,29 @@ import { roomService } from '../game/rooms.mjs'
 
 const track = 'track-2'
 const profiles = Array.from({ length: 7 }, (_, index) => ({
-  id: `1587965143-2656770703-3780739952-${index}`, nickname: `Driver ${index + 1}`, plate: `B ${index + 1}`,
+  id: `1587965143-2656770703-3780739952-${index}`,
+  nickname: `Driver ${index + 1}`,
+  plate: `B ${index + 1}`,
 }))
 const [host, guest, rival, newcomer] = profiles
 const pose = {
-  id: 'ignored', car: 'hatch', x: 880, z: 70, y: 1, heading: -.25, vx: 10, vz: -2, speed: 10.2, steering: 0, grace: true,
+  id: 'ignored',
+  car: 'hatch',
+  x: 880,
+  z: 70,
+  y: 1,
+  heading: -0.25,
+  vx: 10,
+  vz: -2,
+  speed: 10.2,
+  steering: 0,
+  grace: true,
 }
 
 function setup(t) {
   t.mock.timers.enable({ apis: ['Date'], now: 1_000_000 })
-  const worker = new EventEmitter(), messages = []
+  const worker = new EventEmitter(),
+    messages = []
   worker.postMessage = data => messages.push(data)
   worker.terminate = () => {}
   const service = roomService(new URL('../public/tracks/index.json', import.meta.url), () => worker)
@@ -23,15 +36,26 @@ function setup(t) {
   async function send(data, options = {}) {
     const body = options.body ?? JSON.stringify(data)
     const req = Object.assign(Readable.from([Buffer.from(body)]), {
-      method: options.method ?? 'POST', url: options.url ?? '/api/rooms',
+      method: options.method ?? 'POST',
+      url: options.url ?? '/api/rooms',
       headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', ...options.headers },
     })
     const headers = {}
     let response
-    await service.handle(req, {
-      setHeader(name, value) { headers[name] = value },
-      end(value) { response = { status: this.statusCode, data: JSON.parse(value), headers } },
-    }, () => { response = { next: true } })
+    await service.handle(
+      req,
+      {
+        setHeader(name, value) {
+          headers[name] = value
+        },
+        end(value) {
+          response = { status: this.statusCode, data: JSON.parse(value), headers }
+        },
+      },
+      () => {
+        response = { next: true }
+      },
+    )
     return response
   }
   async function act(profile, action, fields = {}, expected = 200) {
@@ -45,7 +69,9 @@ function setup(t) {
 
 test('AI drivers share capacity and the grid but never own a room or a human session', async t => {
   const { act, worker, messages, advance } = setup(t)
-  const { room: { id } } = await act(host, 'create', { value: track })
+  const {
+    room: { id },
+  } = await act(host, 'create', { value: track })
   const added = await act(host, 'addAI')
   await act(host, 'rtc', { value: 'not an offer' }, 400)
   const bot = added.room.players[1]
@@ -68,7 +94,10 @@ test('AI drivers share capacity and the grid but never own a room or a human ses
   assert.equal(new Set(full.room.players.map(p => p.plate)).size, 6)
   for (const extra of full.room.players.slice(2)) await act(guest, 'kick', { value: extra.id })
   const grid = await act(guest, 'start')
-  assert.deepEqual(grid.room.players.map(p => p.id), [joined.self, bot.id])
+  assert.deepEqual(
+    grid.room.players.map(p => p.id),
+    [joined.self, bot.id],
+  )
   await act(guest, 'addAI', {}, 409)
   await act(guest, 'kick', { value: bot.id }, 409)
   advance(9000)
@@ -115,7 +144,10 @@ test('only present players receive new-room news and lobby operations preserve t
   for (const profile of profiles.slice(1, 6)) joined.push((await act(profile, 'join', { value: id })).self)
   await act(profiles[6], 'join', { value: id }, 409)
   const full = await act(host, 'poll')
-  assert.deepEqual(full.room.players.map(player => player.id), [created.self, ...joined])
+  assert.deepEqual(
+    full.room.players.map(player => player.id),
+    [created.self, ...joined],
+  )
   assert.equal(full.rooms[0].count, 6)
   assert.equal(full.rooms[0].full, true)
   assert.ok(profiles.every(profile => !JSON.stringify(full).includes(profile.id)))
@@ -129,7 +161,10 @@ test('only present players receive new-room news and lobby operations preserve t
   const started = await act(host, 'start')
   assert.equal(started.room.startAt, started.now + 3000)
   assert.deepEqual(started.rooms, [])
-  assert.deepEqual(started.room.players.map(player => player.id), [created.self, ...joined])
+  assert.deepEqual(
+    started.room.players.map(player => player.id),
+    [created.self, ...joined],
+  )
   await act(profiles[6], 'join', { value: id }, 409)
   await act(guest, 'car', { value: 'torino' }, 409)
   await act(host, 'kick', { value: joined[0] }, 409)
@@ -153,7 +188,10 @@ test('kicking blocks reentry and an expired lobby host yields to the next connec
   advance(6_000)
   const promoted = await act(rival, 'poll')
   assert.equal(promoted.room.host, remaining.self)
-  assert.deepEqual(promoted.room.players.map(player => player.id), [remaining.self])
+  assert.deepEqual(
+    promoted.room.players.map(player => player.id),
+    [remaining.self],
+  )
   assert.equal(promoted.rooms[0].host, rival.nickname)
   await act(guest, 'join', { value: id }, 403)
   const reconnected = await act(host, 'poll')
@@ -194,9 +232,16 @@ test('pose updates cannot impersonate drivers and finished results survive the h
   const racing = await act(guest, 'drive', { pose })
   assert.equal(racing.room.host, created.self)
   assert.deepEqual(racing.room.players[0].result, result)
-  assert.deepEqual(racing.room.players.map(player => player.nickname), [host.nickname, guest.nickname, rival.nickname])
+  assert.deepEqual(
+    racing.room.players.map(player => player.nickname),
+    [host.nickname, guest.nickname, rival.nickname],
+  )
   await act(host, 'drive', { pose }, 409)
 
+  await checkExpiry(act, advance, result)
+})
+
+async function checkExpiry(act, advance, result) {
   advance(14_000)
   await act(guest, 'drive', { pose })
   advance(2_000)
@@ -211,7 +256,7 @@ test('pose updates cannot impersonate drivers and finished results survive the h
     await act(guest, 'poll')
   }
   assert.equal((await act(guest, 'poll')).room, undefined)
-})
+}
 
 test('the room middleware rejects invalid requests without joining or creating a room', async t => {
   const { act, send } = setup(t)

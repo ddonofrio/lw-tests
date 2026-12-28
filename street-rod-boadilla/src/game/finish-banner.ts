@@ -21,29 +21,32 @@ const finish = [
 ]
 
 function bannerTexture(span: number) {
-  const columns = Math.min(24, Math.max(2, Math.round(span / height * rows)))
-  const width = columns * square, heightPx = rows * square
+  const columns = Math.min(24, Math.max(2, Math.round((span / height) * rows)))
+  const width = columns * square,
+    heightPx = rows * square
   const pixels = new Uint8Array(width * heightPx * 4)
-  for (let y = 0; y < heightPx; y++) for (let x = 0; x < width; x++) {
-    const check = (Math.floor(x / square) + Math.floor(y / square)) % 2 === 0
-    const offset = (y * width + x) * 4
-    pixels.set(checks, offset)
-    pixels[offset + 3] = check ? 104 : 0
-  }
+  for (let y = 0; y < heightPx; y++)
+    for (let x = 0; x < width; x++) {
+      const check = (Math.floor(x / square) + Math.floor(y / square)) % 2 === 0
+      const offset = (y * width + x) * 4
+      pixels.set(checks, offset)
+      pixels[offset + 3] = check ? 104 : 0
+    }
 
   const lettersWidth = finish[0].length
   const block = Math.min(5, Math.floor((width - 4) / lettersWidth))
   const startX = Math.floor((width - lettersWidth * block) / 2)
   const startY = Math.floor((heightPx - finish.length * block) / 2)
   function paint(colour: typeof outline | typeof lettering, border: number) {
-    for (const [row, line] of finish.entries()) for (let col = 0; col < line.length; col++) {
-      if (line[col] !== '#') continue
-      const left = startX + col * block
-      const bottom = startY + (finish.length - 1 - row) * block
-      for (let y = bottom - border; y < bottom + block + border; y++) {
-        for (let x = left - border; x < left + block + border; x++) pixels.set(colour, (y * width + x) * 4)
+    for (const [row, line] of finish.entries())
+      for (let col = 0; col < line.length; col++) {
+        if (line[col] !== '#') continue
+        const left = startX + col * block
+        const bottom = startY + (finish.length - 1 - row) * block
+        for (let y = bottom - border; y < bottom + block + border; y++) {
+          for (let x = left - border; x < left + block + border; x++) pixels.set(colour, (y * width + x) * 4)
+        }
       }
-    }
   }
   paint(outline, Math.min(2, block))
   paint(lettering, 0)
@@ -65,14 +68,20 @@ type FinishBannerPlacement = {
 }
 
 export function createFinishBanner(gate: Pick<Track['finish'], 'point' | 'direction'>, { across, roadY }: FinishBannerPlacement) {
-  const [x, z] = gate.point, [dx, dz] = gate.direction
+  const [x, z] = gate.point,
+    [dx, dz] = gate.direction
   const [left, right] = across
-  const span = right - left, middle = (left + right) / 2
+  const span = right - left,
+    middle = (left + right) / 2
   const heading = Math.atan2(dz, dx)
   const geometry = new THREE.PlaneGeometry(span, height)
   const texture = bannerTexture(span)
   const material = new THREE.MeshBasicMaterial({
-    map: texture, transparent: true, depthTest: true, depthWrite: false, toneMapped: false,
+    map: texture,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    toneMapped: false,
   })
   const mesh = new THREE.Mesh(geometry, material)
   mesh.name = 'Finish banner'

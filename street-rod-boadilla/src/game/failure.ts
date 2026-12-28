@@ -9,19 +9,35 @@ export type Tier = 'mild' | 'serious' | 'extreme'
 export type FailureCause = 'limiter' | 'forced'
 
 // Bit positions. They are fixed for good.
-const ids = ['puff', 'limp', 'backfireBlast', 'smokeScreen', 'geyser', 'bonnetPop', 'seize', 'rodThrow',
-  'exhaustDrop', 'engineFire', 'hollywood', 'bonnetBlast', 'engineEject', 'fireTrails', 'broadside', 'tankBlast'] as const
-export type OutcomeId = typeof ids[number]
+const ids = [
+  'puff',
+  'limp',
+  'backfireBlast',
+  'smokeScreen',
+  'geyser',
+  'bonnetPop',
+  'seize',
+  'rodThrow',
+  'exhaustDrop',
+  'engineFire',
+  'hollywood',
+  'bonnetBlast',
+  'engineEject',
+  'fireTrails',
+  'broadside',
+  'tankBlast',
+] as const
+export type OutcomeId = (typeof ids)[number]
 
 export type Outcome = {
   id: OutcomeId
   index: number
   bit: number
   rare: boolean
-  addOn: boolean                                                 // never drawn as the primary
+  addOn: boolean // never drawn as the primary
   weights: readonly [mild: number, serious: number, extreme: number]
-  ends: 'now' | 'later' | 'never'                                // when the engine dies
-  excludes: number                                               // mask of outcomes it cannot join
+  ends: 'now' | 'later' | 'never' // when the engine dies
+  excludes: number // mask of outcomes it cannot join
 }
 
 // The top of the engine's working range, where the limiter cuts in.
@@ -74,14 +90,14 @@ export const catalogue: readonly Outcome[] = [
 ]
 
 // Outcomes that end the engine sooner or later. A drive gets only one such failure.
-export const endingMask = catalogue.reduce((mask, entry) => entry.ends === 'never' ? mask : mask | entry.bit, 0)
+export const endingMask = catalogue.reduce((mask, entry) => (entry.ends === 'never' ? mask : mask | entry.bit), 0)
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value))
 }
 
 export function nextRandom(state: { rng: number }) {
-  state.rng = (state.rng + 0x6D2B79F5) >>> 0
+  state.rng = (state.rng + 0x6d2b79f5) >>> 0
   return scramble(state.rng)
 }
 
@@ -93,13 +109,13 @@ export function failureMoment(mask: number, seed: number, id: OutcomeId) {
   // The fire needs time to creep back to the tank.
   if (id === 'tankBlast') return 1.2 + 1.3 * failureParam(seed, 15, 0)
   // The engine follows the bonnet out. The big explosion waits for both, and for the slide, which needs the road.
-  if (id === 'engineEject' && mask & bit.bonnetBlast) return .15
-  return id === 'hollywood' && mask & (bit.bonnetBlast | bit.engineEject | bit.broadside) ? .45 : 0
+  if (id === 'engineEject' && mask & bit.bonnetBlast) return 0.15
+  return id === 'hollywood' && mask & (bit.bonnetBlast | bit.engineEject | bit.broadside) ? 0.45 : 0
 }
 
 // How the car is thrown sideways: which way, and for how many seconds.
 export function broadsideThrow(seed: number) {
-  return { side: failureParam(seed, 14, 1) < .5 ? -1 : 1, seconds: 1.4 + .6 * failureParam(seed, 14, 0) }
+  return { side: failureParam(seed, 14, 1) < 0.5 ? -1 : 1, seconds: 1.4 + 0.6 * failureParam(seed, 14, 0) }
 }
 
 // The sideslip in radians that the broadside forces on the car now, or 0 when it is over.
@@ -108,7 +124,7 @@ export function broadsideSlip(state: { failures: number; failureSeed: number; fa
   const { side, seconds } = broadsideThrow(state.failureSeed)
   const x = state.failureAge / seconds
   const ease = (t: number) => clamp(t) ** 2 * (3 - 2 * clamp(t))
-  return side * 1.2 * ease(x / .25) * (1 - ease((x - .8) / .2)) * clamp((speed - 3) / 10)
+  return side * 1.2 * ease(x / 0.25) * (1 - ease((x - 0.8) / 0.2)) * clamp((speed - 3) / 10)
 }
 
 // Seconds that a dying engine keeps running after the failure. Infinity when nothing in the mask waits.
@@ -124,22 +140,22 @@ export function dyingFraction(state: { failures: number; failureSeed: number; fa
 
 export function failureSeverity(cause: FailureCause, shaftRpm: number, speed: number, model: CarModel = 'hatch') {
   const kmh = speed * 3.6
-  if (cause === 'limiter') return .1 + .1 * clamp(kmh / 200)
+  if (cause === 'limiter') return 0.1 + 0.1 * clamp(kmh / 200)
   const fast = clamp((kmh - 60) / 160)
   const { maxRpm, mechanicalRpm } = carPhysics[model]
   // Any gear that forces more than twice the maximum revs is extreme. Road speed only sets how much.
-  if (shaftRpm > 2 * maxRpm) return .7 + .15 * clamp((shaftRpm - 2 * maxRpm) / 9000) + .15 * fast
-  return Math.min(.69, .15 + .55 * clamp((shaftRpm - mechanicalRpm) / 12000) + .3 * fast)
+  if (shaftRpm > 2 * maxRpm) return 0.7 + 0.15 * clamp((shaftRpm - 2 * maxRpm) / 9000) + 0.15 * fast
+  return Math.min(0.69, 0.15 + 0.55 * clamp((shaftRpm - mechanicalRpm) / 12000) + 0.3 * fast)
 }
 
 export function failureTier(severity: number): Tier {
-  return severity < .35 ? 'mild' : severity < .7 ? 'serious' : 'extreme'
+  return severity < 0.35 ? 'mild' : severity < 0.7 ? 'serious' : 'extreme'
 }
 
 // How many rare outcomes an extreme failure shows on average. All six from 0.99.
 export function rareCount(severity: number) {
-  if (severity < .7) return 0
-  return severity >= .99 ? 6 : 1 + 5 * ((severity - .7) / .29) ** 1.5
+  if (severity < 0.7) return 0
+  return severity >= 0.99 ? 6 : 1 + 5 * ((severity - 0.7) / 0.29) ** 1.5
 }
 
 export function outcomesIn(mask: number) {
@@ -149,9 +165,14 @@ export function outcomesIn(mask: number) {
 // Weighted choice among the outcomes that can still join `mask`. Returns its bit, or 0 when none can.
 export function pickOutcome(state: { rng: number; cylinders: number }, mask: number, tier: Tier, allowAddOn: boolean, rare: boolean) {
   const column = tier === 'mild' ? 0 : tier === 'serious' ? 1 : 2
-  const entries = catalogue.filter(entry => entry.rare === rare && entry.weights[column] > 0
-    && !(mask & (entry.bit | entry.excludes)) && (allowAddOn || !entry.addOn)
-    && (entry.id !== 'limp' || state.cylinders > 2))
+  const entries = catalogue.filter(
+    entry =>
+      entry.rare === rare &&
+      entry.weights[column] > 0 &&
+      !(mask & (entry.bit | entry.excludes)) &&
+      (allowAddOn || !entry.addOn) &&
+      (entry.id !== 'limp' || state.cylinders > 2),
+  )
   if (!entries.length) return 0
   let left = nextRandom(state) * entries.reduce((sum, entry) => sum + entry.weights[column], 0)
   return (entries.find(entry => (left -= entry.weights[column]) < 0) ?? entries[entries.length - 1]).bit
@@ -160,20 +181,23 @@ export function pickOutcome(state: { rng: number; cylinders: number }, mask: num
 export function drawFailure(state: { rng: number; cylinders: number }, severity: number) {
   const tier = failureTier(severity)
   let mask = 0
-  const pick = (allowAddOn: boolean, rare: boolean) => { mask |= pickOutcome(state, mask, tier, allowAddOn, rare) }
+  const pick = (allowAddOn: boolean, rare: boolean) => {
+    mask |= pickOutcome(state, mask, tier, allowAddOn, rare)
+  }
   if (tier === 'extreme') {
-    const wanted = rareCount(severity), r = nextRandom(state)
+    const wanted = rareCount(severity),
+      r = nextRandom(state)
     const count = Math.floor(wanted) + (r < wanted % 1 ? 1 : 0)
     for (let i = 0; i < count; i++) pick(false, true)
     pick(mask !== 0, false)
-    if (nextRandom(state) < .5) pick(true, false)
+    if (nextRandom(state) < 0.5) pick(true, false)
   } else if (tier === 'serious') {
     pick(false, false)
-    if (nextRandom(state) < .6) pick(true, false)
-    if (nextRandom(state) < .2) pick(true, false)
+    if (nextRandom(state) < 0.6) pick(true, false)
+    if (nextRandom(state) < 0.2) pick(true, false)
   } else {
     pick(false, false)
-    if (nextRandom(state) < .25) pick(true, false)
+    if (nextRandom(state) < 0.25) pick(true, false)
   }
   return mask || bit.puff
 }

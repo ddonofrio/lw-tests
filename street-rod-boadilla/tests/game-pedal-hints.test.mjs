@@ -5,7 +5,12 @@ import { pedalHints } from '../src/game/pedal-hints.ts'
 test('show the radio and both pedals during pullout, dismiss on the first new key and rearm for the next race', () => {
   const keys = new EventTarget()
   const owner = new AbortController()
-  const root = { ownerDocument: { createElement: () => ({}) }, append(node) { this.hints = node } }
+  const root = {
+    ownerDocument: { createElement: () => ({}) },
+    append(node) {
+      this.hints = node
+    },
+  }
   const hints = pedalHints(root, keys, owner.signal)
   const { innerHTML } = root.hints
   assert.match(innerHTML, /Q Radio/)

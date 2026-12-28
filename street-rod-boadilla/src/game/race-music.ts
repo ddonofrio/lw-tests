@@ -1,11 +1,14 @@
-const magicalSoundShowerLevel = .18
+const magicalSoundShowerLevel = 0.18
 const badTimesStart = 20
 const badTimesBoost = 1.1
 // Source seconds and base gains. The cue falls one second before the opening fade ends.
 const badTimesEnvelope = [
-  [badTimesStart, .562], [21, .418], [122, .418], [126, .62],
+  [badTimesStart, 0.562],
+  [21, 0.418],
+  [122, 0.418],
+  [126, 0.62],
 ] as const
-const envelopeSmoothing = .12
+const envelopeSmoothing = 0.12
 const nextStation = [1, 2, 0] as const
 const previousStation = [2, 0, 1] as const
 const trackIds = ['magical-sound-shower', 'bad-times'] as const
@@ -17,7 +20,7 @@ function badTimesLevel(seconds: number) {
     const [end, endLevel] = badTimesEnvelope[i]
     if (seconds >= end) continue
     const [start, startLevel] = badTimesEnvelope[i - 1]
-    return startLevel + (endLevel - startLevel) * (seconds - start) / (end - start)
+    return startLevel + ((endLevel - startLevel) * (seconds - start)) / (end - start)
   }
   return badTimesEnvelope[badTimesEnvelope.length - 1][1]
 }
@@ -32,133 +35,153 @@ function readLastTrack(): Track | undefined {
   }
 }
 
-export function raceMusic(urls: readonly [string, string], signal: AbortSignal, random = Math.random) {
-  const stations = [...urls, undefined] as const
-  let lastTrack = readLastTrack()
-  let station: Track | 2 | undefined
-  let playingContext: AudioContext | undefined
-  let audio: HTMLAudioElement | undefined
-  let source: MediaElementAudioSourceNode | undefined
-  let gain: GainNode | undefined
-  let volume = 1
+export function raceMusic(...args: ConstructorParameters<typeof RaceMusicSession>) {
+  return new RaceMusicSession(...args).api()
+}
 
-  function remember(track: Track) {
-    lastTrack = track
-    try { window.localStorage.setItem(historyKey, trackIds[track]) } catch {}
+class RaceMusicSession {
+  signal
+  random
+  stations
+  lastTrack
+  station!: Track | 2 | undefined
+  playingContext!: AudioContext | undefined
+  audio!: HTMLAudioElement | undefined
+  source!: MediaElementAudioSourceNode | undefined
+  gain!: GainNode | undefined
+  volume = 1
+  constructor(urls: readonly [string, string], signal: AbortSignal, random = Math.random) {
+    this.signal = signal
+    this.random = random
+
+    this.stations = [...urls, undefined] as const
+    this.lastTrack = readLastTrack()
+
+    signal.addEventListener('abort', this.stop, { once: true })
   }
 
-  function prepare() {
-    const url = station === undefined ? undefined : stations[station]
+  remember = (track: Track) => {
+    this.lastTrack = track
+    try {
+      window.localStorage.setItem(historyKey, trackIds[track])
+    } catch {}
+  }
+
+  prepare = () => {
+    const url = this.station === undefined ? undefined : this.stations[this.station]
     if (!url) return
-    if (audio) return audio
+    if (this.audio) return this.audio
     try {
       const track = new Audio(url)
-      track.loop = station === 0
-      if (station === 1) {
+      track.loop = this.station === 0
+      if (this.station === 1) {
         track.currentTime = badTimesStart
         track.onended = () => {
           track.currentTime = badTimesStart
-          play(playingContext)
+          this.play(this.playingContext)
         }
         track.ontimeupdate = () => {
-          if (!track.paused) updateGain(true)
+          if (!track.paused) this.updateGain(true)
         }
       }
-      return audio = track
+      return (this.audio = track)
     } catch {
       return
     }
   }
 
-  function pauseTrack() {
-    setGain(0)
-    audio?.pause()
+  pauseTrack = () => {
+    this.setGain(0)
+    this.audio?.pause()
   }
 
-  function releaseTrack() {
-    pauseTrack()
-    source?.disconnect()
-    gain?.disconnect()
-    if (audio) {
-      audio.onended = null
-      audio.ontimeupdate = null
-      audio.removeAttribute('src')
-      audio.load()
+  releaseTrack = () => {
+    this.pauseTrack()
+    this.source?.disconnect()
+    this.gain?.disconnect()
+    if (this.audio) {
+      this.audio.onended = null
+      this.audio.ontimeupdate = null
+      this.audio.removeAttribute('src')
+      this.audio.load()
     }
-    audio = source = gain = undefined
+    this.audio = this.source = this.gain = undefined
   }
 
-  function setGain(level: number) {
-    if (!gain) return
-    gain.gain.cancelScheduledValues(0)
-    gain.gain.value = level
+  setGain = (level: number) => {
+    if (!this.gain) return
+    this.gain.gain.cancelScheduledValues(0)
+    this.gain.gain.value = level
   }
 
-  function updateGain(smooth = false) {
-    if (!gain || !audio) return
-    const level = (station === 1 ? badTimesLevel(audio.currentTime) * badTimesBoost : magicalSoundShowerLevel) * volume
-    if (smooth) gain.gain.setTargetAtTime(level, gain.context.currentTime, envelopeSmoothing)
-    else setGain(level)
+  updateGain = (smooth = false) => {
+    if (!this.gain || !this.audio) return
+    const level = (this.station === 1 ? badTimesLevel(this.audio.currentTime) * badTimesBoost : magicalSoundShowerLevel) * this.volume
+    if (smooth) this.gain.gain.setTargetAtTime(level, this.gain.context.currentTime, envelopeSmoothing)
+    else this.setGain(level)
   }
 
-  function stop() {
-    station = playingContext = undefined
-    releaseTrack()
+  stop = () => {
+    this.station = this.playingContext = undefined
+    this.releaseTrack()
   }
 
-  function play(context: AudioContext | undefined) {
-    if (!context || station === undefined || signal.aborted) return
-    playingContext = context
-    const track = prepare()
+  play = (context: AudioContext | undefined) => {
+    if (!context || this.station === undefined || this.signal.aborted) return
+    this.playingContext = context
+    const track = this.prepare()
     if (!track) return
-    if (!gain) {
+    if (!this.gain) {
       try {
         const output = context.createGain()
         const input = context.createMediaElementSource(track)
         input.connect(output)
         output.connect(context.destination)
-        source = input
-        gain = output
+        this.source = input
+        this.gain = output
       } catch {
         return
       }
     }
     if (track.paused) {
-      updateGain()
+      this.updateGain()
       void track.play().catch(() => {})
     }
   }
 
-  signal.addEventListener('abort', stop, { once: true })
-
-  return {
-    get station() { return station },
-    start() {
-      if (signal.aborted) return
-      stop()
-      let track: Track
-      if (lastTrack === undefined) track = random() < .5 ? 0 : 1
-      else track = lastTrack === 0 ? 1 : 0
-      station = track
-      remember(track)
-    },
-    cycle(direction: 1 | -1 = 1) {
-      if (station === undefined) return
-      releaseTrack()
-      station = direction === 1 ? nextStation[station] : previousStation[station]
-      if (station !== 2) remember(station)
-      play(playingContext)
-      return station
-    },
-    play,
-    setVolume(level: number) {
-      volume = Math.max(0, Math.min(1, level))
-      if (audio && !audio.paused) updateGain()
-    },
-    pause() {
-      playingContext = undefined
-      pauseTrack()
-    },
-    stop,
+  api() {
+    const owner = this
+    return {
+      get station() {
+        return owner.station
+      },
+      start() {
+        if (owner.signal.aborted) return
+        owner.stop()
+        let track: Track
+        if (owner.lastTrack === undefined) track = owner.random() < 0.5 ? 0 : 1
+        else track = owner.lastTrack === 0 ? 1 : 0
+        owner.station = track
+        owner.remember(track)
+      },
+      cycle(direction: 1 | -1 = 1) {
+        if (owner.station === undefined) return
+        owner.releaseTrack()
+        owner.station = direction === 1 ? nextStation[owner.station] : previousStation[owner.station]
+        if (owner.station !== 2) owner.remember(owner.station)
+        owner.play(owner.playingContext)
+        return owner.station
+      },
+      play: owner.play,
+      setVolume(level: number) {
+        owner.volume = Math.max(0, Math.min(1, level))
+        if (owner.audio && !owner.audio.paused) owner.updateGain()
+      },
+      pause() {
+        owner.playingContext = undefined
+        owner.pauseTrack()
+      },
+      stop: owner.stop,
+    }
   }
 }

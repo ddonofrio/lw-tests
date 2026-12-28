@@ -12,28 +12,37 @@ export function createDrivingGround(ground: Elevation, tiles: string[], bridge: 
   const lifts = new Float32Array((rows + 1) * (cols + 1))
   for (let i = 0; i <= rows; ++i) {
     for (let j = 0; j <= cols; ++j) {
-      const point = frame.point(i * span / rows - bridge.approach, (j / cols - .5) * (bridge.width - .02))
+      const point = frame.point((i * span) / rows - bridge.approach, (j / cols - 0.5) * (bridge.width - 0.02))
       const surface = ground(...point)
-      const lift = top ? top(...point) - surface : .075
-      if (lift > 0 && lift < .25) lifts[i * (cols + 1) + j] = lift
+      const lift = top ? top(...point) - surface : 0.075
+      if (lift > 0 && lift < 0.25) lifts[i * (cols + 1) + j] = lift
     }
   }
 
   const coverage = new Set(tiles)
   return (x, z) => {
-    if (x < mapBounds.min || z < mapBounds.min || x >= mapBounds.max || z >= mapBounds.max ||
-        !coverage.has(`${Math.floor(x / tileSize)}_${Math.floor(z / tileSize)}`)) return NaN
+    if (
+      x < mapBounds.min ||
+      z < mapBounds.min ||
+      x >= mapBounds.max ||
+      z >= mapBounds.max ||
+      !coverage.has(`${Math.floor(x / tileSize)}_${Math.floor(z / tileSize)}`)
+    )
+      return NaN
     const base = ground(x, z)
     if (!Number.isFinite(base) || base === -50) return NaN
     const { distance, offset } = frame.project(x, z)
     const along = distance + bridge.approach
     if (along <= 0 || along >= span || Math.abs(offset) >= half) return base
-    const row = along * rows / span, col = (offset + half) * cols / bridge.width
-    const i = Math.floor(row), j = Math.floor(col)
-    const t = row - i, u = col - j
-    const a = i * (cols + 1) + j, b = a + cols + 1
-    const lift = (1 - t) * (lifts[a] * (1 - u) + lifts[a + 1] * u)
-      + t * (lifts[b] * (1 - u) + lifts[b + 1] * u)
-    return base + lift * Math.min(1, along / 4, (span - along) / 4, (half - Math.abs(offset)) / .5)
+    const row = (along * rows) / span,
+      col = ((offset + half) * cols) / bridge.width
+    const i = Math.floor(row),
+      j = Math.floor(col)
+    const t = row - i,
+      u = col - j
+    const a = i * (cols + 1) + j,
+      b = a + cols + 1
+    const lift = (1 - t) * (lifts[a] * (1 - u) + lifts[a + 1] * u) + t * (lifts[b] * (1 - u) + lifts[b + 1] * u)
+    return base + lift * Math.min(1, along / 4, (span - along) / 4, (half - Math.abs(offset)) / 0.5)
   }
 }

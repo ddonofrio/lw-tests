@@ -25,15 +25,7 @@ function environment(initial) {
   let current = initial
   const entries = new Map([['https://game.example/other/map/deadbeef.bin', new Blob(['other'])]])
   const requests = []
-  const cache = {
-    async match(url) {
-      const body = entries.get(url)
-      return body && new Response(body)
-    },
-    async put(url, response) { entries.set(url, await response.blob()) },
-    async delete(input) { entries.delete(typeof input === 'string' ? input : input.url) },
-    async keys() { return [...entries.keys()].map(url => new Request(url)) },
-  }
+  const cache = mockCache(entries)
   const network = {
     async fetch(input, options) {
       const url = String(input)
@@ -48,8 +40,13 @@ function environment(initial) {
     },
   }
   return {
-    cache, entries, requests, network,
-    setFixture(next) { current = next },
+    cache,
+    entries,
+    requests,
+    network,
+    setFixture(next) {
+      current = next
+    },
     loader(overrides) {
       return createMapLoader(base, {
         fetch: (...args) => network.fetch(...args),
@@ -64,6 +61,25 @@ function environment(initial) {
   }
 }
 
+function mockCache(entries) {
+  const cache = {
+    async match(url) {
+      const body = entries.get(url)
+      return body && new Response(body)
+    },
+    async put(url, response) {
+      entries.set(url, await response.blob())
+    },
+    async delete(input) {
+      entries.delete(typeof input === 'string' ? input : input.url)
+    },
+    async keys() {
+      return [...entries.keys()].map(url => new Request(url))
+    },
+  }
+  return cache
+}
+
 test('a fresh loader makes no warm pack requests and downloads only a changed pack', async () => {
   const first = fixture(['1', '2'])
   const updated = fixture(['1', '3'])
@@ -73,7 +89,11 @@ test('a fresh loader makes no warm pack requests and downloads only a changed pa
   const signal = new AbortController().signal
   const progress = []
   await env.loader().load(signal, (done, total) => progress.push([done, total]))
-  assert.deepEqual(progress, [[0, 2], [1, 2], [2, 2]])
+  assert.deepEqual(progress, [
+    [0, 2],
+    [1, 2],
+    [2, 2],
+  ])
   assert.equal(env.requests.length, 2)
   env.requests.length = 0
   const warm = await env.loader().load(signal)
@@ -110,11 +130,21 @@ test('corrupt packs are replaced and local reads survive eviction until the load
 test('an invalid manifest fails before requesting any pack', async () => {
   const signal = new AbortController().signal
   for (const change of [
-    manifest => { manifest.packs[0].files[0].path = '../outside.json' },
-    manifest => { manifest.packs[1].files[0].path = manifest.packs[0].files[0].path },
-    manifest => { manifest.packs[0].files[0].bytes += 1 },
-    manifest => { manifest.totalBytes = Number.MAX_SAFE_INTEGER + 1 },
-    manifest => { manifest.version = '0'.repeat(64) },
+    manifest => {
+      manifest.packs[0].files[0].path = '../outside.json'
+    },
+    manifest => {
+      manifest.packs[1].files[0].path = manifest.packs[0].files[0].path
+    },
+    manifest => {
+      manifest.packs[0].files[0].bytes += 1
+    },
+    manifest => {
+      manifest.totalBytes = Number.MAX_SAFE_INTEGER + 1
+    },
+    manifest => {
+      manifest.version = '0'.repeat(64)
+    },
   ]) {
     const map = fixture(['11', '22'])
     change(map.manifest)
@@ -132,19 +162,28 @@ test('a failed attempt retains verified packs in memory for Retry after storage 
   const good = [...map.data.keys()][0]
   const warnings = []
   const loader = env.loader({
-    openCache: () => { throw new Error('Storage disabled') },
+    openCache: () => {
+      throw new Error('Storage disabled')
+    },
     warn: message => warnings.push(message),
   })
   const body = map.data.get(bad)
   map.data.delete(bad)
   let markVerified
-  const verified = new Promise(resolve => { markVerified = resolve })
+  const verified = new Promise(resolve => {
+    markVerified = resolve
+  })
   const originalFetch = env.network.fetch
   env.network.fetch = async (input, options) => {
     if (String(input) === bad) await verified
     return originalFetch(input, options)
   }
-  await assert.rejects(loader.load(signal, ready => { if (ready > 0) markVerified() }), /404/)
+  await assert.rejects(
+    loader.load(signal, ready => {
+      if (ready > 0) markVerified()
+    }),
+    /404/,
+  )
   assert.deepEqual(env.requests, [good, bad])
   map.data.set(bad, body)
   env.requests.length = 0
@@ -181,7 +220,9 @@ test('four workers share an abort and settle before another load can start', asy
   let active = 0
   let started = 0
   let allStarted
-  const workersReady = new Promise(resolve => { allStarted = resolve })
+  const workersReady = new Promise(resolve => {
+    allStarted = resolve
+  })
   const originalFetch = env.network.fetch
   env.network.fetch = async (input, options) => {
     if (String(input).endsWith('map-manifest.json')) return originalFetch(input, options)
@@ -219,7 +260,10 @@ test('transient pack failure retries without double-counting ready bytes', async
   }
   const progress = []
   await env.loader().load(new AbortController().signal, (ready, total) => progress.push([ready, total]))
-  assert.deepEqual(progress, [[0, 2], [2, 2]])
+  assert.deepEqual(progress, [
+    [0, 2],
+    [2, 2],
+  ])
   assert.deepEqual(options, ['reload', 'reload'])
 })
 
@@ -227,7 +271,10 @@ test('production packs reconstruct every indexed file, including gzipped self-co
   const { manifest, packs } = await buildMapPacks('public')
   const repeat = await buildMapPacks('public')
   assert.deepEqual(repeat.manifest, manifest)
-  assert.equal(manifest.packs.reduce((sum, pack) => sum + pack.bytes, 0), manifest.totalBytes)
+  assert.equal(
+    manifest.packs.reduce((sum, pack) => sum + pack.bytes, 0),
+    manifest.totalBytes,
+  )
   const paths = new Set()
   for (const pack of manifest.packs) {
     const body = packs.get(pack.sha256)
@@ -241,7 +288,10 @@ test('production packs reconstruct every indexed file, including gzipped self-co
       if (path.endsWith('.glb.gz')) {
         const glb = gunzipSync(slice)
         const header = JSON.parse(glb.toString('utf8', 20, 20 + glb.readUInt32LE(12)))
-        assert.ok([...header.buffers, ...(header.images ?? [])].every(item => !item.uri || item.uri.startsWith('data:')), path)
+        assert.ok(
+          [...header.buffers, ...(header.images ?? [])].every(item => !item.uri || item.uri.startsWith('data:')),
+          path,
+        )
       }
       start += bytes
     }

@@ -11,9 +11,12 @@ const bounds = figure => {
 }
 
 test('Pamela is one skinned mesh within the budget', () => {
-  const figure = buildFigure(pamela), flag = createGarment(jacket)
+  const figure = buildFigure(pamela),
+    flag = createGarment(jacket)
   let meshes = 0
-  figure.group.traverse(object => { if (object instanceof THREE.Mesh) meshes++ })
+  figure.group.traverse(object => {
+    if (object instanceof THREE.Mesh) meshes++
+  })
   assert.equal(meshes, 1)
   assert.ok(figure.triangles <= 17000, `${figure.triangles} triangles`)
   assert.ok(flag.triangles <= 400, `${flag.triangles} triangles in the jacket`)
@@ -28,7 +31,7 @@ test('Pamela is one skinned mesh within the budget', () => {
     assert.ok(Math.abs(sum - 1) < 1e-6)
   }
   const { min, max } = bounds(figure)
-  assert.ok(Math.abs(min.y) < .002)
+  assert.ok(Math.abs(min.y) < 0.002)
   assert.ok(max.y > 1.68 && max.y < 1.76, 'her hair stands a little above her height')
 })
 
@@ -42,7 +45,7 @@ test('one number or colour changes a character', () => {
     figure.setPose(poses.idle)
     return new THREE.Box3().setFromObject(figure.group, true).max.y
   }
-  assert.ok(Math.abs(height(buildFigure({ ...pamela, height: pamela.height * 1.1 })) / height(base) - 1.1) < .001)
+  assert.ok(Math.abs(height(buildFigure({ ...pamela, height: pamela.height * 1.1 })) / height(base) - 1.1) < 0.001)
   assert.throws(() => buildFigure({ ...pamela, palette: {} }), /colour/)
 })
 
@@ -51,14 +54,16 @@ test('every pose stands on the ground, and the jacket goes from her side to abov
   const hand = () => figure.bones.fingersL.getWorldPosition(new THREE.Vector3()).y
   for (const [name, pose] of Object.entries(poses)) {
     figure.setPose(pose)
-    const lowest = Math.min(...pamela.soles.map(({ joint, at }) => {
-      const from = pamela.joints[joint].at
-      return figure.bones[joint].localToWorld(new THREE.Vector3(at[0] - from[0], at[1] - from[1], at[2] - from[2])).y
-    }))
+    const lowest = Math.min(
+      ...pamela.soles.map(({ joint, at }) => {
+        const from = pamela.joints[joint].at
+        return figure.bones[joint].localToWorld(new THREE.Vector3(at[0] - from[0], at[1] - from[1], at[2] - from[2])).y
+      }),
+    )
     assert.ok(Math.abs(lowest) < 1e-4, name)
   }
   figure.setPose(poses.idle)
-  assert.ok(hand() < .93 * figure.scale)
+  assert.ok(hand() < 0.93 * figure.scale)
   figure.setPose(poses.raised)
   assert.ok(hand() > 1.85 * figure.scale)
 })
@@ -70,7 +75,8 @@ test('the jacket hangs from the hand and keeps its size', () => {
   const box = new THREE.Box3().setFromBufferAttribute(flag.mesh.geometry.attributes.position)
   assert.ok(box.max.y < 2.12 && box.min.y > 1.3 && box.min.y < 1.55, `${box.min.y} to ${box.max.y}`)
   // Near the ground it lies down instead of passing through.
-  for (let i = 0; i < 60; i++) flag.update(1 / 60, hand.setY(Math.max(.3, hand.y - .05)), new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0, [])
+  for (let i = 0; i < 60; i++)
+    flag.update(1 / 60, hand.setY(Math.max(0.3, hand.y - 0.05)), new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 0, [])
   box.setFromBufferAttribute(flag.mesh.geometry.attributes.position)
-  assert.ok(box.min.y >= .01)
+  assert.ok(box.min.y >= 0.01)
 })

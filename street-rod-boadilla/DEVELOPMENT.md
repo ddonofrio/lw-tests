@@ -11,9 +11,18 @@ Use the root `.tmp/` freely for temporary scripts, screenshots, downloads, logs 
 | Scope | Command |
 | --- | --- |
 | Focused documentation test | `node --test tests/docs.test.mjs` |
+| Apply Prettier to source, styles and HTML | `npm run format` |
+| Verify Prettier output | `npm run format:check` |
+| Check file and function length | `npm run lint` |
+| Run both checks | `npm run quality` |
 | Local tests | `npm test` |
 | Type checking | `npm run check` |
 | Type checking and production bundle | `npm run build` |
+| Type checking and production game | `npm run game:build` |
+
+Both `npm test` and `npm run check` start with the quality checks. Both production builds run `check`. The deployment workflow runs the tests and the game build before publishing.
+
+The [linter](tools/lint.mjs) uses Git to enumerate tracked and new source files, including tools and tests. Run the commands inside a checkout. Count all physical lines including comments and blanks. Each JavaScript, TypeScript, CSS or HTML file has at most 500 lines. Each function with a body, including a constructor, getter, method or arrow, has at most 50 lines from the start of its syntax node through its last character. Nested functions count independently. Cyclomatic complexity is unrestricted. Run the checks after formatting.
 
 Verify browser-facing changes using the normal entry point. Record the browser and relevant environment. Check the production preview when changing assets, paths or bundling.
 

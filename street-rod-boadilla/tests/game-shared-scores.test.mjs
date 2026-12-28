@@ -7,14 +7,20 @@ import { scoreService } from '../game/scores.mjs'
 import { sharedPlayer } from '../src/game/player.ts'
 import { raceScore } from '../src/game/score.ts'
 
-const track = 'track-2', credits = [18, 16, 8, 12, 14]
-const splits = [17.293, 33.010, 40.782, 52.533]
+const track = 'track-2',
+  credits = [18, 16, 8, 12, 14]
+const splits = [17.293, 33.01, 40.782, 52.533]
 const key = 'street-rod-boadilla:driver:v1'
 function browser() {
   const values = new Map()
   return {
-    values, get length() { return values.size }, key: i => [...values.keys()][i],
-    setItem: (key, value) => values.set(key, value), getItem: key => values.get(key) ?? null,
+    values,
+    get length() {
+      return values.size
+    },
+    key: i => [...values.keys()][i],
+    setItem: (key, value) => values.set(key, value),
+    getItem: key => values.get(key) ?? null,
     removeItem: key => values.delete(key),
   }
 }
@@ -23,34 +29,58 @@ function setup(t) {
   const folder = mkdtempSync('.tmp/scores-test-')
   const path = join(folder, 'scores.sqlite')
   let service = scoreService(path)
-  t.after(() => { service.close(); rmSync(folder, { recursive: true }) })
+  t.after(() => {
+    service.close()
+    rmSync(folder, { recursive: true })
+  })
   async function send(url, init) {
     const req = Object.assign(Readable.from([Buffer.from(init.body)]), {
-      method: init.method, url: new URL(url, 'https://game.test/').pathname,
+      method: init.method,
+      url: new URL(url, 'https://game.test/').pathname,
       headers: { 'content-type': new Headers(init.headers).get('content-type'), 'sec-fetch-site': 'same-origin', ...init.extraHeaders },
     })
     let result
-    await service.handle(req, {
-      statusCode: 200, setHeader() {},
-      end(body) { result = new Response(body, { status: this.statusCode }) },
-    }, () => assert.fail('API path missed'))
+    await service.handle(
+      req,
+      {
+        statusCode: 200,
+        setHeader() {},
+        end(body) {
+          result = new Response(body, { status: this.statusCode })
+        },
+      },
+      () => assert.fail('API path missed'),
+    )
     return result
   }
-  return { send, reopen() { service.close(); service = scoreService(path) } }
+  return {
+    send,
+    reopen() {
+      service.close()
+      service = scoreService(path)
+    },
+  }
 }
 
 const own = board => board.after.find(entry => entry.player)?.value
-const mark = (pages, title, name) => pages.flatMap(p => p.tables).find(t => t.title === title)?.board.after.find(e => e.nickname === name)?.value
+const mark = (pages, title, name) =>
+  pages
+    .flatMap(p => p.tables)
+    .find(t => t.title === title)
+    ?.board.after.find(e => e.nickname === name)?.value
 
 test('two browsers share ranked times, points and sectors across a database restart', async t => {
-  const api = setup(t), a = browser(), b = browser()
-  const first = sharedPlayer(a, api.send), second = sharedPlayer(b, api.send)
+  const api = setup(t),
+    a = browser(),
+    b = browser()
+  const first = sharedPlayer(a, api.send),
+    second = sharedPlayer(b, api.send)
   first.register('First', 'AA')
   second.register('Second', 'BB')
   await Promise.all([first.sync(track), second.sync(track)])
   const score = raceScore()
   score.shift('perfect')
-  const result = first.finish(track, score, 65.620, credits, splits, 30)
+  const result = first.finish(track, score, 65.62, credits, splits, 30)
   await first.sync(track)
   assert.deepEqual([...a.values.keys()], [key])
   api.reopen()
@@ -72,13 +102,14 @@ test('two browsers share ranked times, points and sectors across a database rest
   assert.equal(mark(updated, 'Best Time Ever', 'Second'), 64000)
   assert.equal(own(updated[0].tables[0].board), 65620)
   await reload.sync('track-1-v1-draft')
-  assert.equal(mark(reload.menu('track-1-v1-draft', [24,13,16,13,13]), 'Best Time Ever', 'Second'), undefined)
+  assert.equal(mark(reload.menu('track-1-v1-draft', [24, 13, 16, 13, 13]), 'Best Time Ever', 'Second'), undefined)
 })
 
 test('old marks migrate once after acknowledgement and assisted finishes never replace them', async t => {
-  const api = setup(t), a = browser()
+  const api = setup(t),
+    a = browser()
   let online = false
-  const first = sharedPlayer(a, (...args) => online ? api.send(...args) : Promise.reject(Error('offline')))
+  const first = sharedPlayer(a, (...args) => (online ? api.send(...args) : Promise.reject(Error('offline'))))
   const profile = first.register('First', 'AA')
   const legacy = key + ':' + profile.id + ':' + track
   a.setItem(legacy, JSON.stringify({ time: 65111, score: 1900 }))
@@ -97,7 +128,8 @@ test('old marks migrate once after acknowledgement and assisted finishes never r
 })
 
 test('a timed-out reply retries the same finish once and cannot overwrite a faster time', async t => {
-  const api = setup(t), store = browser()
+  const api = setup(t),
+    store = browser()
   let lost = true
   const p = sharedPlayer(store, async (...args) => {
     const response = await api.send(...args)
@@ -132,14 +164,28 @@ test('a timed-out reply retries the same finish once and cannot overwrite a fast
 test('the score endpoint rejects invalid tracks, late crossings and invalid identity tokens', async t => {
   const { send } = setup(t)
   const profile = { id: '1-2-3-4', nickname: 'Pilot', plate: 'X' }
-  const submit = (data, extraHeaders) => send('./api/scores', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ profile, track, ...data }), extraHeaders })
+  const submit = (data, extraHeaders) =>
+    send('./api/scores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ profile, track, ...data }),
+      extraHeaders,
+    })
   assert.equal((await submit({}, { 'sec-fetch-site': undefined, host: 'game.test', origin: 'https://other.test' })).status, 403)
   assert.equal((await submit({}, { 'sec-fetch-site': undefined, host: 'game.test:5174', origin: 'http://game.test:5174' })).status, 200)
   assert.equal((await submit({ track: 'unavailable' })).status, 400)
   assert.equal((await submit({ profile: { ...profile, id: 'bad' } })).status, 400)
-  const run = { id: '4-3-2-1', splits: [19000, 30000, 40000, 50000], time: 65111, score: 200,
-    clean: true, untouched: true, drift: false, streak: 0, finishKmh: 90 }
+  const run = {
+    id: '4-3-2-1',
+    splits: [19000, 30000, 40000, 50000],
+    time: 65111,
+    score: 200,
+    clean: true,
+    untouched: true,
+    drift: false,
+    streak: 0,
+    finishKmh: 90,
+  }
   assert.equal((await submit({ run })).status, 400)
   const snapshot = await (await submit({})).json()
   assert.equal(snapshot.own, undefined)

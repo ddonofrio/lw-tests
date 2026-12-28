@@ -32,69 +32,109 @@ export function prepareRace(track: Track, plan: RacePlan): Track {
 
 const tolerance = 1e-6
 
-export function raceControl(drive: Drive, budgets: readonly number[], { unlimited = false, warmup = false } = {}) {
-  if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
-  unlimited ||= warmup
-  const signal = drive.signalAt
-  const splits: number[] = []
-  let deadline = unlimited ? Infinity : signal + budgets[0]
-  let topSpeed = 0, distance = 0
-  let result: RaceResult | undefined
-  let recoveredCrashes = 0, rolling = false
+export function raceControl(...args: ConstructorParameters<typeof RaceControlSession>) {
+  return new RaceControlSession(...args).api()
+}
 
-  function wrecked() {
-    const { wreck, flight, harm, pilot } = drive
+class RaceControlSession {
+  drive
+  budgets
+  unlimited
+  warmup
+  signal
+  splits: number[] = []
+  deadline
+  topSpeed = 0
+  distance = 0
+  result!: RaceResult | undefined
+  recoveredCrashes = 0
+  rolling = false
+  constructor(drive: Drive, budgets: readonly number[], { unlimited = false, warmup = false } = {}) {
+    this.drive = drive
+    this.budgets = budgets
+    this.unlimited = unlimited
+    this.warmup = warmup
+
+    if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
+    this.unlimited ||= warmup
+    this.signal = drive.signalAt
+
+    this.deadline = this.unlimited ? Infinity : this.signal + budgets[0]
+  }
+
+  wrecked = () => {
+    const { wreck, flight, harm, pilot } = this.drive
     // The impact starts the camera and damage effects immediately. A rollover
     // is only conclusive when the chassis settles or hands back to the tyres.
     if (wreck.crashes === 0) return false
     if (!pilot.aboard || harm.dead || wreck.rest) return true
-    if (wreck.crashes === recoveredCrashes) return false
-    if (flight.flying && !flight.asleep && (rolling || tumbling(drive) || wreck.cause === 'rolled')) {
-      rolling = true
+    if (wreck.crashes === this.recoveredCrashes) return false
+    if (flight.flying && !flight.asleep && (this.rolling || tumbling(this.drive) || wreck.cause === 'rolled')) {
+      this.rolling = true
       return false
     }
-    if (!rolling || flight.flying || drive.pinned || harm.limbs.some(wheel => wheel.lost)) return true
-    recoveredCrashes = wreck.crashes
-    rolling = false
+    if (!this.rolling || flight.flying || this.drive.pinned || harm.limbs.some(wheel => wheel.lost)) return true
+    this.recoveredCrashes = wreck.crashes
+    this.rolling = false
     return false
   }
 
-  function end(outcome: RaceResult['outcome'], time: number) {
-    result = { outcome, elapsed: Math.max(0, time - signal), splits, topSpeed, distance }
+  end = (outcome: RaceResult['outcome'], time: number) => {
+    this.result = {
+      outcome,
+      elapsed: Math.max(0, time - this.signal),
+      splits: this.splits,
+      topSpeed: this.topSpeed,
+      distance: this.distance,
+    }
   }
 
-  return {
-    warmup,
-    unlimited,
-    get result() { return result },
-    // Read exactly once after a physics tick, before any track-limit correction.
-    observe(metres: number) {
-      if (result) return
-      distance += Math.abs(metres)
-      topSpeed = Math.max(topSpeed, Math.abs(drive.finishSpeed ?? drive.speed))
-      if (drive.falseStartAt !== undefined) return end('falseStart', drive.falseStartAt)
-      if (wrecked()) return end('wreck', drive.activeTime)
-      if (drive.engineFailed) return end('engine', drive.activeTime)
-      while (splits.length < drive.checkpointTimes.length) {
-        const crossing = drive.checkpointTimes[splits.length]
-        if (crossing > deadline + tolerance) return end('timeout', deadline)
-        splits.push(Math.max(0, crossing - signal))
-        if (!unlimited) deadline += budgets[splits.length]
-      }
-      if (drive.finishedAt !== undefined && drive.finishedAt <= deadline + tolerance) return end('finish', drive.finishedAt)
-      if (drive.activeTime >= deadline - tolerance) end('timeout', deadline)
-    },
-    frame(): RaceFrame {
-      const now = drive.activeTime
-      const left = signal - now
-      const elapsed = result?.elapsed ?? Math.max(0, -left)
-      return {
-        point: drive.point, heading: drive.heading, elapsed,
-        remaining: Math.max(0, deadline - signal - elapsed),
-        budget: Math.max(0, deadline - signal - (splits.at(-1) ?? 0)), checkpoint: splits.length, splits,
-        countdown: left > tolerance ? Math.ceil(left - tolerance) : elapsed < .85 ? 0 : undefined,
-      }
-    },
+  // Read exactly once after a physics tick, before any track-limit correction.
+  onObserve = (metres: number) => {
+    if (this.result) return
+    this.distance += Math.abs(metres)
+    this.topSpeed = Math.max(this.topSpeed, Math.abs(this.drive.finishSpeed ?? this.drive.speed))
+    if (this.drive.falseStartAt !== undefined) return this.end('falseStart', this.drive.falseStartAt)
+    if (this.wrecked()) return this.end('wreck', this.drive.activeTime)
+    if (this.drive.engineFailed) return this.end('engine', this.drive.activeTime)
+    while (this.splits.length < this.drive.checkpointTimes.length) {
+      const crossing = this.drive.checkpointTimes[this.splits.length]
+      if (crossing > this.deadline + tolerance) return this.end('timeout', this.deadline)
+      this.splits.push(Math.max(0, crossing - this.signal))
+      if (!this.unlimited) this.deadline += this.budgets[this.splits.length]
+    }
+    if (this.drive.finishedAt !== undefined && this.drive.finishedAt <= this.deadline + tolerance)
+      return this.end('finish', this.drive.finishedAt)
+    if (this.drive.activeTime >= this.deadline - tolerance) this.end('timeout', this.deadline)
+  }
+
+  onFrame = (): RaceFrame => {
+    const now = this.drive.activeTime
+    const left = this.signal - now
+    const elapsed = this.result?.elapsed ?? Math.max(0, -left)
+    return {
+      point: this.drive.point,
+      heading: this.drive.heading,
+      elapsed,
+      remaining: Math.max(0, this.deadline - this.signal - elapsed),
+      budget: Math.max(0, this.deadline - this.signal - (this.splits.at(-1) ?? 0)),
+      checkpoint: this.splits.length,
+      splits: this.splits,
+      countdown: left > tolerance ? Math.ceil(left - tolerance) : elapsed < 0.85 ? 0 : undefined,
+    }
+  }
+
+  api() {
+    const owner = this
+    return {
+      warmup: owner.warmup,
+      unlimited: owner.unlimited,
+      get result() {
+        return owner.result
+      },
+      observe: this.onObserve,
+      frame: this.onFrame,
+    }
   }
 }
 
@@ -104,7 +144,8 @@ const reportSeconds = 10
 export function afterRace(outcome: RaceResult['outcome']) {
   const playOut = outcome === 'wreck' || outcome === 'engine'
   let pistonPending = outcome === 'engine'
-  let age = 0, shownAt = playOut ? undefined : 0
+  let age = 0,
+    shownAt = playOut ? undefined : 0
   return {
     playOut,
     quiet: outcome === 'timeout' || outcome === 'falseStart',
@@ -117,11 +158,11 @@ export function afterRace(outcome: RaceResult['outcome']) {
     step(drive: Drive, seconds: number) {
       age += seconds
       if (outcome === 'finish') {
-        return drive.finishDrift || drive.flight.flying && !drive.flight.asleep ? 'report' : 'home'
+        return drive.finishDrift || (drive.flight.flying && !drive.flight.asleep) ? 'report' : 'home'
       }
       if (shownAt === undefined) {
         const pendingFailure = outcome === 'engine' && (drive.held || drive.failureAge < 3)
-        if (age < 3 || age < 12 && (pendingFailure || drive.wreck.live || drive.wreck.fuse > 0)) return 'watch'
+        if (age < 3 || (age < 12 && (pendingFailure || drive.wreck.live || drive.wreck.fuse > 0))) return 'watch'
         shownAt = age
       }
       return age - shownAt + tolerance < reportSeconds ? 'report' : 'reset'

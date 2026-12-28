@@ -65,7 +65,7 @@ function contains(ring: Point[], x: number, z: number) {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [ax, az] = ring[j]
     const [bx, bz] = ring[i]
-    if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) inside = !inside
+    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside
   }
   return inside
 }
@@ -73,9 +73,13 @@ function contains(ring: Point[], x: number, z: number) {
 export function corridorSurfaceAt(surfaces: CorridorSurfaces, x: number, z: number) {
   if (surfaces.islands.some(ring => contains(ring, x, z))) return 'island'
   if (surfaces.planters?.some(ring => contains(ring, x, z))) return 'verge'
-  if ([surfaces.paving, surfaces.stonePaving, surfaces.greenPaving].some(rings => rings?.some(ring => contains(ring, x, z)))) return 'paving'
-  if ([surfaces.asphalt, surfaces.blockPaving].some(rings => rings?.some(ring => contains(ring, x, z))) &&
-    !surfaces.asphaltHoles?.some(ring => contains(ring, x, z))) return 'asphalt'
+  if ([surfaces.paving, surfaces.stonePaving, surfaces.greenPaving].some(rings => rings?.some(ring => contains(ring, x, z))))
+    return 'paving'
+  if (
+    [surfaces.asphalt, surfaces.blockPaving].some(rings => rings?.some(ring => contains(ring, x, z))) &&
+    !surfaces.asphaltHoles?.some(ring => contains(ring, x, z))
+  )
+    return 'asphalt'
   if ([surfaces.shoulders, surfaces.gravel].some(rings => rings?.some(ring => contains(ring, x, z)))) return 'shoulder'
   if (surfaces.verge?.some(ring => contains(ring, x, z))) return 'verge'
 }
@@ -118,7 +122,8 @@ export function remainingKerbSpans([x, z]: Point, [endX, endZ]: Point, clearings
   const point = (t: number): Point => [x + t * dx, z + t * dz]
   const spans: [Point, Point][] = []
   for (let i = 1; i < ordered.length; i++) {
-    const a = ordered[i - 1], b = ordered[i]
+    const a = ordered[i - 1],
+      b = ordered[i]
     const [centerX, centerZ] = point((a + b) / 2)
     if (!clearings.some(ring => contains(ring, centerX, centerZ))) spans.push([point(a), point(b)])
   }
@@ -133,10 +138,27 @@ function surfaceBounds(points: Point[]) {
   return new THREE.Vector4(minX, minZ, width, height)
 }
 
-export function createCorridorSurfaceLayer(surfaces: CorridorSurfaces, bridge: BridgeSurvey | undefined, direction: Point, anisotropy: number, maxTextureSize: number) {
-  const points = [surfaces.asphalt, surfaces.paving, surfaces.islands, surfaces.paint, surfaces.verge ?? [], surfaces.planters ?? [],
-    surfaces.blockPaving ?? [], surfaces.stonePaving ?? [], surfaces.greenPaving ?? [], surfaces.gravel ?? [],
-    surfaces.shoulders ?? [], surfaces.dryVerge ?? []].flat(2)
+export function createCorridorSurfaceLayer(
+  surfaces: CorridorSurfaces,
+  bridge: BridgeSurvey | undefined,
+  direction: Point,
+  anisotropy: number,
+  maxTextureSize: number,
+) {
+  const points = [
+    surfaces.asphalt,
+    surfaces.paving,
+    surfaces.islands,
+    surfaces.paint,
+    surfaces.verge ?? [],
+    surfaces.planters ?? [],
+    surfaces.blockPaving ?? [],
+    surfaces.stonePaving ?? [],
+    surfaces.greenPaving ?? [],
+    surfaces.gravel ?? [],
+    surfaces.shoulders ?? [],
+    surfaces.dryVerge ?? [],
+  ].flat(2)
   const bounds = surfaceBounds([...points, ...(surfaces.treeZone ?? []).flat(), ...(surfaces.furnitureClear ?? []).flat()])
   const axis = new THREE.Vector2(...direction).normalize()
   const { x: dx, y: dz } = axis
@@ -151,6 +173,38 @@ export function createCorridorSurfaceLayer(surfaces: CorridorSurfaces, bridge: B
   const sz = canvas.height / height
   ctx.setTransform(sx * dx, -sz * dz, sx * dz, sz * dx, -sx * minU, -sz * minV)
 
+  const onDeck = drawSurface(surfaces, bridge, ctx)
+  drawLayers(surfaces, ctx)
+
+  const texture = new THREE.CanvasTexture(canvas)
+  texture.colorSpace = THREE.SRGBColorSpace
+  texture.flipY = false
+  texture.anisotropy = anisotropy
+  return { texture, bounds, atlas, axis, onDeck }
+}
+
+function drawLayers(surfaces: CorridorSurfaces, ctx: CanvasRenderingContext2D) {
+  for (const {
+    inner: [ax, az],
+    outer: [bx, bz],
+    width,
+  } of surfaces.transitions ?? []) {
+    const distance = Math.hypot(bx - ax, bz - az)
+    if (!distance) continue
+    const angle = Math.atan2(bz - az, bx - ax)
+    ctx.save()
+    ctx.translate(ax, az)
+    ctx.rotate(angle)
+    const taper = ctx.createLinearGradient(0, 0, distance, 0)
+    taper.addColorStop(0, 'transparent')
+    taper.addColorStop(1, '#000')
+    ctx.fillStyle = taper
+    ctx.fillRect(0, -width, distance + 2.7, width * 2)
+    ctx.restore()
+  }
+}
+
+function drawSurface(surfaces: CorridorSurfaces, bridge: BridgeSurvey | undefined, ctx: CanvasRenderingContext2D) {
   function draw(polygons: Point[][], color: string) {
     ctx.fillStyle = color
     for (const [first, ...points] of polygons) {
@@ -172,7 +226,7 @@ export function createCorridorSurfaceLayer(surfaces: CorridorSurfaces, bridge: B
   if (surfaces.dryVerge?.length) {
     ctx.save()
     ctx.filter = 'blur(9px)'
-    ctx.globalAlpha = .57
+    ctx.globalAlpha = 0.57
     draw(surfaces.dryVerge, '#b0a574')
     ctx.restore()
   }
@@ -187,31 +241,11 @@ export function createCorridorSurfaceLayer(surfaces: CorridorSurfaces, bridge: B
   const onDeck = (polygon: Point[]) => {
     if (!bridge || !frame) return false
     const { distance, offset } = frame.project(...polygon[0])
-    return Math.abs(offset) <= bridge.width / 2 + .4 &&
-      distance > -bridge.approach && distance < frame.length + bridge.approach
+    return Math.abs(offset) <= bridge.width / 2 + 0.4 && distance > -bridge.approach && distance < frame.length + bridge.approach
   }
   draw(surfaces.paint.filter(onDeck), '#eee9da')
   ctx.globalCompositeOperation = 'destination-out'
-  for (const { inner: [ax, az], outer: [bx, bz], width } of surfaces.transitions ?? []) {
-    const distance = Math.hypot(bx - ax, bz - az)
-    if (!distance) continue
-    const angle = Math.atan2(bz - az, bx - ax)
-    ctx.save()
-    ctx.translate(ax, az)
-    ctx.rotate(angle)
-    const taper = ctx.createLinearGradient(0, 0, distance, 0)
-    taper.addColorStop(0, 'transparent')
-    taper.addColorStop(1, '#000')
-    ctx.fillStyle = taper
-    ctx.fillRect(0, -width, distance + 2.7, width * 2)
-    ctx.restore()
-  }
-
-  const texture = new THREE.CanvasTexture(canvas)
-  texture.colorSpace = THREE.SRGBColorSpace
-  texture.flipY = false
-  texture.anisotropy = anisotropy
-  return { texture, bounds, atlas, axis, onDeck }
+  return onDeck
 }
 
 export type CorridorSurfaceLayer = ReturnType<typeof createCorridorSurfaceLayer>
@@ -220,28 +254,45 @@ export function surfaceOverlapsTile({ x: left, y: top, z: width, w: height }: TH
   return x + tileSize >= left && z + tileSize >= top && x <= left + width && z <= top + height
 }
 
-export function applyCorridorSurfaceLayers(material: THREE.Material, layers: CorridorSurfaceLayer[], cacheKey: string, replace = blendStreetSurface) {
+export function applyCorridorSurfaceLayers(
+  material: THREE.Material,
+  layers: CorridorSurfaceLayer[],
+  cacheKey: string,
+  replace = blendStreetSurface,
+) {
   if (!layers.length) return
   const compile = material.onBeforeCompile
   material.customProgramCacheKey = () => `${cacheKey} (${layers.length})`
   const uniforms: Record<string, THREE.IUniform> = {}
-  const declarations = layers.map(({ texture, atlas, axis }, i) => {
-    uniforms[`streetMap${i}`] = { value: texture }
-    uniforms[`streetBounds${i}`] = { value: atlas }
-    uniforms[`streetAxis${i}`] = { value: axis }
-    return `uniform sampler2D streetMap${i}; uniform vec4 streetBounds${i}; uniform vec2 streetAxis${i};`
-  }).join('\n')
-  const sampling = layers.map((_, i) => `
+  const declarations = layers
+    .map(({ texture, atlas, axis }, i) => {
+      uniforms[`streetMap${i}`] = { value: texture }
+      uniforms[`streetBounds${i}`] = { value: atlas }
+      uniforms[`streetAxis${i}`] = { value: axis }
+      return `uniform sampler2D streetMap${i}; uniform vec4 streetBounds${i}; uniform vec2 streetAxis${i};`
+    })
+    .join('\n')
+  const sampling = layers
+    .map(
+      (_, i) => `
     vec4 band${i} = sampleStreetSurface(streetMap${i}, streetBounds${i}, streetAxis${i});
     streetSurface = vec4(band${i}.rgb * band${i}.a, band${i}.a) + streetSurface * (1.0 - band${i}.a);
-  `).join('\n')
+  `,
+    )
+    .join('\n')
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer)
     Object.assign(shader.uniforms, uniforms)
     shader.vertexShader = `varying vec2 streetSurfacePoint;\n${shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nstreetSurfacePoint = position.xz;',
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nstreetSurfacePoint = position.xz;',
     )}`
-    shader.fragmentShader = `
+    shadeCorridor(replace, declarations, sampling, shader)
+  }
+}
+
+function shadeCorridor(replace: string, declarations: string, sampling: string, shader: THREE.WebGLProgramParametersWithUniforms) {
+  shader.fragmentShader = `
       varying vec2 streetSurfacePoint;
       ${declarations}
       vec4 sampleStreetSurface(sampler2D atlas, vec4 bounds, vec2 axis) {
@@ -252,15 +303,17 @@ export function applyCorridorSurfaceLayers(material: THREE.Material, layers: Cor
         if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) return vec4(0.0);
         return surface;
       }
-      ${shader.fragmentShader.replace('#include <map_fragment>', `
+      ${shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
         #include <map_fragment>
         vec4 streetSurface = vec4(0.0);
         ${sampling}
         streetSurface.rgb /= max(streetSurface.a, 0.0001);
         ${replace}
-      `)}
+      `,
+      )}
     `
-  }
 }
 
 const blendStreetSurface = `

@@ -6,8 +6,17 @@ import { createTrack } from '../src/track.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { createRouteLight } from '../src/game/route-light.ts'
 
-const track = createTrack({ version: 1, name: 'Bend', points: [[0, 0], [75, 0], [75, 180]], checkpoints: [] })
-const slope = (x, z) => 4 + .05 * x - .03 * z
+const track = createTrack({
+  version: 1,
+  name: 'Bend',
+  points: [
+    [0, 0],
+    [75, 0],
+    [75, 180],
+  ],
+  checkpoints: [],
+})
+const slope = (x, z) => 4 + 0.05 * x - 0.03 * z
 const visible = light => light.group.children.filter(mesh => mesh.visible)
 
 function range(mesh) {
@@ -18,24 +27,30 @@ function range(mesh) {
 
 test('the local guide wraps around a bend for 100 road metres and samples the actual ground once', () => {
   let samples = 0
-  const light = createRouteLight(track, (x, z) => { samples++; return slope(x, z) })
+  const light = createRouteLight(track, (x, z) => {
+    samples++
+    return slope(x, z)
+  })
   const scene = new Scene()
   scene.add(light.group)
   const before = samples
   assert.equal(visible(light).length, 0)
   light.update({ branch: 0, distance: 25 }, [25, 3])
   const [mesh] = visible(light)
-  const vertices = mesh.geometry.getAttribute('position'), uv = mesh.geometry.getAttribute('uv')
+  const vertices = mesh.geometry.getAttribute('position'),
+    uv = mesh.geometry.getAttribute('uv')
   assert.deepEqual(range(mesh), [25, 125])
   assert.equal(mesh.material.depthWrite, false)
   assert.equal(mesh.material.depthTest, true)
   let centres = 0
   for (let i = 0; i < vertices.count; i++) {
-    const x = vertices.getX(i), y = vertices.getY(i), z = vertices.getZ(i)
-    assert.ok(y > slope(x, z) && y - slope(x, z) < .07)
+    const x = vertices.getX(i),
+      y = vertices.getY(i),
+      z = vertices.getZ(i)
+    assert.ok(y > slope(x, z) && y - slope(x, z) < 0.07)
     if (uv.getX(i) === 0) {
       centres++
-      assert.deepEqual([x,z], track.sample(uv.getY(i)).point)
+      assert.deepEqual([x, z], track.sample(uv.getY(i)).point)
     }
   }
   assert.ok(centres >= 255)

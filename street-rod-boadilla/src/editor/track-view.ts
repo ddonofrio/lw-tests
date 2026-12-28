@@ -71,21 +71,41 @@ export function createTrackSelector(world: TrackScene, signal: AbortSignal) {
     }
   }
 
-  select.addEventListener('change', () => { void changeTrack() }, { signal })
-  void world.readJson<TrackCatalog>('tracks/index.json').then(catalog => {
-    if (signal.aborted) return
-    for (const { id, name } of catalog.tracks) select.add(new Option(name, id))
-    select.value = catalog.tracks.find(track => track.id === catalog.active)?.id ?? ''
-    element.hidden = false
-    return changeTrack()
-  }).catch(error => {
-    if (signal.aborted) return
-    console.warn('Could not load track catalog', error)
-    element.hidden = false
-    select.disabled = true
-    status.textContent = 'Tracks are unavailable.'
-    status.hidden = false
-  })
+  bindTrackSelection(world, signal, element, select, status, changeTrack)
 
   return element
+}
+
+function bindTrackSelection(
+  world: TrackScene,
+  signal: AbortSignal,
+  element: HTMLDivElement,
+  select: HTMLSelectElement,
+  status: HTMLParagraphElement,
+  changeTrack: () => Promise<void>,
+) {
+  select.addEventListener(
+    'change',
+    () => {
+      void changeTrack()
+    },
+    { signal },
+  )
+  void world
+    .readJson<TrackCatalog>('tracks/index.json')
+    .then(catalog => {
+      if (signal.aborted) return
+      for (const { id, name } of catalog.tracks) select.add(new Option(name, id))
+      select.value = catalog.tracks.find(track => track.id === catalog.active)?.id ?? ''
+      element.hidden = false
+      return changeTrack()
+    })
+    .catch(error => {
+      if (signal.aborted) return
+      console.warn('Could not load track catalog', error)
+      element.hidden = false
+      select.disabled = true
+      status.textContent = 'Tracks are unavailable.'
+      status.hidden = false
+    })
 }

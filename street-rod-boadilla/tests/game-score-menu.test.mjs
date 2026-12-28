@@ -6,7 +6,11 @@ class Element extends EventTarget {
   attributes = new Map()
   children = []
   dataset = {}
-  style = { setProperty(name, value) { this[name] = value } }
+  style = {
+    setProperty(name, value) {
+      this[name] = value
+    },
+  }
   hidden = false
   textContent = ''
 
@@ -15,14 +19,23 @@ class Element extends EventTarget {
     this.ownerDocument = document
     this.tag = tag
   }
-  setAttribute(name, value) { this.attributes.set(name, value) }
-  append(...children) { this.children.push(...children) }
-  replaceChildren(...children) { this.children = children }
+  setAttribute(name, value) {
+    this.attributes.set(name, value)
+  }
+  append(...children) {
+    this.children.push(...children)
+  }
+  replaceChildren(...children) {
+    this.children = children
+  }
 }
 
 function clock(reduced) {
-  let now = 0, serial = 0, onVisibility
-  const frames = new Map(), timers = new Map()
+  let now = 0,
+    serial = 0,
+    onVisibility
+  const frames = new Map(),
+    timers = new Map()
   const motion = Object.assign(new EventTarget(), { matches: reduced })
   const view = {
     performance: { now: () => now },
@@ -32,13 +45,18 @@ function clock(reduced) {
     setTimeout: (listener, delay) => (timers.set(++serial, { listener, due: now + delay }), serial),
     clearTimeout: id => timers.delete(id),
     MutationObserver: class {
-      constructor(listener) { onVisibility = listener }
+      constructor(listener) {
+        onVisibility = listener
+      }
       observe() {}
-      disconnect() { onVisibility = undefined }
+      disconnect() {
+        onVisibility = undefined
+      }
     },
   }
   return {
-    view, motion,
+    view,
+    motion,
     hide: () => onVisibility?.(),
     advance(milliseconds) {
       now += milliseconds
@@ -62,16 +80,23 @@ function mount(t, reduced = false) {
     defaultView: time.view,
     dialog: false,
     createElement: tag => new Element(document, tag),
-    querySelector: () => document.dialog ? {} : null,
+    querySelector: () => (document.dialog ? {} : null),
   })
   const previous = globalThis.document
   globalThis.document = document
-  t.after(() => { life.abort(); globalThis.document = previous })
+  t.after(() => {
+    life.abort()
+    globalThis.document = previous
+  })
   const modes = new Element(document, 'div')
   const showing = scoreMenu(modes, life.signal)
   const section = modes.children[0]
   return {
-    showing, section, modes, time, document,
+    showing,
+    section,
+    modes,
+    time,
+    document,
     key(key) {
       const event = Object.assign(new Event('keydown', { cancelable: true }), { key })
       document.dispatchEvent(event)
@@ -86,7 +111,12 @@ function find(node, name) {
 }
 
 function table(title, before, after, prior = 300, next = 450) {
-  const rivals = Array.from({ length: 10 }, (_, index) => ({ nickname: `Rival ${index}`, plate: `R-${index}`, value: 1000 - index * 35, player: false }))
+  const rivals = Array.from({ length: 10 }, (_, index) => ({
+    nickname: `Rival ${index}`,
+    plate: `R-${index}`,
+    value: 1000 - index * 35,
+    player: false,
+  }))
   const rank = (index, value) => {
     const row = { nickname: '<Player>', plate: 'B & R', value, player: true }
     return [...rivals.slice(0, index), row, ...rivals.slice(index)]
@@ -109,9 +139,15 @@ const position = table => find(driver(table), 'rank').textContent
 
 test('normal visits start at the first page and dots reach a centred single table', t => {
   const { showing, section, key } = mount(t)
-  showing(pages.slice(0, 1).concat(pages[3]).map(page => ({
-    ...page, tables: page.tables.map(table => ({ ...table, board: { before: table.board.after, after: table.board.after } })),
-  })))
+  showing(
+    pages
+      .slice(0, 1)
+      .concat(pages[3])
+      .map(page => ({
+        ...page,
+        tables: page.tables.map(table => ({ ...table, board: { before: table.board.after, after: table.board.after } })),
+      })),
+  )
   assert.equal(current(section), 1)
   assert.equal(find(tables(section)[0], 'board-title').textContent, 'Best Time Ever')
   assert.equal(tables(section).length, 2)
@@ -152,9 +188,12 @@ test('the automatic pass animates only improved boards and skips unimproved page
 
 test('standings rotate every ten seconds with wraparound and a fresh interval after choosing a dot', t => {
   const { showing, section, time, key } = mount(t)
-  showing(pages.map(page => ({
-    ...page, tables: page.tables.map(table => ({ ...table, board: { before: table.board.after, after: table.board.after } })),
-  })))
+  showing(
+    pages.map(page => ({
+      ...page,
+      tables: page.tables.map(table => ({ ...table, board: { before: table.board.after, after: table.board.after } })),
+    })),
+  )
   assert.equal(dots(section).length, 4)
   assert.ok(dots(section).every(dot => dot.tag === 'button' && dot.attributes.get('aria-label') && !dot.textContent))
   time.advance(9999)

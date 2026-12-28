@@ -5,18 +5,19 @@ import { bit, failureParam } from './failure.ts'
 
 // Bit positions. They are fixed for good.
 const ids = ['wisps', 'colouredSmoke', 'lastGasp', 'dribble', 'droppedParts', 'underSparks'] as const
-export type ExtraId = typeof ids[number]
+export type ExtraId = (typeof ids)[number]
 
 export type Extra = {
   id: ExtraId
   index: number
   bit: number
-  hidden: number     // outcomes that already show the same, or would hide it
+  hidden: number // outcomes that already show the same, or would hide it
 }
 
 export const extraBit = Object.fromEntries(ids.map((id, i) => [id, 1 << i])) as Record<ExtraId, number>
-export const extraSlot = 64   // slots of the failure seed, after those of the combos
-const chance = .4, most = 2
+export const extraSlot = 64 // slots of the failure seed, after those of the combos
+const chance = 0.4,
+  most = 2
 
 const hidden: Record<ExtraId, number> = {
   wisps: bit.geyser | bit.bonnetPop | bit.engineFire | bit.hollywood | bit.bonnetBlast | bit.engineEject,
@@ -37,7 +38,8 @@ export function extrasIn(mask: number) {
 // Up to two touches for a failure. Where the search starts depends on the seed, so none has an advantage.
 export function pickExtras(mask: number, seed: number) {
   const first = Math.floor(extras.length * failureParam(seed, extraSlot - 1, 0))
-  let picked = 0, left = most
+  let picked = 0,
+    left = most
   for (let i = 0; i < extras.length && left; i++) {
     const { index, bit: one, hidden } = extras[(first + i) % extras.length]
     if (mask & hidden || failureParam(seed, extraSlot + index, 0) >= chance) continue

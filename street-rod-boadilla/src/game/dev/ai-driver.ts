@@ -7,10 +7,15 @@ import type { TerrainMap } from '../surfaces.ts'
 
 const jump = 5 // metres that a lab move or a rejoin can cover in one tick
 
-export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, model: SectorModel,
-  ...variants: (SectorModel & { car: Drive['model'] })[]) {
+export function createAiDriver(
+  track: Pick<Track, 'legs'>,
+  terrain: TerrainMap,
+  model: SectorModel,
+  ...variants: (SectorModel & { car: Drive['model'] })[]
+) {
   const forCar = (car: Drive['model']) => variants.find(row => row.car === car) ?? model
-  let on = false, last: number | undefined
+  let on = false,
+    last: number | undefined
   let current: { drive: Drive; policy: ReturnType<typeof createSectorPolicy>; x: number; z: number } | undefined
 
   function noteFinish() {
@@ -19,7 +24,9 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
   }
 
   return {
-    ghostCar(car: Drive['model']) { return forCar(car) === model ? 'hatch' as const : car },
+    ghostCar(car: Drive['model']) {
+      return forCar(car) === model ? ('hatch' as const) : car
+    },
     enable(wanted: boolean) {
       noteFinish()
       current = undefined
@@ -32,7 +39,7 @@ export function createAiDriver(track: Pick<Track, 'legs'>, terrain: TerrainMap, 
     // Called once per physics tick. The policy owns its progress through each sector.
     frame(drive: Drive, input: DriveInput, gear?: Gear): [DriveInput, Gear?] {
       if (!on) return [input, gear]
-      if (drive.finishedAt !== undefined || drive.signalAt !== undefined && drive.activeTime < drive.signalAt - 1e-6) return [idleFrame]
+      if (drive.finishedAt !== undefined || (drive.signalAt !== undefined && drive.activeTime < drive.signalAt - 1e-6)) return [idleFrame]
       const [x, z] = drive.point
       if (current?.drive !== drive || Math.hypot(x - current.x, z - current.z) > jump) {
         noteFinish()

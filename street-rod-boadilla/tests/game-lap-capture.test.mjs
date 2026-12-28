@@ -32,7 +32,12 @@ test('only an armed calibration receives the manual finish and the exact four cr
 test('only an armed development server requests timing data', async () => {
   assert.equal(await calibrationArmed(async () => ({ status: 200 })), true)
   assert.equal(await calibrationArmed(async () => ({ status: 204 })), false)
-  assert.equal(await calibrationArmed(async () => { throw Error('Offline') }), false)
+  assert.equal(
+    await calibrationArmed(async () => {
+      throw Error('Offline')
+    }),
+    false,
+  )
 })
 
 test('the infinite clock needs an armed server and an explicit opt-in', async () => {
@@ -40,11 +45,18 @@ test('the infinite clock needs an armed server and an explicit opt-in', async ()
   assert.equal(await unlimitedCalibration(async () => ({ status: 200, headers })), true)
   assert.equal(await unlimitedCalibration(async () => ({ status: 200, headers: new Headers() })), false)
   assert.equal(await unlimitedCalibration(async () => ({ status: 204, headers })), false)
-  assert.equal(await unlimitedCalibration(async () => { throw Error('Offline') }), false)
+  assert.equal(
+    await unlimitedCalibration(async () => {
+      throw Error('Offline')
+    }),
+    false,
+  )
 })
 
 test('an unavailable dev server cannot interrupt the finish', async () => {
-  await captureLap(true, track, result, async () => { throw Error('Offline') })
+  await captureLap(true, track, result, async () => {
+    throw Error('Offline')
+  })
 })
 
 test('Track 2 checks and posts to its own local recording slot', async () => {

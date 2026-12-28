@@ -31,8 +31,11 @@ export function createGarage(plan: GaragePlan, ground: (x: number, z: number) =>
   // Effects keep a single reference. Only rebind it between runs, after clearing debris.
   const car = { ...selected.vehicle }
   return {
-    bays, car,
-    get selected() { return selected },
+    bays,
+    car,
+    get selected() {
+      return selected
+    },
     choose(bay: Bay) {
       selected = bay
       Object.assign(car, bay.vehicle)
@@ -58,13 +61,13 @@ export function garageView(bays: Bay[], focus: Bay | undefined, aspect: number) 
   const nose = new Vector3(0, 0, -1).applyQuaternion(bays[0].parked.quaternion).setY(0).normalize()
   const across = new Vector3(-nose.z, 0, nose.x)
   const side = focus ? new Vector3().subVectors(focus.parked.position, target).dot(across) : 0
-  if (focus) target.lerp(focus.parked.position, .21)
-  target.y += .78
-  const angle = Math.atan2(nose.z, nose.x) + .235 + Math.atan2(side, 24)
+  if (focus) target.lerp(focus.parked.position, 0.21)
+  target.y += 0.78
+  const angle = Math.atan2(nose.z, nose.x) + 0.235 + Math.atan2(side, 24)
   const centre = target.dot(across)
   const span = Math.max(...bays.map(bay => Math.abs(bay.parked.position.dot(across) - centre) + bay.parked.scale.x))
-  const radius = Math.max(focus ? 7.2 : 8, 2.35 + span * 1.94 / aspect)
-  const eye = target.clone().add(new Vector3(Math.cos(angle) * radius, (focus ? 1.1 : 1.52) + .06 * radius, Math.sin(angle) * radius))
+  const radius = Math.max(focus ? 7.2 : 8, 2.35 + (span * 1.94) / aspect)
+  const eye = target.clone().add(new Vector3(Math.cos(angle) * radius, (focus ? 1.1 : 1.52) + 0.06 * radius, Math.sin(angle) * radius))
   return { eye, target }
 }
 
@@ -72,16 +75,19 @@ export function garageView(bays: Bay[], focus: Bay | undefined, aspect: number) 
 // ground between spaces or the empty area above the bonnet as a click.
 function profile(length: number, roof: number, rear: number) {
   return [
-    new Box3(new Vector3(-.92, .08, -length), new Vector3(.92, .98, length)),
-    new Box3(new Vector3(-.81, .96, -.95), new Vector3(.81, roof, rear)),
+    new Box3(new Vector3(-0.92, 0.08, -length), new Vector3(0.92, 0.98, length)),
+    new Box3(new Vector3(-0.81, 0.96, -0.95), new Vector3(0.81, roof, rear)),
   ]
 }
 const profiles = { hatch: profile(2.13, 1.51, 1.48), torino: profile(2.22, 1.48, 1.48), mini: profile(1.93, 1.6, 1.69) }
 export function pickBay(bays: Bay[], camera: PerspectiveCamera, x: number, y: number) {
   const pointer = new Raycaster()
   pointer.setFromCamera(new Vector2(x, y), camera)
-  const inverse = new Matrix4(), ray = new Ray(), hit = new Vector3()
-  let closest = Infinity, picked: Bay | undefined
+  const inverse = new Matrix4(),
+    ray = new Ray(),
+    hit = new Vector3()
+  let closest = Infinity,
+    picked: Bay | undefined
   for (const bay of bays) {
     ray.copy(pointer.ray).applyMatrix4(inverse.copy(bay.parked.matrixWorld).invert())
     for (const shape of profiles[bay.model]) {

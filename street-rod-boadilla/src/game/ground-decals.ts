@@ -74,64 +74,97 @@ const fragmentShader = `
 const missing = -50
 
 // Marks and light on the ground. Each one is written once and the shader ages it.
-export function createGroundDecals(ground: (x: number, z: number) => number, capacity = 8) {
-  const geometry = new THREE.InstancedBufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
-  geometry.setIndex([0, 1, 2, 0, 2, 3])
-  const places = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
-  const shapes = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
-  const looks = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2)
-  geometry.setAttribute('a0', places)
-  geometry.setAttribute('a1', shapes)
-  geometry.setAttribute('a2', looks)
-  const uniforms = { time: { value: 0 } }
-  const material = new THREE.ShaderMaterial({
-    uniforms, vertexShader, fragmentShader, side: THREE.DoubleSide,
-    transparent: true, depthWrite: false, fog: false, premultipliedAlpha: true,
-    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-  })
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.name = 'Ground decals'
-  mesh.frustumCulled = false
-  mesh.renderOrder = 3
-  let next = 0, last = 0
+export function createGroundDecals(...args: ConstructorParameters<typeof GroundDecalsSession>) {
+  return new GroundDecalsSession(...args).api()
+}
 
-  function clear() {
-    next = last = 0
-    uniforms.time.value = 0
-    geometry.instanceCount = 0
-    mesh.visible = false
+class GroundDecalsSession {
+  ground
+  capacity
+  geometry
+  places
+  shapes
+  looks
+  uniforms
+  material
+  mesh
+  next = 0
+  last = 0
+  constructor(ground: (x: number, z: number) => number, capacity = 8) {
+    this.ground = ground
+    this.capacity = capacity
+
+    this.geometry = new THREE.InstancedBufferGeometry()
+    this.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
+    this.geometry.setIndex([0, 1, 2, 0, 2, 3])
+    this.places = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+    this.shapes = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+    this.looks = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 2), 2)
+    this.geometry.setAttribute('a0', this.places)
+    this.geometry.setAttribute('a1', this.shapes)
+    this.geometry.setAttribute('a2', this.looks)
+    this.uniforms = { time: { value: 0 } }
+    this.material = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader,
+      fragmentShader,
+      side: THREE.DoubleSide,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      premultipliedAlpha: true,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    })
+    this.mesh = new THREE.Mesh(this.geometry, this.material)
+    this.mesh.name = 'Ground decals'
+    this.mesh.frustumCulled = false
+    this.mesh.renderOrder = 3
+
+    this.clear()
   }
-  clear()
 
-  return {
-    mesh, clear,
-    stamp(kind: DecalKind, x: number, z: number, radius: number, life: number) {
-      const reach = Math.min(1, radius / 2)
-      const [here, east, south] = [ground(x, z), ground(x + reach, z), ground(x, z + reach)]
-      if (![here, east, south].every(height => Number.isFinite(height) && height !== missing)) return
-      const time = uniforms.time.value
-      places.setXYZW(next, x, here, z, time)
-      shapes.setXYZW(next, (east - here) / reach, (south - here) / reach, radius, life)
-      looks.setXY(next, kinds[kind], Math.random())
-      for (const attribute of [places, shapes, looks]) attribute.needsUpdate = true
-      next = (next + 1) % capacity
-      geometry.instanceCount = Math.min(capacity, Math.max(geometry.instanceCount, next || capacity))
-      last = Math.max(last, time + life)
-      mesh.visible = true
-    },
-    advance(seconds: number) {
-      if (!mesh.visible) return
-      uniforms.time.value += seconds
-      if (uniforms.time.value >= last) clear()
-    },
-    dispose() {
-      mesh.removeFromParent()
-      geometry.dispose()
-      material.dispose()
-    },
+  clear = () => {
+    this.next = this.last = 0
+    this.uniforms.time.value = 0
+    this.geometry.instanceCount = 0
+    this.mesh.visible = false
+  }
+
+  api() {
+    const owner = this
+    return {
+      mesh: owner.mesh,
+      clear: owner.clear,
+      stamp(kind: DecalKind, x: number, z: number, radius: number, life: number) {
+        const reach = Math.min(1, radius / 2)
+        const [here, east, south] = [owner.ground(x, z), owner.ground(x + reach, z), owner.ground(x, z + reach)]
+        if (![here, east, south].every(height => Number.isFinite(height) && height !== missing)) return
+        const time = owner.uniforms.time.value
+        owner.places.setXYZW(owner.next, x, here, z, time)
+        owner.shapes.setXYZW(owner.next, (east - here) / reach, (south - here) / reach, radius, life)
+        owner.looks.setXY(owner.next, kinds[kind], Math.random())
+        for (const attribute of [owner.places, owner.shapes, owner.looks]) attribute.needsUpdate = true
+        owner.next = (owner.next + 1) % owner.capacity
+        owner.geometry.instanceCount = Math.min(owner.capacity, Math.max(owner.geometry.instanceCount, owner.next || owner.capacity))
+        owner.last = Math.max(owner.last, time + life)
+        owner.mesh.visible = true
+      },
+      advance(seconds: number) {
+        if (!owner.mesh.visible) return
+        owner.uniforms.time.value += seconds
+        if (owner.uniforms.time.value >= owner.last) owner.clear()
+      },
+      dispose() {
+        owner.mesh.removeFromParent()
+        owner.geometry.dispose()
+        owner.material.dispose()
+      },
+    }
   }
 }
 

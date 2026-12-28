@@ -19,7 +19,7 @@ function rolling(ground) {
 
 test('tyre scrub builds into a stronger squeal with speed and slip, and stops at rest', () => {
   const hard = tyreLevels(1, 24)
-  for (const light of [tyreLevels(.25, 24), tyreLevels(1, 6)]) {
+  for (const light of [tyreLevels(0.25, 24), tyreLevels(1, 6)]) {
     assert.ok(hard.scrub > light.scrub && light.scrub > 0)
     assert.ok(hard.squeal / hard.scrub > light.squeal / light.scrub)
   }
@@ -31,22 +31,28 @@ test('tyre scrub builds into a stronger squeal with speed and slip, and stops at
 test('only slipping contacts contribute to skid, including lateral slip without wheel lock', () => {
   const car = rolling()
   stepDrive(course, car, coast, tickSeconds)
-  assert.deepEqual(car.wheels.map(w => w.skid), [0, 0, 0, 0])
+  assert.deepEqual(
+    car.wheels.map(w => w.skid),
+    [0, 0, 0, 0],
+  )
   for (let i = 0; i < 30; i++) stepDrive(course, car, slide, tickSeconds)
-  assert.deepEqual(car.wheels.map(w => w.skid), [0, 0, 1, 1])
+  assert.deepEqual(
+    car.wheels.map(w => w.skid),
+    [0, 0, 1, 1],
+  )
   car.ground = () => NaN
   stepDrive(course, car, slide, tickSeconds)
   assert.equal(car.skid, 0)
   const sideways = rolling()
-  sideways.sideslip = .3
+  sideways.sideslip = 0.3
   stepDrive(course, sideways, coast, tickSeconds)
-  assert.ok(sideways.wheels.every(w => w.slip === 0 && w.skid > .8))
+  assert.ok(sideways.wheels.every(w => w.slip === 0 && w.skid > 0.8))
   assert.equal(sideways.skid, Math.max(...sideways.wheels.map(w => w.skid)))
 })
 
 test('rubber tracks follow only the locked rears and conform to the driving surface', () => {
   const marks = createSkidMarks()
-  const ground = (x, z) => 12 + .03 * x + .08 * z
+  const ground = (x, z) => 12 + 0.03 * x + 0.08 * z
   const car = rolling(ground)
   function run(input) {
     for (let i = 0; i < 30; i++) {
@@ -59,15 +65,16 @@ test('rubber tracks follow only the locked rears and conform to the driving surf
   assert.equal(geometry.drawRange.count, 0)
   run(slide)
   const position = geometry.attributes.position
-  const vertices = geometry.drawRange.count / 6 * 4
+  const vertices = (geometry.drawRange.count / 6) * 4
   assert.ok(vertices > 80)
   for (let i = 0; i < vertices; i++) {
-    const x = position.getX(i), z = position.getZ(i)
-    assert.ok(Math.abs(Math.abs(z) - .754) < .13)
+    const x = position.getX(i),
+      z = position.getZ(i)
+    assert.ok(Math.abs(Math.abs(z) - 0.754) < 0.13)
     const clearance = position.getY(i) - ground(x, z)
-    assert.ok(clearance > 0 && clearance < .025)
+    assert.ok(clearance > 0 && clearance < 0.025)
   }
-  assert.ok(Math.abs(position.getX(vertices - 1) - (car.point[0] - 1.22)) < .001)
+  assert.ok(Math.abs(position.getX(vertices - 1) - (car.point[0] - 1.22)) < 0.001)
   assert.ok(position.getZ(vertices - 1) * position.getZ(vertices - 5) < 0)
   marks.dispose()
 })
@@ -76,7 +83,7 @@ test('a seized engine draws rubber from the front wheels only while the clutch i
   const marks = createSkidMarks()
   const car = rolling()
   car.gear = 3
-  blowEngine(car, bit.seize, .5)
+  blowEngine(car, bit.seize, 0.5)
   function run(input) {
     for (let i = 0; i < 30; i++) {
       stepDrive(course, car, input, tickSeconds)
@@ -88,9 +95,9 @@ test('a seized engine draws rubber from the front wheels only while the clutch i
   assert.equal(geometry.drawRange.count, 0)
   run(coast)
   const { position } = geometry.attributes
-  const vertices = geometry.drawRange.count / 6 * 4
+  const vertices = (geometry.drawRange.count / 6) * 4
   assert.ok(vertices > 20)
-  assert.ok(Math.abs(position.getX(vertices - 1) - (car.point[0] + 1.22)) < .001)
+  assert.ok(Math.abs(position.getX(vertices - 1) - (car.point[0] + 1.22)) < 0.001)
   assert.ok(position.getZ(vertices - 1) * position.getZ(vertices - 5) < 0)
   marks.dispose()
 })
@@ -102,15 +109,21 @@ test('marks break across missing contacts, expire, reuse bounded geometry and re
   const wheel = car.wheels[0]
   wheel.skid = 1
   function move() {
-    car.point[0] += .3
+    car.point[0] += 0.3
     car.activeTime += tickSeconds
     marks.update(car)
     return geometry.drawRange.count
   }
   assert.equal(move(), 0)
   assert.equal(move(), 6)
-  for (const [object, key, value] of [[car, 'airborne', true], [wheel, 'contact', false], [wheel, 'load', 0],
-    [wheel, 'recovering', true], [wheel, 'skid', 0], [car, 'ground', () => NaN]]) {
+  for (const [object, key, value] of [
+    [car, 'airborne', true],
+    [wheel, 'contact', false],
+    [wheel, 'load', 0],
+    [wheel, 'recovering', true],
+    [wheel, 'skid', 0],
+    [car, 'ground', () => NaN],
+  ]) {
     const previous = object[key]
     const before = geometry.drawRange.count
     object[key] = value
@@ -140,12 +153,16 @@ test('marks break across missing contacts, expire, reuse bounded geometry and re
 test('folded front wheels leave rubber on both sides', () => {
   const marks = createSkidMarks()
   const car = rolling()
-  blowEngine(car, bit.bonnetBlast, .8)
+  blowEngine(car, bit.bonnetBlast, 0.8)
   for (let i = 0; i < 90; i++) {
     stepDrive(course, car, coast, tickSeconds)
     marks.update(car)
   }
-  const { drawRange, index, attributes: { position } } = marks.mesh.geometry
+  const {
+    drawRange,
+    index,
+    attributes: { position },
+  } = marks.mesh.geometry
   const sides = new Set(Array.from({ length: drawRange.count }, (_, i) => Math.sign(position.getZ(index ? index.getX(i) : i))))
   assert.ok(sides.has(1) && sides.has(-1))
 })

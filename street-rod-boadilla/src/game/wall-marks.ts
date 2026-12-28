@@ -18,7 +18,13 @@ const noise = `
 
 // A mark takes the light, the shadows and the fog of the wall it lies on.
 function marked(name: string, attributes: string, pass: string, fragment: string) {
-  const material = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 })
+  const material = new THREE.MeshLambertMaterial({
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -8,
+  })
   material.customProgramCacheKey = () => name
   material.onBeforeCompile = shader => {
     shader.vertexShader = `${attributes}\n${shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n${pass}`)}`
@@ -27,27 +33,167 @@ function marked(name: string, attributes: string, pass: string, fragment: string
   return material
 }
 
-const longest = .5                        // metres of a piece of a stroke
-const lift = .006                         // metres that a mark stands off the wall
+const longest = 0.5 // metres of a piece of a stroke
+const lift = 0.006 // metres that a mark stands off the wall
 
 // The lines that a car leaves on the walls that it rubs along: its paint in the middle, and gouged plaster around it.
 // One mesh holds them all. A full one overwrites its oldest piece.
-function createStrokes(capacity: number) {
-  const geometry = new THREE.BufferGeometry()
-  const add = (name: string, size: number) => {
-    const attribute = new THREE.BufferAttribute(new Float32Array(capacity * 4 * size), size).setUsage(THREE.DynamicDrawUsage)
-    geometry.setAttribute(name, attribute)
-    return attribute
+function createStrokes(...args: ConstructorParameters<typeof StrokesSession>) {
+  return new StrokesSession(...args).api()
+}
+
+class StrokesSession {
+  capacity
+  geometry
+  position
+  normal
+  rub
+  plaster
+  material!: THREE.MeshLambertMaterial
+  mesh
+  used = 0
+  slot = -1
+  tint
+  now
+  constructor(capacity: number) {
+    this.capacity = capacity
+
+    this.geometry = new THREE.BufferGeometry()
+    const add = (name: string, size: number) => {
+      const attribute = new THREE.BufferAttribute(new Float32Array(capacity * 4 * size), size).setUsage(THREE.DynamicDrawUsage)
+      this.geometry.setAttribute(name, attribute)
+      return attribute
+    }
+    this.position = add('position', 3)
+    this.normal = add('normal', 3)
+    this.rub = add('rub', 4)
+    this.plaster = add('plaster', 3)
+    const index = new Uint32Array(capacity * 6)
+    for (let i = 0; i < capacity; i++)
+      index.set(
+        [0, 1, 2, 2, 1, 3].map(k => 4 * i + k),
+        6 * i,
+      )
+    this.geometry.setIndex(new THREE.BufferAttribute(index, 1))
+    this.buildMaterial()
+    this.mesh = new THREE.Mesh(this.geometry, this.material)
+    this.mesh.name = 'Wall strokes'
+    this.mesh.frustumCulled = false
+    this.mesh.receiveShadow = true
+    this.mesh.renderOrder = 1
+
+    this.tint = new THREE.Color()
+
+    // The stroke being drawn: where its current piece starts and how long it is by now.
+    this.now = { along: 0, seed: 0, x: 0, y: 0, z: 0, depth: 0, start: 0 }
   }
-  const position = add('position', 3), normal = add('normal', 3), rub = add('rub', 4), plaster = add('plaster', 3)
-  const index = new Uint32Array(capacity * 6)
-  for (let i = 0; i < capacity; i++) index.set([0, 1, 2, 2, 1, 3].map(k => 4 * i + k), 6 * i)
-  geometry.setIndex(new THREE.BufferAttribute(index, 1))
-  const material = marked('wall strokes', `
+
+  corner = (
+    vertex: number,
+    x: number,
+    y: number,
+    z: number,
+    along: number,
+    high: number,
+    depth: number,
+    { outX, outZ }: Spot,
+    seed: number,
+  ) => {
+    this.position.setXYZ(vertex, x + lift * outX, y, z + lift * outZ)
+    this.normal.setXYZ(vertex, outX, 0, outZ)
+    this.rub.setXYZW(vertex, along, high, depth, seed)
+    this.plaster.setXYZ(vertex, this.tint.r, this.tint.g, this.tint.b)
+  }
+
+  touch = (from: number) => {
+    for (const attribute of [this.position, this.normal, this.rub, this.plaster]) {
+      attribute.addUpdateRange(from * attribute.itemSize, 4 * attribute.itemSize)
+      attribute.needsUpdate = true
+    }
+  }
+
+  // Begin a stroke at a spot on the wall.
+  onBegin = (spot: Spot, depth: number, seed: number) => {
+    Object.assign(this.now, { along: 0, start: 0, seed: seed % 97, x: spot.x, y: spot.y, z: spot.z, depth })
+    this.slot = -1
+  }
+
+  // Draw it on to the next spot. `tall` is its height.
+  onExtend = (spot: Spot, depth: number, tall: number) => {
+    const long = Math.hypot(spot.x - this.now.x, spot.z - this.now.z)
+    if (long < 0.02) return
+    if (this.slot < 0) {
+      this.slot = this.used++ % this.capacity
+      this.geometry.setDrawRange(0, 6 * Math.min(this.used, this.capacity))
+      this.mesh.visible = true
+    }
+    this.tint.set(spot.color)
+    const v = 4 * this.slot,
+      low = -tall / 2,
+      high = tall / 2,
+      end = this.now.start + long
+    // A quad seen from outside whichever way the car goes.
+    const flip = (spot.x - this.now.x) * spot.outZ - (spot.z - this.now.z) * spot.outX < 0 ? 1 : 0
+    const at = (which: number, top: number, far: boolean) =>
+      far
+        ? this.corner(v + which, spot.x, spot.y + top, spot.z, end, top > 0 ? 1 : 0, long < longest ? 0 : depth, spot, this.now.seed)
+        : this.corner(
+            v + which,
+            this.now.x,
+            this.now.y + top,
+            this.now.z,
+            this.now.start,
+            top > 0 ? 1 : 0,
+            this.now.depth,
+            spot,
+            this.now.seed,
+          )
+    at(0, flip ? high : low, false)
+    at(1, flip ? high : low, true)
+    at(2, flip ? low : high, false)
+    at(3, flip ? low : high, true)
+    this.touch(v)
+    if (long < longest) return
+    Object.assign(this.now, { x: spot.x, y: spot.y, z: spot.z, start: end, depth })
+    this.slot = -1
+  }
+
+  onClear = () => {
+    this.used = 0
+    this.slot = -1
+    this.geometry.setDrawRange(0, 0)
+    this.mesh.visible = false
+  }
+
+  onDispose = () => {
+    this.geometry.dispose()
+    this.material.dispose()
+  }
+
+  api() {
+    const owner = this
+    return {
+      mesh: owner.mesh,
+      begin: this.onBegin,
+      extend: this.onExtend,
+      clear: this.onClear,
+      get count() {
+        return Math.min(owner.used, owner.capacity)
+      },
+      dispose: this.onDispose,
+    }
+  }
+
+  buildMaterial() {
+    this.material = marked(
+      'wall strokes',
+      `
     attribute vec4 rub;
     attribute vec3 plaster;
     varying vec4 vRub;
-    varying vec3 vPlaster;`, 'vRub = rub; vPlaster = plaster;', `
+    varying vec3 vPlaster;`,
+      'vRub = rub; vPlaster = plaster;',
+      `
     // Metres along the stroke and height, how deep it goes, and a seed.
     float along = vRub.x, high = vRub.y, depth = vRub.z;
     float row = high * 10.0;
@@ -65,74 +211,8 @@ function createStrokes(capacity: number) {
     vec3 dug = mix(vPlaster * 1.15 + 0.04, vPlaster * 0.55, smoothstep(0.45, 0.65, fine));
     vec3 color = mix(dug, vec3(0.012, 0.2, 0.26) * (0.7 + 0.6 * fine), paint);
     color = mix(color, vec3(0.3, 0.095, 0.05) * (0.7 + 0.5 * fine), bare);
-    diffuseColor = vec4(color, cover * min(1.0, 0.5 + depth));`)
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.name = 'Wall strokes'
-  mesh.frustumCulled = false
-  mesh.receiveShadow = true
-  mesh.renderOrder = 1
-  let used = 0, slot = -1
-  const tint = new THREE.Color()
-
-  function corner(vertex: number, x: number, y: number, z: number, along: number, high: number, depth: number, { outX, outZ }: Spot, seed: number) {
-    position.setXYZ(vertex, x + lift * outX, y, z + lift * outZ)
-    normal.setXYZ(vertex, outX, 0, outZ)
-    rub.setXYZW(vertex, along, high, depth, seed)
-    plaster.setXYZ(vertex, tint.r, tint.g, tint.b)
-  }
-  function touch(from: number) {
-    for (const attribute of [position, normal, rub, plaster]) {
-      attribute.addUpdateRange(from * attribute.itemSize, 4 * attribute.itemSize)
-      attribute.needsUpdate = true
-    }
-  }
-
-  // The stroke being drawn: where its current piece starts and how long it is by now.
-  const now = { along: 0, seed: 0, x: 0, y: 0, z: 0, depth: 0, start: 0 }
-
-  return {
-    mesh,
-    // Begin a stroke at a spot on the wall.
-    begin(spot: Spot, depth: number, seed: number) {
-      Object.assign(now, { along: 0, start: 0, seed: seed % 97, x: spot.x, y: spot.y, z: spot.z, depth })
-      slot = -1
-    },
-    // Draw it on to the next spot. `tall` is its height.
-    extend(spot: Spot, depth: number, tall: number) {
-      const long = Math.hypot(spot.x - now.x, spot.z - now.z)
-      if (long < .02) return
-      if (slot < 0) {
-        slot = used++ % capacity
-        geometry.setDrawRange(0, 6 * Math.min(used, capacity))
-        mesh.visible = true
-      }
-      tint.set(spot.color)
-      const v = 4 * slot, low = -tall / 2, high = tall / 2, end = now.start + long
-      // A quad seen from outside whichever way the car goes.
-      const flip = (spot.x - now.x) * spot.outZ - (spot.z - now.z) * spot.outX < 0 ? 1 : 0
-      const at = (which: number, top: number, far: boolean) => far
-        ? corner(v + which, spot.x, spot.y + top, spot.z, end, top > 0 ? 1 : 0, long < longest ? 0 : depth, spot, now.seed)
-        : corner(v + which, now.x, now.y + top, now.z, now.start, top > 0 ? 1 : 0, now.depth, spot, now.seed)
-      at(0, flip ? high : low, false)
-      at(1, flip ? high : low, true)
-      at(2, flip ? low : high, false)
-      at(3, flip ? low : high, true)
-      touch(v)
-      if (long < longest) return
-      Object.assign(now, { x: spot.x, y: spot.y, z: spot.z, start: end, depth })
-      slot = -1
-    },
-    clear() {
-      used = 0
-      slot = -1
-      geometry.setDrawRange(0, 0)
-      mesh.visible = false
-    },
-    get count() { return Math.min(used, capacity) },
-    dispose() {
-      geometry.dispose()
-      material.dispose()
-    },
+    diffuseColor = vec4(color, cover * min(1.0, 0.5 + depth));`,
+    )
   }
 }
 
@@ -141,16 +221,218 @@ export type Harm = 'scuff' | 'chip' | 'crack' | 'breach'
 const harms: readonly Harm[] = ['scuff', 'chip', 'crack', 'breach']
 
 // One quad for each blow. Its shader breaks plaster along a ragged edge, and brick along the bricks.
-function createPatches(capacity: number) {
-  const geometry = new THREE.PlaneGeometry(2, 2), patch = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4), plaster = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
-  geometry.setAttribute('harm', patch)
-  geometry.setAttribute('plaster', plaster)
-  const material = marked('wall patches', `
+function createPatches(...args: ConstructorParameters<typeof PatchesSession>) {
+  return new PatchesSession(...args).api()
+}
+
+class PatchesSession {
+  patch
+  plaster
+  mesh
+  constructor(capacity: number) {
+    const geometry = new THREE.PlaneGeometry(2, 2)
+    this.patch = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
+    this.plaster = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+    geometry.setAttribute('harm', this.patch)
+    geometry.setAttribute('plaster', this.plaster)
+    const material = marked(
+      'wall patches',
+      `
     attribute vec4 harm;
     attribute vec3 plaster;
     varying vec4 vHarm;
     varying vec3 vPlaster;
-    varying vec2 vAt;`, 'vHarm = harm; vPlaster = plaster; vAt = position.xy * harm.y;', `
+    varying vec2 vAt;`,
+      'vHarm = harm; vPlaster = plaster; vAt = position.xy * harm.y;',
+      patchShader,
+    )
+    material.polygonOffsetFactor = -3
+    this.mesh = new THREE.InstancedMesh(geometry, material, capacity)
+    this.mesh.name = 'Wall patches'
+    this.mesh.receiveShadow = true
+    this.mesh.renderOrder = 2
+  }
+
+  api() {
+    const owner = this
+    return { mesh: owner.mesh, patch: owner.patch, plaster: owner.plaster }
+  }
+}
+
+// What stands out of a hole, and what lies below it.
+function solidPieces(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, capacity: number) {
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
+  mesh.name = name
+  mesh.receiveShadow = true
+  return mesh
+}
+
+const patchCount = 60,
+  breachCount = 10,
+  stubCount = 24,
+  litterCount = 160
+
+// Everything that a crash leaves on the walls. It stays for the rest of the drive.
+export function createWallMarks(...args: ConstructorParameters<typeof WallMarksSession>) {
+  return new WallMarksSession(...args).api()
+}
+
+class WallMarksSession {
+  group
+  strokes
+  patches
+  patch
+  plaster
+  masonry
+  rims
+  heaps
+  stubs
+  litter
+  falling
+  dropped: THREE.Group[] = []
+  at = new THREE.Vector3()
+  turn = new THREE.Quaternion()
+  size = new THREE.Vector3()
+  up
+  tint
+  harmed = 0
+  breaches = 0
+  broken = 0
+  trampled = 0
+  place
+  recount
+  constructor() {
+    this.group = new THREE.Group()
+    this.strokes = createStrokes(1600)
+    const { mesh: patches, patch, plaster } = createPatches(patchCount)
+    this.patches = patches
+    this.patch = patch
+    this.plaster = plaster
+    this.masonry = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true })
+    this.rims = solidPieces('Broken edges', rimShape(), this.masonry, breachCount)
+    this.heaps = solidPieces('Heaps', heapShape(), this.masonry, breachCount)
+    this.stubs = solidPieces('Stubs', stubShape(), this.masonry, stubCount)
+    this.litter = solidPieces('Litter', litterShape(), this.masonry, litterCount)
+    this.falling = corniceShape()
+
+    const matrix = new THREE.Matrix4()
+
+    this.up = new THREE.Vector3(0, 1, 0)
+    this.tint = new THREE.Color()
+
+    this.place = (mesh: THREE.InstancedMesh, i: number, scale?: number) => {
+      if (scale !== undefined) this.size.setScalar(scale)
+      mesh.setMatrixAt(i, matrix.compose(this.at, this.turn, this.size))
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    this.recount = () => {
+      this.patches.count = Math.min(this.harmed, patchCount)
+      this.rims.count = this.heaps.count = Math.min(this.breaches, breachCount)
+      this.stubs.count = Math.min(this.broken, stubCount)
+      this.litter.count = Math.min(this.trampled, litterCount)
+      this.patches.visible = this.harmed > 0
+      this.stubs.visible = this.broken > 0
+      this.litter.visible = this.trampled > 0
+      this.rims.visible = this.heaps.visible = this.breaches > 0
+    }
+    for (const mesh of [this.patches, this.rims, this.heaps, this.stubs, this.litter]) mesh.frustumCulled = false
+    this.recount()
+    this.group.name = 'Wall marks'
+    this.group.add(this.strokes.mesh, this.patches, this.rims, this.heaps, this.stubs, this.litter)
+    this.strokes.clear()
+  }
+
+  // Harm a wall `radius` metres round a spot. `head` is what is left of the wall above it. A hole returns its number.
+  onHarm = (harm: Harm, spot: Spot, radius: number, head: number, seed: number) => {
+    const i = this.harmed++ % patchCount,
+      kind = harms.indexOf(harm),
+      wide = radius * (kind > 1 ? 2.1 : kind ? 1.25 : 1)
+    this.turn.setFromAxisAngle(this.up, Math.atan2(spot.outX, spot.outZ))
+    // The later one lies on top.
+    const stand = lift + 0.0005 * (i % 12)
+    this.at.set(spot.x + stand * spot.outX, spot.y, spot.z + stand * spot.outZ)
+    this.place(this.patches, i, wide)
+    this.patch.setXYZW(i, kind, wide, head, seed % 97)
+    this.tint.set(spot.color).toArray(this.plaster.array, 3 * i)
+    this.patch.needsUpdate = this.plaster.needsUpdate = true
+    let hole = -1
+    if (harm === 'breach') {
+      hole = this.breaches++ % breachCount
+      this.place(this.rims, hole, 0.62 * radius)
+      this.place(this.heaps, hole, 0)
+    }
+    this.recount()
+    return hole
+  }
+
+  // Let the heap below a hole grow, 0 to 1. `y` is the ground.
+  onHeap = (hole: number, spot: Spot, y: number, wide: number, share: number) => {
+    this.turn.setFromAxisAngle(this.up, Math.atan2(spot.outX, spot.outZ))
+    this.at.set(spot.x, y, spot.z)
+    this.size.set(wide * (0.55 + 0.45 * share), wide * share, wide * (0.4 + 0.6 * share))
+    this.place(this.heaps, hole)
+  }
+
+  // What is left of a piece that broke off a low wall or a hedge. `angle` is that of the wall on the map.
+  onLeave = (what: 'stub' | 'litter', x: number, y: number, z: number, angle: number, long: number, wide: number) => {
+    this.turn.setFromAxisAngle(this.up, -angle)
+    this.at.set(x, y, z)
+    this.size.set(long, 1, wide)
+    if (what === 'stub') this.place(this.stubs, this.broken++ % stubCount)
+    else this.place(this.litter, this.trampled++ % litterCount)
+    this.recount()
+  }
+
+  // A piece of cornice, to be moved like anything else that comes loose.
+  onCornice = () => {
+    const piece = new THREE.Group(),
+      mesh = new THREE.Mesh(this.falling, this.masonry)
+    mesh.receiveShadow = true
+    piece.add(mesh)
+    this.group.add(piece)
+    this.dropped.push(piece)
+    return piece
+  }
+
+  onClear = () => {
+    this.strokes.clear()
+    this.harmed = this.breaches = this.broken = this.trampled = 0
+    this.recount()
+    for (const piece of this.dropped.splice(0)) piece.removeFromParent()
+  }
+
+  onDispose = () => {
+    this.group.removeFromParent()
+    this.strokes.dispose()
+    for (const mesh of [this.patches, this.rims, this.heaps, this.stubs, this.litter]) {
+      mesh.geometry.dispose()
+      mesh.dispose()
+    }
+    ;(this.patches.material as THREE.Material).dispose()
+    this.masonry.dispose()
+    this.falling.dispose()
+  }
+
+  api() {
+    const owner = this
+    return {
+      group: owner.group,
+      strokes: owner.strokes,
+      harm: this.onHarm,
+      heap: this.onHeap,
+      leave: this.onLeave,
+      cornice: this.onCornice,
+      get counts() {
+        return { patches: owner.patches.count, breaches: owner.rims.count, dropped: owner.dropped.length }
+      },
+      clear: this.onClear,
+      dispose: this.onDispose,
+    }
+  }
+}
+export type WallMarks = ReturnType<typeof createWallMarks>
+
+const patchShader = `
     // What it is, half the size of the quad and the top of the wall in metres, and a seed.
     float kind = vHarm.x, half_ = vHarm.y, seed = vHarm.w;
     vec2 at = vAt;
@@ -199,119 +481,4 @@ function createPatches(capacity: number) {
       }
     }
     if (color.a < 0.02) discard;
-    diffuseColor = color;`)
-  material.polygonOffsetFactor = -3
-  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
-  mesh.name = 'Wall patches'
-  mesh.receiveShadow = true
-  mesh.renderOrder = 2
-  return { mesh, patch, plaster }
-}
-
-// What stands out of a hole, and what lies below it.
-function solidPieces(name: string, geometry: THREE.BufferGeometry, material: THREE.Material, capacity: number) {
-  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
-  mesh.name = name
-  mesh.receiveShadow = true
-  return mesh
-}
-
-const patchCount = 60, breachCount = 10, stubCount = 24, litterCount = 160
-
-// Everything that a crash leaves on the walls. It stays for the rest of the drive.
-export function createWallMarks() {
-  const group = new THREE.Group(), strokes = createStrokes(1600), { mesh: patches, patch, plaster } = createPatches(patchCount)
-  const masonry = new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true })
-  const rims = solidPieces('Broken edges', rimShape(), masonry, breachCount), heaps = solidPieces('Heaps', heapShape(), masonry, breachCount)
-  const stubs = solidPieces('Stubs', stubShape(), masonry, stubCount), litter = solidPieces('Litter', litterShape(), masonry, litterCount)
-  const falling = corniceShape(), dropped: THREE.Group[] = []
-  const matrix = new THREE.Matrix4(), at = new THREE.Vector3(), turn = new THREE.Quaternion(), size = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), tint = new THREE.Color()
-  let harmed = 0, breaches = 0, broken = 0, trampled = 0
-  const place = (mesh: THREE.InstancedMesh, i: number, scale?: number) => {
-    if (scale !== undefined) size.setScalar(scale)
-    mesh.setMatrixAt(i, matrix.compose(at, turn, size))
-    mesh.instanceMatrix.needsUpdate = true
-  }
-  const recount = () => {
-    patches.count = Math.min(harmed, patchCount)
-    rims.count = heaps.count = Math.min(breaches, breachCount)
-    stubs.count = Math.min(broken, stubCount)
-    litter.count = Math.min(trampled, litterCount)
-    patches.visible = harmed > 0
-    stubs.visible = broken > 0
-    litter.visible = trampled > 0
-    rims.visible = heaps.visible = breaches > 0
-  }
-  for (const mesh of [patches, rims, heaps, stubs, litter]) mesh.frustumCulled = false
-  recount()
-  group.name = 'Wall marks'
-  group.add(strokes.mesh, patches, rims, heaps, stubs, litter)
-  strokes.clear()
-  return {
-    group, strokes,
-    // Harm a wall `radius` metres round a spot. `head` is what is left of the wall above it. A hole returns its number.
-    harm(harm: Harm, spot: Spot, radius: number, head: number, seed: number) {
-      const i = harmed++ % patchCount, kind = harms.indexOf(harm), wide = radius * (kind > 1 ? 2.1 : kind ? 1.25 : 1)
-      turn.setFromAxisAngle(up, Math.atan2(spot.outX, spot.outZ))
-      // The later one lies on top.
-      const stand = lift + .0005 * (i % 12)
-      at.set(spot.x + stand * spot.outX, spot.y, spot.z + stand * spot.outZ)
-      place(patches, i, wide)
-      patch.setXYZW(i, kind, wide, head, seed % 97)
-      tint.set(spot.color).toArray(plaster.array, 3 * i)
-      patch.needsUpdate = plaster.needsUpdate = true
-      let hole = -1
-      if (harm === 'breach') {
-        hole = breaches++ % breachCount
-        place(rims, hole, .62 * radius)
-        place(heaps, hole, 0)
-      }
-      recount()
-      return hole
-    },
-    // Let the heap below a hole grow, 0 to 1. `y` is the ground.
-    heap(hole: number, spot: Spot, y: number, wide: number, share: number) {
-      turn.setFromAxisAngle(up, Math.atan2(spot.outX, spot.outZ))
-      at.set(spot.x, y, spot.z)
-      size.set(wide * (.55 + .45 * share), wide * share, wide * (.4 + .6 * share))
-      place(heaps, hole)
-    },
-    // What is left of a piece that broke off a low wall or a hedge. `angle` is that of the wall on the map.
-    leave(what: 'stub' | 'litter', x: number, y: number, z: number, angle: number, long: number, wide: number) {
-      turn.setFromAxisAngle(up, -angle)
-      at.set(x, y, z)
-      size.set(long, 1, wide)
-      if (what === 'stub') place(stubs, broken++ % stubCount)
-      else place(litter, trampled++ % litterCount)
-      recount()
-    },
-    // A piece of cornice, to be moved like anything else that comes loose.
-    cornice() {
-      const piece = new THREE.Group(), mesh = new THREE.Mesh(falling, masonry)
-      mesh.receiveShadow = true
-      piece.add(mesh)
-      group.add(piece)
-      dropped.push(piece)
-      return piece
-    },
-    get counts() { return { patches: patches.count, breaches: rims.count, dropped: dropped.length } },
-    clear() {
-      strokes.clear()
-      harmed = breaches = broken = trampled = 0
-      recount()
-      for (const piece of dropped.splice(0)) piece.removeFromParent()
-    },
-    dispose() {
-      group.removeFromParent()
-      strokes.dispose()
-      for (const mesh of [patches, rims, heaps, stubs, litter]) {
-        mesh.geometry.dispose()
-        mesh.dispose()
-      }
-      ;(patches.material as THREE.Material).dispose()
-      masonry.dispose()
-      falling.dispose()
-    },
-  }
-}
-export type WallMarks = ReturnType<typeof createWallMarks>
+    diffuseColor = color;`

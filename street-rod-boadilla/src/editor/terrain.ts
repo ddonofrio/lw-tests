@@ -38,14 +38,17 @@ function terrainMaterial(texture: THREE.Texture, layers: CorridorSurfaceLayer[],
     shader.uniforms.bridgeDirection = { value: new THREE.Vector2(endX - x, endZ - z).normalize() }
     shader.uniforms.bridgeSize = { value: new THREE.Vector2(frame.length, bridge.width / 2) }
     shader.vertexShader = `varying vec2 terrainPoint;\n${shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nterrainPoint = position.xz;',
+      '#include <begin_vertex>',
+      '#include <begin_vertex>\nterrainPoint = position.xz;',
     )}`
     shader.fragmentShader = `
       varying vec2 terrainPoint;
       uniform vec2 bridgeStart;
       uniform vec2 bridgeDirection;
       uniform vec2 bridgeSize;
-      ${shader.fragmentShader.replace('#include <map_fragment>', `
+      ${shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
         #include <map_fragment>
         vec2 relativePoint = terrainPoint - bridgeStart;
         float distanceAlong = dot(relativePoint, bridgeDirection);
@@ -55,27 +58,65 @@ function terrainMaterial(texture: THREE.Texture, layers: CorridorSurfaceLayer[],
         float underRoad = underSpan * (1.0 - smoothstep(bridgeSize.y + 0.1, bridgeSize.y + 1.0, distanceAcross));
         float textureVariation = 0.91 + 0.18 * diffuseColor.g;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.135, 0.155, 0.086) * textureVariation, underRoad);
-      `)}
+      `,
+      )}
     `
     compile.call(this, shader, renderer)
   }
   return material
 }
 
-export function createTerrain(raw: ArrayBuffer, ids: string[], overview: THREE.Texture, bridge?: BridgeSurvey, layers: CorridorSurfaceLayer[] = []) {
-  if (raw.byteLength !== side * side * 2) throw new Error('Invalid map elevation grid')
-  const heights = new DataView(raw)
-  const group = new THREE.Group()
-  const meshes = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>>()
-  const overviewMaterials = new Map<string, THREE.MeshLambertMaterial>()
-  const tileMaterials = new Map<string, { layers: CorridorSurfaceLayer[]; bridge?: BridgeSurvey; overview: THREE.MeshLambertMaterial }>()
+export function createTerrain(...args: ConstructorParameters<typeof TerrainSession>) {
+  return new TerrainSession(...args).api()
+}
 
-  function height(col: number, row: number) {
-    if (col < 0 || col >= side || row < 0 || row >= side) return -50
-    return heights.getInt16(2 * (row * side + col), true) / 100
+class TerrainSession {
+  overview
+  heights
+  group
+  meshes
+  overviewMaterials
+  tileMaterials
+  constructor(raw: ArrayBuffer, ids: string[], overview: THREE.Texture, bridge?: BridgeSurvey, layers: CorridorSurfaceLayer[] = []) {
+    this.overview = overview
+
+    if (raw.byteLength !== side * side * 2) throw new Error('Invalid map elevation grid')
+    this.heights = new DataView(raw)
+    this.group = new THREE.Group()
+    this.meshes = new Map<string, THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial>>()
+    this.overviewMaterials = new Map<string, THREE.MeshLambertMaterial>()
+    this.tileMaterials = new Map<string, { layers: CorridorSurfaceLayer[]; bridge?: BridgeSurvey; overview: THREE.MeshLambertMaterial }>()
+
+    const indices = []
+    for (let row = 0; row < cells; row++) {
+      for (let col = 0; col < cells; col++) {
+        const corner = row * rowSize + col
+        indices.push(corner, corner + rowSize, corner + 1, corner + 1, corner + rowSize, corner + rowSize + 1)
+      }
+    }
+    const index = new THREE.Uint16BufferAttribute(indices, 1)
+    for (const id of ids) {
+      const [x0, z0] = tileOrigin(id)
+      const tileLayers = layers.filter(layer => surfaceOverlapsTile(layer.bounds, x0, z0, tileSize))
+      const tileBridge = !layers.length || tileLayers.includes(layers[0]) ? bridge : undefined
+      const parkGround = id === calvoParkGroundTile
+      const key = `${tileLayers.map(layer => layers.indexOf(layer)).join(',')}${parkGround ? ' park' : ''}`
+      let material = this.overviewMaterials.get(key)
+      if (!material) {
+        material = terrainMaterial(overview, tileLayers, tileBridge, parkGround ? span : undefined)
+        this.overviewMaterials.set(key, material)
+      }
+      this.tileMaterials.set(id, { layers: tileLayers, bridge: tileBridge, overview: material })
+      this.buildGeometry(index, id, x0, z0, material)
+    }
   }
 
-  function ground(x: number, z: number) {
+  height = (col: number, row: number) => {
+    if (col < 0 || col >= side || row < 0 || row >= side) return -50
+    return this.heights.getInt16(2 * (row * side + col), true) / 100
+  }
+
+  ground = (x: number, z: number) => {
     const col = (x - mapBounds.min) / spacing
     const row = (z - mapBounds.min) / spacing
     const ix = Math.floor(col)
@@ -83,33 +124,57 @@ export function createTerrain(raw: ArrayBuffer, ids: string[], overview: THREE.T
     const u = col - ix
     const v = row - iz
     if (u + v <= 1) {
-      const corner = height(ix, iz)
-      return corner + u * (height(ix + 1, iz) - corner) + v * (height(ix, iz + 1) - corner)
+      const corner = this.height(ix, iz)
+      return corner + u * (this.height(ix + 1, iz) - corner) + v * (this.height(ix, iz + 1) - corner)
     }
-    const corner = height(ix + 1, iz + 1)
-    return corner + (1 - u) * (height(ix, iz + 1) - corner) + (1 - v) * (height(ix + 1, iz) - corner)
+    const corner = this.height(ix + 1, iz + 1)
+    return corner + (1 - u) * (this.height(ix, iz + 1) - corner) + (1 - v) * (this.height(ix + 1, iz) - corner)
   }
 
-  const indices = []
-  for (let row = 0; row < cells; row++) {
-    for (let col = 0; col < cells; col++) {
-      const corner = row * rowSize + col
-      indices.push(corner, corner + rowSize, corner + 1, corner + 1, corner + rowSize, corner + rowSize + 1)
+  addDetail = (id: string, texture: THREE.Texture) => {
+    const mesh = this.meshes.get(id)
+    if (!mesh) {
+      texture.dispose()
+      return
+    }
+    const [x0, z0] = tileOrigin(id)
+    texture.anisotropy = this.overview.anisotropy
+    texture.repeat.set(span / tileSize, span / tileSize)
+    texture.offset.set((mapBounds.min - x0) / tileSize, (z0 + tileSize - mapBounds.max) / tileSize)
+    const tile = this.tileMaterials.get(id)!
+    mesh.material = terrainMaterial(texture, tile.layers, tile.bridge, id === calvoParkGroundTile ? tileSize : undefined)
+  }
+
+  removeDetail = (id: string) => {
+    const mesh = this.meshes.get(id)
+    if (!mesh) return
+    const material = this.tileMaterials.get(id)!.overview
+    if (mesh.material === material) return
+    mesh.material.map?.dispose()
+    mesh.material.dispose()
+    mesh.material = material
+  }
+
+  dispose = () => {
+    for (const [id, mesh] of this.meshes) {
+      this.removeDetail(id)
+      mesh.geometry.dispose()
+    }
+    for (const material of this.overviewMaterials.values()) material.dispose()
+  }
+
+  api() {
+    const owner = this
+    return {
+      group: owner.group,
+      ground: owner.ground,
+      addDetail: owner.addDetail,
+      removeDetail: owner.removeDetail,
+      dispose: owner.dispose,
     }
   }
-  const index = new THREE.Uint16BufferAttribute(indices, 1)
-  for (const id of ids) {
-    const [x0, z0] = tileOrigin(id)
-    const tileLayers = layers.filter(layer => surfaceOverlapsTile(layer.bounds, x0, z0, tileSize))
-    const tileBridge = !layers.length || tileLayers.includes(layers[0]) ? bridge : undefined
-    const parkGround = id === calvoParkGroundTile
-    const key = `${tileLayers.map(layer => layers.indexOf(layer)).join(',')}${parkGround ? ' park' : ''}`
-    let material = overviewMaterials.get(key)
-    if (!material) {
-      material = terrainMaterial(overview, tileLayers, tileBridge, parkGround ? span : undefined)
-      overviewMaterials.set(key, material)
-    }
-    tileMaterials.set(id, { layers: tileLayers, bridge: tileBridge, overview: material })
+
+  buildGeometry(index: THREE.Uint16BufferAttribute, id: string, x0: number, z0: number, material: THREE.MeshLambertMaterial) {
     const positions = new Float32Array(3 * vertices)
     const normals = new Float32Array(3 * vertices)
     const uvs = new Float32Array(2 * vertices)
@@ -121,13 +186,13 @@ export function createTerrain(raw: ArrayBuffer, ids: string[], overview: THREE.T
         const ix = (x - mapBounds.min) / spacing
         const iz = (z - mapBounds.min) / spacing
         positions[3 * vertex] = x
-        positions[3 * vertex + 1] = height(ix, iz)
+        positions[3 * vertex + 1] = this.height(ix, iz)
         positions[3 * vertex + 2] = z
-        const dx = height(ix - 1, iz) - height(ix + 1, iz)
-        const dz = height(ix, iz - 1) - height(ix, iz + 1)
+        const dx = this.height(ix - 1, iz) - this.height(ix + 1, iz)
+        const dz = this.height(ix, iz - 1) - this.height(ix, iz + 1)
         const normalLength = Math.hypot(dx, 2 * spacing, dz)
         normals[3 * vertex] = dx / normalLength
-        normals[3 * vertex + 1] = 2 * spacing / normalLength
+        normals[3 * vertex + 1] = (2 * spacing) / normalLength
         normals[3 * vertex + 2] = dz / normalLength
         uvs[2 * vertex] = (x - mapBounds.min) / span
         uvs[2 * vertex + 1] = 1 - (z - mapBounds.min) / span
@@ -140,41 +205,7 @@ export function createTerrain(raw: ArrayBuffer, ids: string[], overview: THREE.T
     geometry.setIndex(index)
     const tile = new THREE.Mesh(geometry, material)
     tile.receiveShadow = true
-    meshes.set(id, tile)
-    group.add(tile)
+    this.meshes.set(id, tile)
+    this.group.add(tile)
   }
-
-  function addDetail(id: string, texture: THREE.Texture) {
-    const mesh = meshes.get(id)
-    if (!mesh) {
-      texture.dispose()
-      return
-    }
-    const [x0, z0] = tileOrigin(id)
-    texture.anisotropy = overview.anisotropy
-    texture.repeat.set(span / tileSize, span / tileSize)
-    texture.offset.set((mapBounds.min - x0) / tileSize, (z0 + tileSize - mapBounds.max) / tileSize)
-    const tile = tileMaterials.get(id)!
-    mesh.material = terrainMaterial(texture, tile.layers, tile.bridge, id === calvoParkGroundTile ? tileSize : undefined)
-  }
-
-  function removeDetail(id: string) {
-    const mesh = meshes.get(id)
-    if (!mesh) return
-    const material = tileMaterials.get(id)!.overview
-    if (mesh.material === material) return
-    mesh.material.map?.dispose()
-    mesh.material.dispose()
-    mesh.material = material
-  }
-
-  function dispose() {
-    for (const [id, mesh] of meshes) {
-      removeDetail(id)
-      mesh.geometry.dispose()
-    }
-    for (const material of overviewMaterials.values()) material.dispose()
-  }
-
-  return { group, ground, addDetail, removeDetail, dispose }
 }

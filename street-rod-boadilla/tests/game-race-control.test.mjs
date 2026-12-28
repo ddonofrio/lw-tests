@@ -12,7 +12,17 @@ import { prepareRace, raceControl, afterRace } from '../src/game/race-control.ts
 
 const track = createTrack(JSON.parse(readFileSync('public/tracks/track-1-v1-draft.json', 'utf8')))
 const entry = JSON.parse(readFileSync('public/tracks/index.json', 'utf8')).tracks[0]
-const course = createCourse(createTrack({ version: 1, name: 'Sprint', points: [[0, 0], [30, 0]], checkpoints: [10, 20] }))
+const course = createCourse(
+  createTrack({
+    version: 1,
+    name: 'Sprint',
+    points: [
+      [0, 0],
+      [30, 0],
+    ],
+    checkpoints: [10, 20],
+  }),
+)
 const dt = 1 / 120
 const idle = { throttle: false, brake: false, steer: 0 }
 
@@ -28,24 +38,29 @@ function staged() {
   drive.signalAt = 3
   const race = raceControl(drive, [12, 8, 6])
   function cross(x, when) {
-    Object.assign(drive, { point: [x - .04, 0], speed: 10, gear: 1, activeTime: when })
+    Object.assign(drive, { point: [x - 0.04, 0], speed: 10, gear: 1, activeTime: when })
     race.observe(stepDrive(course, drive, idle, dt))
   }
   return { drive, race, cross }
 }
 
 test('only a real handbrake slide at the line carries on before the automatic return', () => {
-  for (const [handbrake, slip, drifting] of [[true, .24, true], [true, -.24, true], [false, .24, false], [true, 0, false]]) {
+  for (const [handbrake, slip, drifting] of [
+    [true, 0.24, true],
+    [true, -0.24, true],
+    [false, 0.24, false],
+    [true, 0, false],
+  ]) {
     const { drive, race, cross } = staged()
     cross(10, 4)
     cross(20, 6)
-    Object.assign(drive, { point: [29.95, 0], speed: 20, heading: -slip, sideslip: slip,
-      rearSlide: handbrake ? .9 : 0, activeTime: 9 })
+    Object.assign(drive, { point: [29.95, 0], speed: 20, heading: -slip, sideslip: slip, rearSlide: handbrake ? 0.9 : 0, activeTime: 9 })
     race.observe(stepDrive(course, drive, { ...idle, handbrake }, dt))
     assert.equal(race.result.outcome, 'finish')
     assert.equal(!!drive.finishDrift, drifting)
     if (!drifting) continue
-    const report = afterRace('finish'), time = drive.finishedAt
+    const report = afterRace('finish'),
+      time = drive.finishedAt
     assert.ok(drive.speed > 19)
     assert.equal(report.step(drive, dt), 'report')
     let frames = 0
@@ -55,7 +70,7 @@ test('only a real handbrake slide at the line carries on before the automatic re
     }
     assert.ok(frames >= 30 && frames < 90)
     assert.ok(drive.point[0] > 34 && drive.point[0] < 41)
-    assert.ok(Math.abs(drive.sideslip) < .1)
+    assert.ok(Math.abs(drive.sideslip) < 0.1)
   }
 })
 
@@ -63,13 +78,19 @@ test('the first track puts four timed gates on the common road past the roundabo
   const timed = prepareRace(track, entry.race)
   assert.equal(timed.checkpoints.length, 4)
   assert.equal(entry.race.seconds.length, 5)
-  assert.deepEqual(timed.checkpoints, [150, 600, 1050, 1490].map(m => track.legs.at(-1).sample(m)))
+  assert.deepEqual(
+    timed.checkpoints,
+    [150, 600, 1050, 1490].map(m => track.legs.at(-1).sample(m)),
+  )
   assert.deepEqual(track.checkpoints, [], 'training sessions keep their own gates')
 })
 
 test('Track 1 rounds each sector up and times out a millisecond after each cumulative deadline', () => {
   const marks = [23.83702613702085, 36.262088049013045, 51.66664110427421, 64.65789555265674, 77.52715801600178]
-  assert.deepEqual(entry.race.seconds, marks.map((mark, i) => Math.ceil(mark - (marks[i - 1] ?? 0))))
+  assert.deepEqual(
+    entry.race.seconds,
+    marks.map((mark, i) => Math.ceil(mark - (marks[i - 1] ?? 0))),
+  )
   const timed = createCourse(prepareRace(track, entry.race))
   const deadlines = [24, 37, 53, 66, 79]
   function replay(crossings, late = -1) {
@@ -77,7 +98,7 @@ test('Track 1 rounds each sector up and times out a millisecond after each cumul
     drive.signalAt = 3
     const race = raceControl(drive, entry.race.seconds)
     for (const [i, mark] of crossings.entries()) {
-      drive.activeTime = drive.signalAt + mark + (i === late ? .001 : 0)
+      drive.activeTime = drive.signalAt + mark + (i === late ? 0.001 : 0)
       if (i === timed.checkpoints.length) drive.finishedAt = drive.activeTime
       else drive.checkpointTimes.push(drive.activeTime)
       race.observe(0)
@@ -95,7 +116,13 @@ test('Track 1 rounds each sector up and times out a millisecond after each cumul
 
 test('only crossing before the jacket drops ends the race with a false start', () => {
   const { drive, race, cross } = staged()
-  for (const [t, digit] of [[0, 3], [1, 2], [2, 1], [3, 0], [4, undefined]]) {
+  for (const [t, digit] of [
+    [0, 3],
+    [1, 2],
+    [2, 1],
+    [3, 0],
+    [4, undefined],
+  ]) {
     drive.activeTime = t
     assert.equal(race.frame().countdown, digit)
     assert.equal(race.result, undefined)
@@ -120,7 +147,7 @@ test('a blown engine freezes the last split, plays the explosion and returns to 
     const { drive, race, cross } = staged()
     cross(10, 7)
     drive.activeTime = 8
-    blowEngine(drive, mask, .95)
+    blowEngine(drive, mask, 0.95)
     race.observe(0)
     assert.equal(race.result.outcome, 'engine')
     assert.equal(race.result.elapsed, 5)
@@ -128,7 +155,7 @@ test('a blown engine freezes the last split, plays the explosion and returns to 
     const scene = afterRace(race.result.outcome)
     assert.equal(scene.step(drive, 2.5), 'watch')
     drive.failureAge = 3.1
-    assert.equal(scene.step(drive, .6), 'report')
+    assert.equal(scene.step(drive, 0.6), 'report')
     expectTenSecondsOfResults(scene, drive)
   }
 })
@@ -137,7 +164,7 @@ test('the shift piston appears once with the actual failure and never holds the 
   for (const delayed of [false, true]) {
     const { drive } = staged()
     if (delayed) drive.comboPlan = comboBit.falseAlarm
-    blowEngine(drive, bit.hollywood, .95, 'forced')
+    blowEngine(drive, bit.hollywood, 0.95, 'forced')
     const scene = afterRace('engine')
     if (delayed) {
       assert.equal(scene.takeBrokenShift(drive), false)
@@ -155,11 +182,11 @@ test('the shift piston appears once with the actual failure and never holds the 
 
 test('the engine report waits for a delayed blast, and drivable failures do not end a run', () => {
   const { drive, race } = staged()
-  blowEngine(drive, bit.limp | bit.exhaustDrop, .3)
+  blowEngine(drive, bit.limp | bit.exhaustDrop, 0.3)
   race.observe(0)
   assert.equal(race.result, undefined)
   drive.comboPlan = comboBit.falseAlarm
-  blowEngine(drive, bit.tankBlast, .9)
+  blowEngine(drive, bit.tankBlast, 0.9)
   race.observe(0)
   const scene = afterRace(race.result.outcome)
   assert.equal(scene.step(drive, 3), 'watch')
@@ -247,7 +274,7 @@ test('a fast first sector banks time for a slower second sector and the finish',
   drive.finishedAt = drive.activeTime = 28.5
   race.observe(0)
   assert.equal(race.result.outcome, 'finish')
-  assert.equal(race.frame().remaining, .5)
+  assert.equal(race.frame().remaining, 0.5)
 })
 
 test('a gate before the deadline in the same tick adds time only once', () => {
@@ -264,7 +291,10 @@ test('a gate before the deadline in the same tick adds time only once', () => {
   cross(20, 19)
   cross(30, 24)
   assert.equal(race.result.outcome, 'finish')
-  assert.deepEqual(race.result.splits, drive.checkpointTimes.map(t => t - 3))
+  assert.deepEqual(
+    race.result.splits,
+    drive.checkpointTimes.map(t => t - 3),
+  )
   assert.equal(race.result.elapsed, drive.finishedAt - 3)
   assert.ok(drive.finishSpeed > 9)
   assert.ok(race.result.topSpeed >= drive.finishSpeed)
@@ -285,11 +315,21 @@ test('running out of time beats a late checkpoint or a late finish', () => {
 })
 
 function tumble(stunt, seed) {
-  const road = createCourse(createTrack({ version: 1, name: 'Runout', points: [[0, 0], [10000, 0]], checkpoints: [] }))
+  const road = createCourse(
+    createTrack({
+      version: 1,
+      name: 'Runout',
+      points: [
+        [0, 0],
+        [10000, 0],
+      ],
+      checkpoints: [],
+    }),
+  )
   const obstacles = createObstacles()
   const { zone, kmh } = stuntStages[stunt ?? 'flip']
-  const { ahead, right } = stageImpact(zone, kmh, .15)
-  if (stunt) obstacles.add({ kind: 'bollard', at: [ahead, right], radius: .15, base: 0, bottom: 0, top: .64 })
+  const { ahead, right } = stageImpact(zone, kmh, 0.15)
+  if (stunt) obstacles.add({ kind: 'bollard', at: [ahead, right], radius: 0.15, base: 0, bottom: 0, top: 0.64 })
   const drive = createDrive(road, undefined, seed, obstacles)
   Object.assign(drive, { point: [0, 0], signalAt: 0, speed: kmh / 3.6, forwardSpeed: kmh / 3.6, vx: kmh / 3.6, gear: 4 })
   drive.flight.plan = stunt
@@ -303,7 +343,12 @@ function tumble(stunt, seed) {
 }
 
 test('a roll can drive on after landing, including an unplanned roll and a slow rock back onto the tyres', () => {
-  for (const [plan, seed] of [['flip', 1], ['teeter', 6], ['barrel', 9], [undefined, 14]]) {
+  for (const [plan, seed] of [
+    ['flip', 1],
+    ['teeter', 6],
+    ['barrel', 9],
+    [undefined, 14],
+  ]) {
     const { race, drive, tick } = tumble(plan, seed)
     let turns = 0
     for (let i = 0; i < 1800; i++) {
@@ -359,7 +404,7 @@ test('let the crash play before showing its stats, then reset even a stuck wreck
   drive.wreck.live = true
   assert.equal(scene.step(drive, 4), 'watch')
   drive.wreck.live = false
-  assert.equal(scene.step(drive, .1), 'report')
+  assert.equal(scene.step(drive, 0.1), 'report')
   expectTenSecondsOfResults(scene, drive)
   drive.wreck.live = true
   const stuck = afterRace('wreck')
@@ -374,9 +419,9 @@ test('timeouts show the result immediately and a finish waits for touchdown befo
   expectTenSecondsOfResults(timeout, drive)
   const finish = afterRace('finish')
   drive.flight.flying = true
-  assert.equal(finish.step(drive, .5), 'report')
+  assert.equal(finish.step(drive, 0.5), 'report')
   drive.flight.flying = false
-  assert.equal(finish.step(drive, .1), 'home')
+  assert.equal(finish.step(drive, 0.1), 'home')
   const rolled = afterRace('finish')
   drive.flight.flying = drive.flight.asleep = true
   assert.equal(rolled.step(drive, 2), 'home', 'an overturned landing after the line keeps the finish')

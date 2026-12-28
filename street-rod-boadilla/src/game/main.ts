@@ -60,9 +60,13 @@ function teardown() {
   loader.clear()
 }
 
-window.addEventListener('pagehide', event => {
-  if (!event.persisted) teardown()
-}, { signal: lifetime.signal })
+window.addEventListener(
+  'pagehide',
+  event => {
+    if (!event.persisted) teardown()
+  },
+  { signal: lifetime.signal },
+)
 retry.addEventListener('click', start, { signal: lifetime.signal })
 import.meta.hot?.dispose(teardown)
 void start()

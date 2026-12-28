@@ -2,7 +2,8 @@
 import { parentPort } from 'node:worker_threads'
 import { prepareGrid, startGrid } from './ai-grid.mjs'
 
-const towns = new Map(), races = new Map()
+const towns = new Map(),
+  races = new Map()
 let timer
 function update() {
   const now = Date.now()

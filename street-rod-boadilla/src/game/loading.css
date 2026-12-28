@@ -18,7 +18,9 @@ body {
   z-index: 10;
   background: #0b292c;
   color: #fff1d2;
-  font: 1rem system-ui, sans-serif;
+  font:
+    1rem system-ui,
+    sans-serif;
 }
 
 .loading-image {
@@ -48,9 +50,15 @@ body {
   box-shadow: 0 0 0 1px #e3b64970;
 }
 
-.loading-screen progress::-webkit-progress-bar { background: #142f31; }
-.loading-screen progress::-webkit-progress-value { background: #e3b649; }
-.loading-screen progress::-moz-progress-bar { background: #e3b649; }
+.loading-screen progress::-webkit-progress-bar {
+  background: #142f31;
+}
+.loading-screen progress::-webkit-progress-value {
+  background: #e3b649;
+}
+.loading-screen progress::-moz-progress-bar {
+  background: #e3b649;
+}
 
 .loading-screen progress:indeterminate {
   background: #e3b649;
@@ -62,32 +70,42 @@ body {
 }
 
 @keyframes loading-pulse {
-  from { opacity: .4; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.4;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .loading-error {
   max-width: 90vw;
-  padding: .8rem 1rem;
-  border-radius: .35rem;
+  padding: 0.8rem 1rem;
+  border-radius: 0.35rem;
   background: #0b292c;
   text-align: center;
 }
 
-.loading-error p { margin: 0 0 .6rem; }
+.loading-error p {
+  margin: 0 0 0.6rem;
+}
 
 .loading-error button {
-  padding: .35rem .85rem;
+  padding: 0.35rem 0.85rem;
   border: 1px solid #e3b649;
-  border-radius: .25rem;
+  border-radius: 0.25rem;
   background: #142f31;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
-.loading-error button:focus-visible { outline: 2px solid #fff1d2; }
+.loading-error button:focus-visible {
+  outline: 2px solid #fff1d2;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .loading-screen progress:indeterminate { animation: none; }
+  .loading-screen progress:indeterminate {
+    animation: none;
+  }
 }

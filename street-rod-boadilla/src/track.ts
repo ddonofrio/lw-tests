@@ -32,7 +32,9 @@ export function traceStreetSelection(sections: { points: [TrackPoint, TrackPoint
   const [first, ...rest] = sections
   const candidates = [first.points, [...first.points].reverse()].flatMap(start => {
     const points = [...start]
-    for (const { points: [a, b] } of rest) {
+    for (const {
+      points: [a, b],
+    } of rest) {
       const last = points[points.length - 1]
       if (sameRoadEndpoint(last, a)) points.push(b)
       else if (sameRoadEndpoint(last, b)) points.push(a)
@@ -84,29 +86,67 @@ function reachableNodes(start: string, links: [string, string][]) {
 
 function createBranchedTrack(data: Partial<BranchedTrackData> & { name: string }) {
   const { start, finish, nodes, checkpoints } = data
-  if (!nodes || typeof nodes !== 'object' || Array.isArray(nodes) || !Object.values(nodes).every(isPoint) ||
-    typeof start !== 'string' || typeof finish !== 'string' || start === finish ||
-    !Object.hasOwn(nodes, start) || !Object.hasOwn(nodes, finish) || !Array.isArray(data.legs) || !data.legs.length) {
+  if (
+    !nodes ||
+    typeof nodes !== 'object' ||
+    Array.isArray(nodes) ||
+    !Object.values(nodes).every(isPoint) ||
+    typeof start !== 'string' ||
+    typeof finish !== 'string' ||
+    start === finish ||
+    !Object.hasOwn(nodes, start) ||
+    !Object.hasOwn(nodes, finish) ||
+    !Array.isArray(data.legs) ||
+    !data.legs.length
+  ) {
     throw new Error('Invalid track junctions or endpoints.')
   }
 
   const legs = data.legs.map(leg => {
-    if (!leg || typeof leg.from !== 'string' || typeof leg.to !== 'string' || leg.from === leg.to ||
-      !Object.hasOwn(nodes, leg.from) || !Object.hasOwn(nodes, leg.to) ||
-      !Array.isArray(leg.points) || !leg.points.every(isPoint)) {
+    if (
+      !leg ||
+      typeof leg.from !== 'string' ||
+      typeof leg.to !== 'string' ||
+      leg.from === leg.to ||
+      !Object.hasOwn(nodes, leg.from) ||
+      !Object.hasOwn(nodes, leg.to) ||
+      !Array.isArray(leg.points) ||
+      !leg.points.every(isPoint)
+    ) {
       throw new Error('Invalid directed track leg.')
     }
     return { from: leg.from, to: leg.to, ...measureLeg([nodes[leg.from], ...leg.points, nodes[leg.to]]) }
   })
 
-  const fromStart = reachableNodes(start, legs.map(({ from, to }) => [from, to]))
-  const toFinish = reachableNodes(finish, legs.map(({ from, to }) => [to, from]))
-  if (!fromStart.has(finish) || legs.some(leg => leg.to === start || leg.from === finish ||
-    !fromStart.has(leg.from) || !toFinish.has(leg.to))) {
+  return checkConnections(data, start, finish, checkpoints, legs)
+}
+
+function checkConnections(
+  data: Partial<BranchedTrackData> & { name: string },
+  start: string,
+  finish: string,
+  checkpoints: string[] | undefined,
+  legs: { lengthMeters: number; sample: (distance: number) => { point: TrackPoint; direction: TrackPoint }; from: string; to: string }[],
+) {
+  const fromStart = reachableNodes(
+    start,
+    legs.map(({ from, to }) => [from, to]),
+  )
+  const toFinish = reachableNodes(
+    finish,
+    legs.map(({ from, to }) => [to, from]),
+  )
+  if (
+    !fromStart.has(finish) ||
+    legs.some(leg => leg.to === start || leg.from === finish || !fromStart.has(leg.from) || !toFinish.has(leg.to))
+  ) {
     throw new Error('Every track leg must belong to a route from start to finish.')
   }
-  if (!Array.isArray(checkpoints) || new Set(checkpoints).size !== checkpoints.length || checkpoints.some(id =>
-    typeof id !== 'string' || id === start || id === finish || !fromStart.has(id) || !toFinish.has(id))) {
+  if (
+    !Array.isArray(checkpoints) ||
+    new Set(checkpoints).size !== checkpoints.length ||
+    checkpoints.some(id => typeof id !== 'string' || id === start || id === finish || !fromStart.has(id) || !toFinish.has(id))
+  ) {
     throw new Error('Track checkpoints must identify distinct junctions between start and finish.')
   }
 
@@ -134,8 +174,12 @@ export function createTrack(input: unknown) {
 
   const leg = measureLeg(data.points)
   const { lengthMeters, sample } = leg
-  if (!Array.isArray(data.checkpoints) || data.checkpoints.some((distance, i, checkpoints) =>
-    !Number.isFinite(distance) || distance <= (checkpoints[i - 1] ?? 0) || distance >= lengthMeters)) {
+  if (
+    !Array.isArray(data.checkpoints) ||
+    data.checkpoints.some(
+      (distance, i, checkpoints) => !Number.isFinite(distance) || distance <= (checkpoints[i - 1] ?? 0) || distance >= lengthMeters,
+    )
+  ) {
     throw new Error('Track checkpoints must be in order between start and finish.')
   }
 

@@ -9,20 +9,60 @@ import { falls } from '../src/game/wreck.ts'
 import { createWallEffects } from '../src/game/wall-effects.ts'
 import { createWallMarks } from '../src/game/wall-marks.ts'
 
-const dt = 1 / 120, degrees = 180 / Math.PI
+const dt = 1 / 120,
+  degrees = 180 / Math.PI
 const course = { start: { point: [4, 0], direction: [1, 0] }, checkpoints: [], finish: { point: [1e6, 0], direction: [1, 0] } }
 const coast = { throttle: false, brake: false, steer: 0 }
 
 // Drive into a wall along the x axis from negative z, with or without the effects watching. A low wall stands in pieces.
 function rub(angle, kmh, { seconds = 2, input = coast, watch = true, plan = 0, pieces = 1, skins = new Map() } = {}) {
-  const obstacles = createObstacles(), heading = angle / degrees, speed = kmh / 3.6, group = obstacles.run(), ids = []
-  for (let i = 0; i < pieces; i++) ids.push(obstacles.add({ kind: 'wall', at: [-200 + 800 * i / pieces, 0], to: [-200 + 800 * (i + 1) / pieces, 0], radius: .15, base: 0, bottom: 0, top: 9, eaves: 8, run: group }))
-  const away = footprint.length * Math.sin(heading) + footprint.width * Math.cos(heading) + .2 + speed * Math.sin(heading) * .1
-  const car = Object.assign(createDrive(course, undefined, 1, obstacles), { point: [0, -away], heading, speed, forwardSpeed: speed, vx: speed * Math.cos(heading), vz: speed * Math.sin(heading), gear: 3, crashPlan: plan })
-  const marks = createWallMarks(), scratches = [], sparks = [], grates = [], thrown = []
+  const obstacles = createObstacles(),
+    heading = angle / degrees,
+    speed = kmh / 3.6,
+    group = obstacles.run(),
+    ids = []
+  for (let i = 0; i < pieces; i++)
+    ids.push(
+      obstacles.add({
+        kind: 'wall',
+        at: [-200 + (800 * i) / pieces, 0],
+        to: [-200 + (800 * (i + 1)) / pieces, 0],
+        radius: 0.15,
+        base: 0,
+        bottom: 0,
+        top: 9,
+        eaves: 8,
+        run: group,
+      }),
+    )
+  const away = footprint.length * Math.sin(heading) + footprint.width * Math.cos(heading) + 0.2 + speed * Math.sin(heading) * 0.1
+  const car = Object.assign(createDrive(course, undefined, 1, obstacles), {
+    point: [0, -away],
+    heading,
+    speed,
+    forwardSpeed: speed,
+    vx: speed * Math.cos(heading),
+    vz: speed * Math.sin(heading),
+    gear: 3,
+    crashPlan: plan,
+  })
+  return stageRub(seconds, input, watch, skins, ids, car)
+}
+
+function stageRub(seconds, input, watch, skins, ids, car) {
+  const marks = createWallMarks(),
+    scratches = [],
+    sparks = [],
+    grates = [],
+    thrown = []
   const effects = createWallEffects({
-    marks, skins: typeof skins === 'function' ? skins(ids) : skins, random: () => .5, car: { scratch: mark => scratches.push(mark) },
-    particles: { emit: particle => sparks.push(particle) }, debris: { throw: chunk => thrown.push(chunk) }, sound: { grate: level => grates.push(level), screech() {} },
+    marks,
+    skins: typeof skins === 'function' ? skins(ids) : skins,
+    random: () => 0.5,
+    car: { scratch: mark => scratches.push(mark) },
+    particles: { emit: particle => sparks.push(particle) },
+    debris: { throw: chunk => thrown.push(chunk) },
+    sound: { grate: level => grates.push(level), screech() {} },
   })
   let shown = 0
   for (let i = 0; i < seconds * 120; i++) {
@@ -47,26 +87,31 @@ function pieces({ strokes }) {
 
 test('a car that rubs along a wall draws one line without gaps, also over the joints of a low wall', () => {
   for (const count of [1, 200]) {
-    const { car, marks } = rub(10, 100, { pieces: count, input: { ...coast, throttle: true, steer: .3 } }), drawn = pieces(marks), { rubbed } = car.contacts.at(-1)
+    const { car, marks } = rub(10, 100, { pieces: count, input: { ...coast, throttle: true, steer: 0.3 } }),
+      drawn = pieces(marks),
+      { rubbed } = car.contacts.at(-1)
     assert.ok(rubbed > 15)
     const long = drawn.at(-1)[1] - drawn[0][0]
-    assert.ok(long > .8 * rubbed && long < 1.3 * rubbed + 5, `${long} m drawn, ${rubbed} m rubbed`)
-    drawn.slice(1).forEach(([from], i) => assert.ok(Math.abs(from - drawn[i][1]) < .01, `gap at ${from}`))
+    assert.ok(long > 0.8 * rubbed && long < 1.3 * rubbed + 5, `${long} m drawn, ${rubbed} m rubbed`)
+    drawn.slice(1).forEach(([from], i) => assert.ok(Math.abs(from - drawn[i][1]) < 0.01, `gap at ${from}`))
   }
 })
 
 test('the line lies on the drawn face of the wall and faces out of it', () => {
-  const { marks } = rub(10, 100, { skins: ids => new Map([[ids[0], { front: .1, plinth: { top: .4, front: .13 }, color: '#ddd' }]]) })
-  const { position, normal } = marks.strokes.mesh.geometry.attributes, { index } = marks.strokes.mesh.geometry
-  assert.ok(Math.abs(position.getZ(0) + .1) < .02)
+  const { marks } = rub(10, 100, { skins: ids => new Map([[ids[0], { front: 0.1, plinth: { top: 0.4, front: 0.13 }, color: '#ddd' }]]) })
+  const { position, normal } = marks.strokes.mesh.geometry.attributes,
+    { index } = marks.strokes.mesh.geometry
+  assert.ok(Math.abs(position.getZ(0) + 0.1) < 0.02)
   assert.equal(normal.getZ(0), -1)
-  const [a, b, c] = [0, 1, 2].map(i => index.getX(i)), across = [position.getX(b) - position.getX(a), position.getY(b) - position.getY(a)]
+  const [a, b, c] = [0, 1, 2].map(i => index.getX(i)),
+    across = [position.getX(b) - position.getX(a), position.getY(b) - position.getY(a)]
   const up = [position.getX(c) - position.getX(a), position.getY(c) - position.getY(a)]
   assert.ok(across[0] * up[1] - across[1] * up[0] < 0, 'seen from the street')
 })
 
 test('the whole flank that touched is scratched, deeper after a longer rub', () => {
-  const { scratches } = rub(10, 100), last = scratches.at(-1)
+  const { scratches } = rub(10, 100),
+    last = scratches.at(-1)
   assert.ok(Math.abs(last.from - last.to) > 3.5)
   assert.ok(last.depth > scratches[0].depth)
   assert.ok(scratches.length < 25)
@@ -74,7 +119,9 @@ test('the whole flank that touched is scratched, deeper after a longer rub', () 
 })
 
 test('sparks and grinding grow with the speed and stop with the contact', () => {
-  const fast = rub(10, 100, { seconds: 1 }), slow = rub(10, 40, { seconds: 1 }), walking = rub(10, 6, { seconds: 1.5 })
+  const fast = rub(10, 100, { seconds: 1 }),
+    slow = rub(10, 40, { seconds: 1 }),
+    walking = rub(10, 6, { seconds: 1.5 })
   const glowing = ({ sparks }) => sparks.filter(({ glow }) => glow).length
   assert.ok(glowing(fast) > 3 * glowing(slow))
   assert.equal(glowing(walking), 0)
@@ -93,7 +140,8 @@ test('a tap leaves no line and no scratch', () => {
 })
 
 test('the marks change nothing of the drive, and a new run clears them', () => {
-  const seen = rub(70, 150), blind = rub(70, 150, { watch: false })
+  const seen = rub(70, 150),
+    blind = rub(70, 150, { watch: false })
   assert.deepEqual(seen.car.point, blind.car.point)
   assert.deepEqual(seen.car.contacts, blind.car.contacts)
   seen.effects.reset()
@@ -105,7 +153,12 @@ test('the marks change nothing of the drive, and a new run clears them', () => {
 const bits = Object.fromEntries(kinds.wall.outcomes.map(({ id, bit }) => [id, bit]))
 
 test('the harder the blow, the more of the wall comes off', () => {
-  const broken = [[15, 'scuff'], [45, 'chip'], [90, 'crack'], [170, 'breach']].map(([kmh, expected]) => {
+  const broken = [
+    [15, 'scuff'],
+    [45, 'chip'],
+    [90, 'crack'],
+    [170, 'breach'],
+  ].map(([kmh, expected]) => {
     const { car, thrown, marks } = rub(90, kmh, { plan: kmh > 120 ? bits.breach : 0 })
     assert.equal(outcomeOf(car.contacts[0]), expected)
     assert.deepEqual(marks.counts, { patches: 1, breaches: expected === 'breach' ? 1 : 0, dropped: 0 })
@@ -122,9 +175,10 @@ test('a cornice is as likely as the table says', () => {
 
 test('only the initial impact ejects bricks and the loose rim drops once', () => {
   for (const plan of [bits.breach, bits.embed]) {
-    const { car, effects, thrown } = rub(90, 170, { seconds: .2, plan })
+    const { car, effects, thrown } = rub(90, 170, { seconds: 0.2, plan })
     assert.ok(thrown.some(({ part, vy }) => part === 'brick' && vy > 0))
-    const initial = thrown.length, drops = []
+    const initial = thrown.length,
+      drops = []
     for (let frame = 0; frame < 600; frame++) {
       const before = thrown.length
       effects.render(car, 1 / 60)
@@ -137,14 +191,21 @@ test('only the initial impact ejects bricks and the loose rim drops once', () =>
 })
 
 test('the buried finale drops masonry only on the two blows that crush the bonnet', () => {
-  const { car } = rub(90, 170, { seconds: .2, plan: bits.embed })
+  const { car } = rub(90, 170, { seconds: 0.2, plan: bits.embed })
   const index = endings.find(({ id }) => id === 'buried').index
   car.wreck.endings = endingBit.buried
-  const thrown = [], noop = () => {}
+  const thrown = [],
+    noop = () => {}
   const pieces = createSetPieces({
-    car: { anchor: (point, target) => target.fromArray(point) }, scene: new Group(), models: new Map(), ground: () => 0,
-    debris: { throw: chunk => thrown.push(chunk) }, camera: { direct: noop }, particles: { emit: noop },
-    sound: { bang: noop, thud: noop, clang: noop, glass: noop, knock: noop }, random: () => .1,
+    car: { anchor: (point, target) => target.fromArray(point) },
+    scene: new Group(),
+    models: new Map(),
+    ground: () => 0,
+    debris: { throw: chunk => thrown.push(chunk) },
+    camera: { direct: noop },
+    particles: { emit: noop },
+    sound: { bang: noop, thud: noop, clang: noop, glass: noop, knock: noop },
+    random: () => 0.1,
   })
   for (const age of falls) {
     const before = thrown.length
@@ -162,9 +223,18 @@ test('a piece of cornice comes down on the car or beside it a moment later, once
   let onto = 0
   for (let seed = 1; seed <= 12; seed++) {
     const obstacles = createObstacles()
-    obstacles.add({ kind: 'wall', at: [-50, 0], to: [50, 0], radius: .15, base: 0, bottom: 0, top: 15, eaves: 9 })
-    const car = Object.assign(createDrive(course, undefined, seed, obstacles), { point: [0, -4], heading: Math.PI / 2, speed: 40, forwardSpeed: 40, vz: 40, gear: 4, crashPlan: bits.cornice })
-    let gap = Infinity, first = 0
+    obstacles.add({ kind: 'wall', at: [-50, 0], to: [50, 0], radius: 0.15, base: 0, bottom: 0, top: 15, eaves: 9 })
+    const car = Object.assign(createDrive(course, undefined, seed, obstacles), {
+      point: [0, -4],
+      heading: Math.PI / 2,
+      speed: 40,
+      forwardSpeed: 40,
+      vz: 40,
+      gear: 4,
+      crashPlan: bits.cornice,
+    })
+    let gap = Infinity,
+      first = 0
     for (let i = 0; i < 480; i++) {
       stepDrive(course, car, coast, dt)
       const [piece] = car.loose
@@ -175,7 +245,7 @@ test('a piece of cornice comes down on the car or beside it a moment later, once
       }
     }
     assert.equal(car.loose.length, 1)
-    assert.ok(car.loose[0].resting && car.loose[0].y < .4)
+    assert.ok(car.loose[0].resting && car.loose[0].y < 0.4)
     assert.ok(first > 120 && first < 320, `${first} ticks`)
     assert.ok(gap < 3.2, `${gap} m from the car`)
     const struck = car.contacts.filter(({ kind }) => kind === 'masonry')
@@ -187,20 +257,46 @@ test('a piece of cornice comes down on the car or beside it a moment later, once
 
 test('a low wall has no cornice to lose', () => {
   const obstacles = createObstacles()
-  obstacles.add({ kind: 'wall', at: [-50, 0], to: [50, 0], radius: .15, base: 0, bottom: 0, top: 1.3 })
-  const car = Object.assign(createDrive(course, undefined, 1, obstacles), { point: [0, -4], heading: Math.PI / 2, speed: 40, forwardSpeed: 40, vz: 40, gear: 4, crashPlan: bits.cornice })
+  obstacles.add({ kind: 'wall', at: [-50, 0], to: [50, 0], radius: 0.15, base: 0, bottom: 0, top: 1.3 })
+  const car = Object.assign(createDrive(course, undefined, 1, obstacles), {
+    point: [0, -4],
+    heading: Math.PI / 2,
+    speed: 40,
+    forwardSpeed: 40,
+    vz: 40,
+    gear: 4,
+    crashPlan: bits.cornice,
+  })
   for (let i = 0; i < 60; i++) stepDrive(course, car, coast, dt)
   assert.equal(car.loose.length, 0)
 })
 
 test('a hedge bursts into leaves, leaves light scratches on both flanks and breaks each drawn piece once', () => {
-  const obstacles = createObstacles(), ids = Array.from({ length: 12 }, (_, i) => obstacles.add({ kind: 'hedge', at: [0, -3.9 + .65 * i], to: [0, -3.25 + .65 * i], radius: .25, base: 0, bottom: 0, top: .62 }))
-  const car = Object.assign(createDrive(course, undefined, 1, obstacles), { point: [-5, 0], heading: 0, speed: 16, forwardSpeed: 16, vx: 16, gear: 2 })
-  const asked = [], scratches = [], leaves = [], marks = createWallMarks(), rushes = []
+  const obstacles = createObstacles(),
+    ids = Array.from({ length: 12 }, (_, i) =>
+      obstacles.add({ kind: 'hedge', at: [0, -3.9 + 0.65 * i], to: [0, -3.25 + 0.65 * i], radius: 0.25, base: 0, bottom: 0, top: 0.62 }),
+    )
+  const car = Object.assign(createDrive(course, undefined, 1, obstacles), {
+    point: [-5, 0],
+    heading: 0,
+    speed: 16,
+    forwardSpeed: 16,
+    vx: 16,
+    gear: 2,
+  })
+  const asked = [],
+    scratches = [],
+    leaves = [],
+    marks = createWallMarks(),
+    rushes = []
   const effects = createWallEffects({
-    marks, skins: new Map(), car: { scratch: mark => scratches.push(mark) }, particles: { emit: particle => leaves.push(particle) }, debris: { throw() {} },
+    marks,
+    skins: new Map(),
+    car: { scratch: mark => scratches.push(mark) },
+    particles: { emit: particle => leaves.push(particle) },
+    debris: { throw() {} },
     sound: { grate() {}, screech() {}, brush: level => rushes.push(level) },
-    breakOff: (id, x, z) => (asked.push(id), [{ x, z, angle: 0, long: .65, wide: .5 }]),
+    breakOff: (id, x, z) => (asked.push(id), [{ x, z, angle: 0, long: 0.65, wide: 0.5 }]),
   })
   for (let i = 0; i < 90; i++) {
     stepDrive(course, car, coast, dt)
@@ -212,5 +308,5 @@ test('a hedge bursts into leaves, leaves light scratches on both flanks and brea
   assert.ok(leaves.length > 30 && leaves.every(({ g, r }) => g > r))
   assert.ok(rushes.length >= 1)
   assert.deepEqual([...new Set(scratches.map(({ normalX }) => normalX))].sort(), [-1, 1])
-  assert.ok(scratches.every(({ depth }) => depth < .45))
+  assert.ok(scratches.every(({ depth }) => depth < 0.45))
 })

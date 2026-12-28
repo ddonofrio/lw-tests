@@ -10,7 +10,7 @@ const streetRadius = 85
 
 export function describePosition(x: number, z: number, yaw: number) {
   const [col, row] = tileCoordinates(x, z)
-  const degrees = Math.round(-yaw * 180 / Math.PI)
+  const degrees = Math.round((-yaw * 180) / Math.PI)
   const bearing = ((degrees % 360) + 360) % 360
   return { chunk: `${col}_${row}`, direction: compass[Math.round(bearing / 45) % compass.length], bearing }
 }
@@ -33,7 +33,7 @@ function insideBoundary(ring: Point[], x: number, z: number) {
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [ax, az] = ring[j]
     const [bx, bz] = ring[i]
-    if ((az > z) !== (bz > z) && x < ax + (bx - ax) * (z - az) / (bz - az)) inside = !inside
+    if (az > z !== bz > z && x < ax + ((bx - ax) * (z - az)) / (bz - az)) inside = !inside
   }
   return inside
 }
@@ -43,16 +43,11 @@ export function createLocationLookup(readJson: ReadJson, ground: (x: number, z: 
 
   return async (x: number, z: number): Promise<LocationDetails> => {
     if (ground(x, z) < 0) return { street: '', area: 'Open water', landmark: '' }
-    metadata ??= Promise.all([
-      readJson<PlaceIndex>('geo/places.json'),
-      readJson<Point[]>('geo/boundary.json'),
-    ]).catch(error => {
+    metadata ??= Promise.all([readJson<PlaceIndex>('geo/places.json'), readJson<Point[]>('geo/boundary.json')]).catch(error => {
       metadata = undefined
       throw error
     })
-    const [[places, boundary], street] = await Promise.all([
-      metadata, roads.nearestNamed(x, z, streetRadius).catch(() => ''),
-    ])
+    const [[places, boundary], street] = await Promise.all([metadata, roads.nearestNamed(x, z, streetRadius).catch(() => '')])
     return {
       street,
       area: nearestPlace(places.areas, x, z, 1350) || (insideBoundary(boundary, x, z) ? 'Boadilla del Monte' : ''),

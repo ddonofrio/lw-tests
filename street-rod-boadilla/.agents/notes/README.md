@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Enforce code size and formatting](2026-12-28-quality.md)
+
 - [Start Bad Times at 20 seconds and boost its gain](2026-12-27-bad-times.md)
 
 - [Save selections through the editor machine’s network address](2026-12-27-editor-local-save.md)

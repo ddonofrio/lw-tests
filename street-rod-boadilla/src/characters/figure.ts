@@ -5,34 +5,217 @@ import type { Pose } from './pose.ts'
 // Everything that makes one character. Metres, Y up, facing +Z, with the character's left along +X.
 export type Figure = {
   name: string
-  height: number                             // in metres. The tables are drawn for `drawnHeight` and scaled to this
+  height: number // in metres. The tables are drawn for `drawnHeight` and scaled to this
   drawnHeight: number
-  detail: number                             // 1 draws the rings as they are, 2 rounds them with twice as many
-  tone: number                               // multiplies every colour, to fit the light of the scene
+  detail: number // 1 draws the rings as they are, 2 rounds them with twice as many
+  tone: number // multiplies every colour, to fit the light of the scene
   palette: Record<string, number>
   joints: Record<string, { parent?: string; at: Point }>
-  scales?: Record<string, number>            // joints drawn larger or smaller, with everything they carry
+  scales?: Record<string, number> // joints drawn larger or smaller, with everything they carry
   lofts: readonly Loft[]
   pieces: readonly Piece[]
-  faces: Record<string, readonly string[]>   // the joints that show for each expression. All others of these joints hide
-  soles: readonly { joint: string; at: Point }[]  // the points that can touch the ground
-  pelvis?: string                            // the joint a pose moves with `sway`
-  legs?: readonly { thigh: string; shin: string; foot: string }[]  // straight down in the bind pose. They keep their feet in place
-  tail?: readonly string[]                   // joints of the hair that swings, from the root to the tip
+  faces: Record<string, readonly string[]> // the joints that show for each expression. All others of these joints hide
+  soles: readonly { joint: string; at: Point }[] // the points that can touch the ground
+  pelvis?: string // the joint a pose moves with `sway`
+  legs?: readonly { thigh: string; shin: string; foot: string }[] // straight down in the bind pose. They keep their feet in place
+  tail?: readonly string[] // joints of the hair that swings, from the root to the tip
   tailTip?: Point
 }
 
 const degrees = Math.PI / 180
 const hidden = 1e-4
 
-export function buildFigure(figure: Figure) {
-  const names = Object.keys(figure.joints)
+export function buildFigure(...args: ConstructorParameters<typeof BuildFigureSession>) {
+  return new BuildFigureSession(...args).api()
+}
+
+class BuildFigureSession {
+  figure
+  names
+  geometry
+  group
+  body
+  bones
+  mesh
+  switches
+  sole = new THREE.Vector3()
+  pelvis
+  pelvisHome
+  legs
+  reach = new THREE.Vector3()
+  bent = new THREE.Vector3()
+  up
+  across
+  swing = new THREE.Quaternion()
+  twist = new THREE.Quaternion()
+  frame = new THREE.Quaternion()
+  knee = new THREE.Quaternion()
+  constructor(figure: Figure) {
+    this.figure = figure
+
+    this.names = Object.keys(figure.joints)
+    const { geometry, group, body, bones, mesh } = assembleFigure(figure, this.names)
+    this.geometry = geometry
+    this.group = group
+    this.body = body
+    this.bones = bones
+    this.mesh = mesh
+
+    this.switches = new Set(Object.values(figure.faces).flat())
+
+    this.pelvis = figure.pelvis ? this.bones[figure.pelvis] : undefined
+    this.pelvisHome = this.pelvis?.position.clone()
+    this.legs = makeLegs(figure, this.bones)
+
+    this.up = new THREE.Vector3(0, 1, 0)
+    this.across = new THREE.Vector3(1, 0, 0)
+
+    this.setFace(Object.keys(figure.faces)[0])
+  }
+
+  // The legs of the pose say where the feet stand, with the pelvis level. Then the pelvis moves and turns,
+  // and each leg bends to keep its foot there. Without this the body would hang from a fixed pelvis.
+  plant = (pose: Pose) => {
+    if (!this.pelvis || !this.pelvisHome) return
+    const turned = this.pelvis.quaternion.clone()
+    this.pelvis.quaternion.identity()
+    this.pelvis.position.copy(this.pelvisHome)
+    this.group.updateMatrixWorld(true)
+    for (const leg of this.legs) {
+      const [x, y, z] = pose.steps?.[leg.name] ?? [0, 0, 0]
+      this.body.worldToLocal(leg.foot.getWorldPosition(leg.ankle)).add(this.reach.set(x, y, z))
+      leg.foot.getWorldQuaternion(leg.flat)
+      const footing = pose.feet?.[leg.name]
+      leg.ground = footing ? footing.at[1] + (footing.lift ?? 0) : 0
+      if (footing) {
+        this.twist.setFromAxisAngle(this.up, footing.yaw * degrees)
+        leg.ankle.applyQuaternion(this.twist).add(this.reach.set(footing.at[0], leg.ground, footing.at[2]))
+        leg.flat.premultiply(this.twist)
+      }
+    }
+    const [x, y, z] = pose.sway ?? [0, 0, 0]
+    this.pelvis.quaternion.copy(turned)
+    this.pelvis.position.set(this.pelvisHome.x + x, this.pelvisHome.y + y, this.pelvisHome.z + z)
+    this.group.updateMatrixWorld(true)
+    this.pelvis.getWorldQuaternion(this.frame)
+    for (const leg of this.legs) {
+      this.pelvis.worldToLocal(this.body.localToWorld(this.reach.copy(leg.ankle))).sub(leg.thigh.position)
+      const { upper, lower } = leg
+      const far = THREE.MathUtils.clamp(this.reach.length(), Math.abs(upper - lower) + 1e-4, upper + lower - 1e-4)
+      const flex = Math.PI - Math.acos(THREE.MathUtils.clamp((upper * upper + lower * lower - far * far) / (2 * upper * lower), -1, 1))
+      // Where the ankle is from the hip with the thigh straight down and the knee bent.
+      this.twist.setFromAxisAngle(this.up, (pose.turns[leg.twist]?.[1] ?? 0) * degrees)
+      this.bent
+        .set(0, -upper - lower * Math.cos(flex), -lower * Math.sin(flex))
+        .applyQuaternion(this.twist)
+        .normalize()
+      leg.thigh.quaternion.copy(this.swing.setFromUnitVectors(this.bent, this.reach.normalize())).multiply(this.twist)
+      leg.shin.quaternion.copy(this.knee.setFromAxisAngle(this.across, flex))
+      // The sole stays as flat as the pose left it.
+      leg.foot.quaternion.copy(this.frame).multiply(leg.thigh.quaternion).multiply(this.knee).invert().multiply(leg.flat)
+    }
+  }
+
+  setFace = (name: string) => {
+    for (const joint of this.switches) this.bones[joint].scale.setScalar(this.figure.faces[name].includes(joint) ? 1 : hidden)
+  }
+
+  // Applies a pose and stands the figure on its lowest foot, `lift` metres above the ground.
+  setPose = (pose: Pose) => {
+    applyPose(this.figure, this.names, this.body, this.bones, this.plant, pose)
+    this.group.updateMatrixWorld(true)
+    let lowest = Infinity
+    for (const { joint, at } of this.figure.soles) {
+      const from = this.figure.joints[joint].at
+      this.bones[joint].localToWorld(this.sole.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]))
+      // Each foot stands on its own ground, which matters on a kerb.
+      const ground = this.legs.find(leg => leg.name === joint)?.ground ?? 0
+      lowest = Math.min(lowest, this.group.worldToLocal(this.sole).y - ground * this.body.scale.y)
+    }
+    this.body.position.y = (pose.lift ?? 0) * this.body.scale.y - lowest
+    this.group.updateMatrixWorld(true)
+  }
+
+  api() {
+    const owner = this
+    return figureControls(owner.figure, owner.geometry, owner.group, owner.bones, owner.mesh, owner.setFace, owner.setPose)
+  }
+}
+
+function applyPose(
+  figure: Figure,
+  names: string[],
+  body: THREE.Group<THREE.Object3DEventMap>,
+  bones: Record<string, THREE.Bone<THREE.Object3DEventMap>>,
+  plant: (pose: Pose) => void,
+  pose: Pose,
+) {
+  for (const name of names) {
+    if (figure.tail?.includes(name)) continue
+    const [x, y, z] = pose.turns[name] ?? [0, 0, 0]
+    bones[name].rotation.set(x * degrees, y * degrees, z * degrees)
+  }
+  body.position.y = 0
+  plant(pose)
+}
+
+function figureControls(
+  figure: Figure,
+  geometry: THREE.BufferGeometry<THREE.NormalBufferAttributes, THREE.BufferGeometryEventMap>,
+  group: THREE.Group<THREE.Object3DEventMap>,
+  bones: Record<string, THREE.Bone<THREE.Object3DEventMap>>,
+  mesh: THREE.SkinnedMesh<
+    THREE.BufferGeometry<THREE.NormalBufferAttributes, THREE.BufferGeometryEventMap>,
+    THREE.MeshStandardMaterial,
+    THREE.Object3DEventMap
+  >,
+  setFace: (name: string) => void,
+  setPose: (pose: Pose) => void,
+) {
+  return {
+    group,
+    mesh,
+    bones,
+    setFace,
+    setPose,
+    scale: figure.height / figure.drawnHeight,
+    triangles: geometry.attributes.position.count / 3,
+    dispose() {
+      group.removeFromParent()
+      geometry.dispose()
+      mesh.material.dispose()
+      mesh.skeleton.dispose()
+    },
+  }
+}
+
+function makeLegs(figure: Figure, bones: Record<string, THREE.Bone<THREE.Object3DEventMap>>) {
+  const legs = (figure.legs ?? []).map(({ thigh, shin, foot }) => ({
+    thigh: bones[thigh],
+    shin: bones[shin],
+    foot: bones[foot],
+    name: foot,
+    twist: thigh,
+    upper: bones[shin].position.length(),
+    lower: bones[foot].position.length(),
+    ankle: new THREE.Vector3(),
+    flat: new THREE.Quaternion(),
+    ground: 0,
+  }))
+  return legs
+}
+
+function assembleFigure(figure: Figure, names: string[]) {
   const tints = new Map(Object.entries(figure.palette).map(([name, hex]) => [name, new THREE.Color(hex).multiplyScalar(figure.tone)]))
-  const assembly = skinnedAssembly(names, name => {
-    const tint = tints.get(name)
-    if (!tint) throw new Error(`${figure.name} has no colour called ${name}.`)
-    return tint
-  }, figure.detail)
+  const assembly = skinnedAssembly(
+    names,
+    name => {
+      const tint = tints.get(name)
+      if (!tint) throw new Error(`${figure.name} has no colour called ${name}.`)
+      return tint
+    },
+    figure.detail,
+  )
   figure.lofts.forEach(assembly.loft)
   figure.pieces.forEach(assembly.piece)
   const geometry = assembly.finish()
@@ -45,7 +228,7 @@ export function buildFigure(figure: Figure) {
   const bones: Record<string, THREE.Bone> = {}
   for (const name of names) {
     const { parent, at } = figure.joints[name]
-    const bone = bones[name] = new THREE.Bone()
+    const bone = (bones[name] = new THREE.Bone())
     bone.name = name
     bone.rotation.order = 'ZXY'
     bone.position.set(...at)
@@ -64,97 +247,7 @@ export function buildFigure(figure: Figure) {
   mesh.bind(new THREE.Skeleton(names.map(name => bones[name])))
 
   for (const [name, scale] of Object.entries(figure.scales ?? {})) bones[name].scale.setScalar(scale)
-
-  const switches = new Set(Object.values(figure.faces).flat())
-  const sole = new THREE.Vector3()
-  const pelvis = figure.pelvis ? bones[figure.pelvis] : undefined
-  const pelvisHome = pelvis?.position.clone()
-  const legs = (figure.legs ?? []).map(({ thigh, shin, foot }) => ({
-    thigh: bones[thigh], shin: bones[shin], foot: bones[foot], name: foot, twist: thigh,
-    upper: bones[shin].position.length(), lower: bones[foot].position.length(),
-    ankle: new THREE.Vector3(), flat: new THREE.Quaternion(), ground: 0,
-  }))
-  const reach = new THREE.Vector3(), bent = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), across = new THREE.Vector3(1, 0, 0)
-  const swing = new THREE.Quaternion(), twist = new THREE.Quaternion(), frame = new THREE.Quaternion(), knee = new THREE.Quaternion()
-
-  // The legs of the pose say where the feet stand, with the pelvis level. Then the pelvis moves and turns,
-  // and each leg bends to keep its foot there. Without this the body would hang from a fixed pelvis.
-  function plant(pose: Pose) {
-    if (!pelvis || !pelvisHome) return
-    const turned = pelvis.quaternion.clone()
-    pelvis.quaternion.identity()
-    pelvis.position.copy(pelvisHome)
-    group.updateMatrixWorld(true)
-    for (const leg of legs) {
-      const [x, y, z] = pose.steps?.[leg.name] ?? [0, 0, 0]
-      body.worldToLocal(leg.foot.getWorldPosition(leg.ankle)).add(reach.set(x, y, z))
-      leg.foot.getWorldQuaternion(leg.flat)
-      const footing = pose.feet?.[leg.name]
-      leg.ground = footing ? footing.at[1] + (footing.lift ?? 0) : 0
-      if (footing) {
-        twist.setFromAxisAngle(up, footing.yaw * degrees)
-        leg.ankle.applyQuaternion(twist).add(reach.set(footing.at[0], leg.ground, footing.at[2]))
-        leg.flat.premultiply(twist)
-      }
-    }
-    const [x, y, z] = pose.sway ?? [0, 0, 0]
-    pelvis.quaternion.copy(turned)
-    pelvis.position.set(pelvisHome.x + x, pelvisHome.y + y, pelvisHome.z + z)
-    group.updateMatrixWorld(true)
-    pelvis.getWorldQuaternion(frame)
-    for (const leg of legs) {
-      pelvis.worldToLocal(body.localToWorld(reach.copy(leg.ankle))).sub(leg.thigh.position)
-      const { upper, lower } = leg
-      const far = THREE.MathUtils.clamp(reach.length(), Math.abs(upper - lower) + 1e-4, upper + lower - 1e-4)
-      const flex = Math.PI - Math.acos(THREE.MathUtils.clamp((upper * upper + lower * lower - far * far) / (2 * upper * lower), -1, 1))
-      // Where the ankle is from the hip with the thigh straight down and the knee bent.
-      twist.setFromAxisAngle(up, (pose.turns[leg.twist]?.[1] ?? 0) * degrees)
-      bent.set(0, -upper - lower * Math.cos(flex), -lower * Math.sin(flex)).applyQuaternion(twist).normalize()
-      leg.thigh.quaternion.copy(swing.setFromUnitVectors(bent, reach.normalize())).multiply(twist)
-      leg.shin.quaternion.copy(knee.setFromAxisAngle(across, flex))
-      // The sole stays as flat as the pose left it.
-      leg.foot.quaternion.copy(frame).multiply(leg.thigh.quaternion).multiply(knee).invert().multiply(leg.flat)
-    }
-  }
-
-  function setFace(name: string) {
-    for (const joint of switches) bones[joint].scale.setScalar(figure.faces[name].includes(joint) ? 1 : hidden)
-  }
-
-  // Applies a pose and stands the figure on its lowest foot, `lift` metres above the ground.
-  function setPose(pose: Pose) {
-    for (const name of names) {
-      if (figure.tail?.includes(name)) continue
-      const [x, y, z] = pose.turns[name] ?? [0, 0, 0]
-      bones[name].rotation.set(x * degrees, y * degrees, z * degrees)
-    }
-    body.position.y = 0
-    plant(pose)
-    group.updateMatrixWorld(true)
-    let lowest = Infinity
-    for (const { joint, at } of figure.soles) {
-      const from = figure.joints[joint].at
-      bones[joint].localToWorld(sole.set(at[0] - from[0], at[1] - from[1], at[2] - from[2]))
-      // Each foot stands on its own ground, which matters on a kerb.
-      const ground = legs.find(leg => leg.name === joint)?.ground ?? 0
-      lowest = Math.min(lowest, group.worldToLocal(sole).y - ground * body.scale.y)
-    }
-    body.position.y = (pose.lift ?? 0) * body.scale.y - lowest
-    group.updateMatrixWorld(true)
-  }
-
-  setFace(Object.keys(figure.faces)[0])
-  return {
-    group, mesh, bones, setFace, setPose,
-    scale: figure.height / figure.drawnHeight,
-    triangles: geometry.attributes.position.count / 3,
-    dispose() {
-      group.removeFromParent()
-      geometry.dispose()
-      mesh.material.dispose()
-      mesh.skeleton.dispose()
-    },
-  }
+  return { geometry, group, body, bones, mesh }
 }
 
 export type BuiltFigure = ReturnType<typeof buildFigure>

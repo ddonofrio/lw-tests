@@ -14,15 +14,16 @@ import { createRoadSurface } from '../src/game/track-road-edge.ts'
 import { createDrivingCar } from '../src/game/vehicle.ts'
 
 const read = path => JSON.parse(readFileSync(new URL(`../public/tracks/${path}.json`, import.meta.url)))
-const paintedSurfaces = ['nacedero', ...streetBands.map(([id]) => id)].map(id => JSON.parse(readFileSync(
-  new URL(`../public/map-details/corridors/${id}-surfaces.json`, import.meta.url),
-)))
+const paintedSurfaces = ['nacedero', ...streetBands.map(([id]) => id)].map(id =>
+  JSON.parse(readFileSync(new URL(`../public/map-details/corridors/${id}-surfaces.json`, import.meta.url))),
+)
 const road = createRoadSurface(paintedSurfaces)
 
 for (const { id, race } of read('index').tracks) {
   test(`${id}: the final 200 m use the valid race progression on each route`, () => {
     const track = prepareRace(createTrack(read(id)), race)
-    const route = createRoute(track), course = createCourse(track)
+    const route = createRoute(track),
+      course = createCourse(track)
     for (const [branch, { length }] of route.branches.entries()) {
       const cue = createFinishCue(course, route)
       const drive = createDrive(course)
@@ -44,30 +45,50 @@ for (const { id, race } of read('index').tracks) {
   })
 
   test(`${id}: the banner fits the painted crossing and Claudia stands on its right`, () => {
-    const track = createTrack(read(id)), route = createRoute(track)
-    const { point: [x, z], direction: [dx, dz] } = track.finish
+    const track = createTrack(read(id)),
+      route = createRoute(track)
+    const {
+      point: [x, z],
+      direction: [dx, dz],
+    } = track.finish
     const across = finishPaintSpan(track.finish, paintedSurfaces)
     assert.ok(across[0] > -3.9 && across[0] < -3.5 && across[1] < 3.9 && across[1] > 3.5, across)
-    const scene = createFinishScene(createCourse(track), route, () => 10, paintedSurfaces, () => 1)
+    const scene = createFinishScene(
+      createCourse(track),
+      route,
+      () => 10,
+      paintedSurfaces,
+      () => 1,
+    )
     const [banner, claudia] = scene.group.children
-    const offsetX = claudia.position.x - x, offsetZ = claudia.position.z - z
+    const offsetX = claudia.position.x - x,
+      offsetZ = claudia.position.z - z
     assert.ok(offsetZ * dx - offsetX * dz > across[1])
     assert.ok(Math.abs(offsetX * dx + offsetZ * dz) < 1e-9)
     assert.equal(claudia.position.y, 10)
     assert.ok([surfaceNumber.asphalt, surfaceNumber.stone].includes(road(claudia.position.x, claudia.position.z)))
-    assert.ok(dx * Math.sin(claudia.rotation.y) + dz * Math.cos(claudia.rotation.y) < -.8)
+    assert.ok(dx * Math.sin(claudia.rotation.y) + dz * Math.cos(claudia.rotation.y) < -0.8)
     assert.equal(banner.visible, true)
     assert.equal(claudia.visible, false)
     scene.dispose()
   })
 }
 
-const track = createTrack({ version: 1, name: 'Straight', points: [[0, 0], [300, 0]], checkpoints: [] })
+const track = createTrack({
+  version: 1,
+  name: 'Straight',
+  points: [
+    [0, 0],
+    [300, 0],
+  ],
+  checkpoints: [],
+})
 const course = createCourse(track)
 const route = createRoute(track)
 
 test('a visible marshal waves on the approaching straight, then lowers on a valid nose crossing', () => {
-  const cue = createFinishCue(course, route), drive = createDrive(course)
+  const cue = createFinishCue(course, route),
+    drive = createDrive(course)
   drive.startedAt = 0
   function observe(time, x, z, nose, clear = true) {
     drive.activeTime = time
@@ -97,7 +118,11 @@ test('the finish cue rejects a gap, wrong-way crossing and a crossing beyond the
   const drive = createDrive(course)
   drive.startedAt = 0
   drive.vx = 10
-  for (const [from, to, gap] of [[[299, 6], [301, 6], false], [[301, 0], [299, 0], false], [[299, 0], [301, 0], true]]) {
+  for (const [from, to, gap] of [
+    [[299, 6], [301, 6], false],
+    [[301, 0], [299, 0], false],
+    [[299, 0], [301, 0], true],
+  ]) {
     const cue = createFinishCue(course, route)
     drive.activeTime = 20
     drive.point = [298, 0]
@@ -112,7 +137,11 @@ test('the finish cue rejects a gap, wrong-way crossing and a crossing beyond the
 test('each scaled road car trips the scarf with its own bumper before the race clock stops at the centre', () => {
   const reaches = []
   for (const [model, createCar] of Object.entries(carFactories)) {
-    const vehicle = createDrivingCar(() => 0, () => 0, createCar(true))
+    const vehicle = createDrivingCar(
+      () => 0,
+      () => 0,
+      createCar(true),
+    )
     const drive = createDrive(course, () => 0, 1, undefined, undefined, model)
     const cue = createFinishCue(course, route)
     drive.point = [293, 0]

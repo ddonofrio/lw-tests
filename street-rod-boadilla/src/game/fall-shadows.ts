@@ -33,15 +33,13 @@ export function createFallShadows(ground: (x: number, z: number) => number, capa
   const strength = new THREE.InstancedBufferAttribute(new Float32Array(capacity), 1).setUsage(THREE.DynamicDrawUsage)
   geometry.setAttribute('strength', strength)
   const material = new THREE.ShaderMaterial({ vertexShader, fragmentShader, transparent: true, depthWrite: false, fog: false })
-  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
-  mesh.name = 'Fall shadows'
-  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
-  mesh.frustumCulled = false
-  mesh.renderOrder = 2
-  mesh.count = 0
-  mesh.visible = false
-  const matrix = new THREE.Matrix4(), place = new THREE.Vector3(), scale = new THREE.Vector3()
-  const normal = new THREE.Vector3(), tilt = new THREE.Quaternion(), turn = new THREE.Quaternion()
+  const mesh = shadowMesh(capacity, geometry, material)
+  const matrix = new THREE.Matrix4(),
+    place = new THREE.Vector3(),
+    scale = new THREE.Vector3()
+  const normal = new THREE.Vector3(),
+    tilt = new THREE.Quaternion(),
+    turn = new THREE.Quaternion()
 
   return {
     mesh,
@@ -54,12 +52,17 @@ export function createFallShadows(ground: (x: number, z: number) => number, capa
     cast(x: number, y: number, z: number, heading: number, length: number, width: number) {
       const floor = ground(x, z)
       if (mesh.count === capacity || !Number.isFinite(floor) || floor === missing) return
-      const east = ground(x + .3, z), south = ground(x, z + .3), height = Math.max(0, y - floor)
-      normal.set(east === missing ? 0 : (floor - east) / .3 || 0, 1, south === missing ? 0 : (floor - south) / .3 || 0).normalize()
+      const east = ground(x + 0.3, z),
+        south = ground(x, z + 0.3),
+        height = Math.max(0, y - floor)
+      normal.set(east === missing ? 0 : (floor - east) / 0.3 || 0, 1, south === missing ? 0 : (floor - south) / 0.3 || 0).normalize()
       tilt.setFromUnitVectors(up, normal).multiply(turn.setFromAxisAngle(up, -heading))
-      const blur = 1.35 + .13 * height
-      mesh.setMatrixAt(mesh.count, matrix.compose(place.set(x, floor + .025, z), tilt, scale.set(length * blur + .04 * height, 1, width * blur + .04 * height)))
-      strength.setX(mesh.count, Math.max(.2, .62 - .06 * height))
+      const blur = 1.35 + 0.13 * height
+      mesh.setMatrixAt(
+        mesh.count,
+        matrix.compose(place.set(x, floor + 0.025, z), tilt, scale.set(length * blur + 0.04 * height, 1, width * blur + 0.04 * height)),
+      )
+      strength.setX(mesh.count, Math.max(0.2, 0.62 - 0.06 * height))
       mesh.count++
       mesh.visible = mesh.instanceMatrix.needsUpdate = strength.needsUpdate = true
     },
@@ -71,4 +74,16 @@ export function createFallShadows(ground: (x: number, z: number) => number, capa
     },
   }
 }
+
+function shadowMesh(capacity: number, geometry: THREE.PlaneGeometry, material: THREE.ShaderMaterial) {
+  const mesh = new THREE.InstancedMesh(geometry, material, capacity)
+  mesh.name = 'Fall shadows'
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage)
+  mesh.frustumCulled = false
+  mesh.renderOrder = 2
+  mesh.count = 0
+  mesh.visible = false
+  return mesh
+}
+
 export type FallShadows = ReturnType<typeof createFallShadows>

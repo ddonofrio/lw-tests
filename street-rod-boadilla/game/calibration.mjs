@@ -12,7 +12,7 @@ function localAddress(address) {
 function allowed(request) {
   const remote = localAddress(request.socket.remoteAddress)
   const local = localAddress(request.socket.localAddress)
-  if (!remote || remote !== '127.0.0.1' && remote !== '::1' && remote !== local) return false
+  if (!remote || (remote !== '127.0.0.1' && remote !== '::1' && remote !== local)) return false
   const site = request.headers['sec-fetch-site']
   if (site === 'same-site' || site === 'cross-site') return false
   const { host, origin } = request.headers
@@ -22,8 +22,9 @@ function allowed(request) {
 }
 
 async function info(path) {
-  try { return await lstat(path) }
-  catch (error) {
+  try {
+    return await lstat(path)
+  } catch (error) {
     if (error.code !== 'ENOENT') throw error
   }
 }
@@ -40,12 +41,21 @@ async function readFinish(request, expectedTrack) {
     chunks.push(chunk)
   }
   let data
-  try { data = JSON.parse(Buffer.concat(chunks).toString('utf8')) }
-  catch { return { status: 400 } }
+  try {
+    data = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+  } catch {
+    return { status: 400 }
+  }
   const { track, splits, elapsed } = data ?? {}
-  if (track !== expectedTrack || !Array.isArray(splits) || splits.length !== 4 ||
+  if (
+    track !== expectedTrack ||
+    !Array.isArray(splits) ||
+    splits.length !== 4 ||
     !splits.every((time, i) => Number.isFinite(time) && time > (splits[i - 1] ?? 0)) ||
-    !Number.isFinite(elapsed) || elapsed <= splits[3]) return { status: 400 }
+    !Number.isFinite(elapsed) ||
+    elapsed <= splits[3]
+  )
+    return { status: 400 }
   return { payload: { track, splits, elapsed } }
 }
 
@@ -58,14 +68,19 @@ async function capture(folder, file, flag, payload, continuous) {
     // Practice on Track 2 keeps the latest complete lap until calibration is disarmed.
     if (continuous) return await rename(draft, file)
     // Publish a complete file exclusively, even if another POST is writing at the same time.
-    try { await link(draft, file) }
-    catch (error) {
+    try {
+      await link(draft, file)
+    } catch (error) {
       if (error.code === 'EEXIST') return
       throw error
     }
-    await unlink(flag).catch(error => { if (error.code !== 'ENOENT') throw error })
+    await unlink(flag).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
   } finally {
-    await unlink(draft).catch(error => { if (error.code !== 'ENOENT') throw error })
+    await unlink(draft).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
     await rmdir(writing)
   }
 }
@@ -79,7 +94,8 @@ export function gameCalibration(folder) {
         const continuous = request.url === endpoint + '/track-2'
         if (!continuous && request.url !== endpoint) return next()
         const slot = continuous ? 'calibration-track-2' : 'calibration'
-        const file = join(folder, slot + '.json'), flag = join(folder, slot + '-armed')
+        const file = join(folder, slot + '.json'),
+          flag = join(folder, slot + '-armed')
         response.setHeader('Cache-Control', 'no-store')
         function end(status) {
           response.statusCode = status

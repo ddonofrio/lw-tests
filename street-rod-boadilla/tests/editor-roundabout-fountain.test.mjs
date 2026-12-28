@@ -43,7 +43,10 @@ test('the basin has level water and the fountain batches stone, water and moving
     if (Math.hypot(vertices.getX(i), vertices.getZ(i)) > 2) outside.push(vertices.getY(i))
   }
   assert.ok(outside.length >= 32)
-  assert.ok(outside.every(height => height === outside[0]), 'the outer pool stays horizontal on the slope')
+  assert.ok(
+    outside.every(height => height === outside[0]),
+    'the outer pool stays horizontal on the slope',
+  )
   assert.equal(group.children.length, 3)
   assert.ok(group.children.every(mesh => mesh.isMesh && !Array.isArray(mesh.material) && !mesh.material.transparent))
   assert.ok(spray.isInstancedMesh && spray.count > 0 && spray.count <= 48)
@@ -51,7 +54,7 @@ test('the basin has level water and the fountain batches stone, water and moving
   update(0, group.position.x, group.position.z)
   spray.getMatrixAt(0, matrix)
   const first = matrix.clone()
-  update(.25, group.position.x, group.position.z)
+  update(0.25, group.position.x, group.position.z)
   spray.getMatrixAt(0, matrix)
   assert.ok(!matrix.equals(first), 'the spray advances with render time')
 })

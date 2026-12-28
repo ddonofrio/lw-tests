@@ -7,13 +7,15 @@ import { prepareGrid, startGrid } from '../../game/ai-grid.mjs'
 
 const town = await prepareGrid('track-2')
 const trials = Number(process.argv[2] ?? 48)
-const first = Number(process.argv[3] ?? 1), last = Number(process.argv[4] ?? 6)
+const first = Number(process.argv[3] ?? 1),
+  last = Number(process.argv[4] ?? 6)
 const round = Number(process.argv[5] ?? 0)
 if (!Number.isSafeInteger(round) || round < 0) throw Error('Expected a non-negative seed offset')
-if (![first, last, trials].every(Number.isInteger) || first < 1 || last > 6 || first > last || trials < 1) throw Error('Expected trials, first pack and last pack')
+if (![first, last, trials].every(Number.isInteger) || first < 1 || last > 6 || first > last || trials < 1)
+  throw Error('Expected trials, first pack and last pack')
 for (let count = first; count <= last; count++) {
   let seed = count * 431 + round
-  const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296
+  const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296
   const vary = (v, amount) => +(v + (2 * random() - 1) * amount).toFixed(6)
   const players = Array.from({ length: count }, (_, i) => ({ id: String(i + 1), car: 'mini', ai: true }))
   if (count < 6) players.unshift({ id: '0', car: 'hatch', ai: false })
@@ -25,45 +27,22 @@ for (let count = first; count <= last; count++) {
     const lineup = pressure && count === 1 ? [{ id: '0', car: 'mini', ai: true }, players[1]] : players
     const grid = startGrid({ ...town, candidate: model }, lineup, 0)
     const hunter = grid.bots.at(-1).drive
-    let defences = 0, target
-    while (!grid.done()) {
-      const before = hunter.forwardSpeed
-      grid.step()
-      if (!pressure || hunter.flight.flying || grid.bots.at(-1).race.result && hunter.finishedAt === undefined) continue
-      if (hunter.finishedAt === undefined && hunter.forwardSpeed > before && hunter.throttle > .7 && hunter.speed < 48 && !hunter.shiftTime) {
-        const boost = 1.8 * tickSeconds
-        hunter.vx += boost * Math.cos(hunter.heading)
-        hunter.vz += boost * Math.sin(hunter.heading)
-        hunter.forwardSpeed += boost
-        hunter.speed = Math.hypot(hunter.vx, hunter.vz)
-      }
-      if (!target && hunter.finishedAt === undefined) {
-        const dx = Math.cos(hunter.heading), dz = Math.sin(hunter.heading)
-        const lead = grid.bots.find(b => {
-          const x = b.drive.point[0] - hunter.point[0], z = b.drive.point[1] - hunter.point[1]
-          return !b.race.result && x * dx + z * dz > 4 && Math.hypot(x, z) < 14 &&
-            Math.abs(z * dx - x * dz) < 3 && hunter.speed > b.drive.speed + .8 && hunter.checkpoint === b.drive.checkpoint
-        })
-        if (lead) target = { drive: lead.drive, gate: hunter.checkpoint, controls: lead.controls, covers: lead.controls.covers }
-      } else if (target && (hunter.checkpoint > target.gate || hunter.finishedAt !== undefined)) {
-        const leader = target.drive.checkpointTimes[target.gate] ?? target.drive.finishedAt
-        const pursuer = hunter.checkpointTimes[target.gate] ?? hunter.finishedAt
-        if (leader < pursuer && target.controls.covers > target.covers) defences++
-        target = undefined
-      }
-    }
-    const runs = grid.bots.map(({ race: { result } }) => [...result.splits, ...result.outcome === 'finish' ? [result.elapsed] : []])
+    const defences = countDefences(pressure, grid, hunter)
+    const runs = grid.bots.map(({ race: { result } }) => [...result.splits, ...(result.outcome === 'finish' ? [result.elapsed] : [])])
     const pace = []
     const marks = best.map((_, i) => {
       const times = runs.map(run => run[i] - (run[i - 1] ?? 0))
       if (!times.every(Number.isFinite)) return null
-      const mean = times.reduce((a,b) => a + b, 0) / runs.length
-      pace[i] = .7 * Math.min(...times) + .3 * mean
+      const mean = times.reduce((a, b) => a + b, 0) / runs.length
+      pace[i] = 0.7 * Math.min(...times) + 0.3 * mean
       return +mean.toFixed(5)
     })
     let gaps = 0
     for (let i = 0; i < marks.length; i++) {
-      const [first, second] = runs.map(row => row[i]).filter(Number.isFinite).sort((a,b) => a - b)
+      const [first, second] = runs
+        .map(row => row[i])
+        .filter(Number.isFinite)
+        .sort((a, b) => a - b)
       if (second > first * 1.05) gaps++
     }
     const finished = runs.filter(row => row.length === 5).length
@@ -72,14 +51,21 @@ for (let count = first; count <= last; count++) {
     return { marks, pace, gaps, finished, defences, total, fastest }
   }
   for (let trial = 0; trial < trials; trial++) {
-    const spread = trial % 4 === 1 ? 1 : .35
+    const spread = trial % 4 === 1 ? 1 : 0.35
     const sectors = best.map(({ vector }, index) => {
       if (!trial) return vector
-      const parent = random() < .4 ? winner.sectors[index] : vector
-      return parent.map((v, i) => random() < .55 ? v : vary(v, spread * [.04, .4, .012, .0005, .8, .45, .6, 100, .25][i]))
+      const parent = random() < 0.4 ? winner.sectors[index] : vector
+      return parent.map((v, i) => (random() < 0.55 ? v : vary(v, spread * [0.04, 0.4, 0.012, 0.0005, 0.8, 0.45, 0.6, 100, 0.25][i])))
     })
-    const model = { version: 1, track: 'track-2', car: 'mini', sectors, spacing: trial ? vary(4.65, .6) : 4.8,
-      pass: trial ? vary(1.2, 1.1) : 1.25, cover: trial ? vary(.85, .55) : .8 }
+    const model = {
+      version: 1,
+      track: 'track-2',
+      car: 'mini',
+      sectors,
+      spacing: trial ? vary(4.65, 0.6) : 4.8,
+      pass: trial ? vary(1.2, 1.1) : 1.25,
+      cover: trial ? vary(0.85, 0.55) : 0.8,
+    }
     const race = evaluate(model, false)
     const { marks, finished } = race
     if (!trial) baseline = race
@@ -88,15 +74,64 @@ for (let count = first; count <= last; count++) {
     }
     // Eliminate slower candidates before the more expensive pressure trial.
     // Even five successful defences are worth less than a quarter second.
-    const cost = finished === count ? race.pace.reduce((a,b) => a+b, 0) - race.gaps * .18 : race.total
-    if (winner && cost > winner.loss + .1) continue
+    const cost = finished === count ? race.pace.reduce((a, b) => a + b, 0) - race.gaps * 0.18 : race.total
+    if (winner && cost > winner.loss + 0.1) continue
     const pressure = evaluate(model, true)
-    const loss = +(cost - pressure.defences * .02).toFixed(3)
-    if (!winner || loss < winner.loss || loss === winner.loss && race.fastest < winner.fastest) {
+    const loss = +(cost - pressure.defences * 0.02).toFixed(3)
+    if (!winner || loss < winner.loss || (loss === winner.loss && race.fastest < winner.fastest)) {
       winner = { ...model, count, trial, ...race, pressure, loss }
       console.log(count, trial, finished, marks.join('/'), pressure.defences)
     }
   }
   const suffix = round ? '-' + round : ''
-  await writeFile(new URL('../../.tmp/pack-' + count + suffix + '.json', import.meta.url), JSON.stringify({ ...winner, trials, round, baseline }, null, 2))
+  await writeFile(
+    new URL('../../.tmp/pack-' + count + suffix + '.json', import.meta.url),
+    JSON.stringify({ ...winner, trials, round, baseline }, null, 2),
+  )
+}
+
+function countDefences(pressure, grid, hunter) {
+  let defences = 0,
+    target
+  while (!grid.done()) {
+    const before = hunter.forwardSpeed
+    grid.step()
+    if (!pressure || hunter.flight.flying || (grid.bots.at(-1).race.result && hunter.finishedAt === undefined)) continue
+    if (
+      hunter.finishedAt === undefined &&
+      hunter.forwardSpeed > before &&
+      hunter.throttle > 0.7 &&
+      hunter.speed < 48 &&
+      !hunter.shiftTime
+    ) {
+      const boost = 1.8 * tickSeconds
+      hunter.vx += boost * Math.cos(hunter.heading)
+      hunter.vz += boost * Math.sin(hunter.heading)
+      hunter.forwardSpeed += boost
+      hunter.speed = Math.hypot(hunter.vx, hunter.vz)
+    }
+    if (!target && hunter.finishedAt === undefined) {
+      const dx = Math.cos(hunter.heading),
+        dz = Math.sin(hunter.heading)
+      const lead = grid.bots.find(b => {
+        const x = b.drive.point[0] - hunter.point[0],
+          z = b.drive.point[1] - hunter.point[1]
+        return (
+          !b.race.result &&
+          x * dx + z * dz > 4 &&
+          Math.hypot(x, z) < 14 &&
+          Math.abs(z * dx - x * dz) < 3 &&
+          hunter.speed > b.drive.speed + 0.8 &&
+          hunter.checkpoint === b.drive.checkpoint
+        )
+      })
+      if (lead) target = { drive: lead.drive, gate: hunter.checkpoint, controls: lead.controls, covers: lead.controls.covers }
+    } else if (target && (hunter.checkpoint > target.gate || hunter.finishedAt !== undefined)) {
+      const leader = target.drive.checkpointTimes[target.gate] ?? target.drive.finishedAt
+      const pursuer = hunter.checkpointTimes[target.gate] ?? hunter.finishedAt
+      if (leader < pursuer && target.controls.covers > target.covers) defences++
+      target = undefined
+    }
+  }
+  return defences
 }

@@ -1,4 +1,4 @@
-import type { MeshLambertMaterial } from 'three'
+import type { MeshLambertMaterial, WebGLRenderer, WebGLProgramParametersWithUniforms } from 'three'
 
 export const calvoParkGroundTile = '1_0'
 
@@ -9,11 +9,7 @@ export function applyCalvoParkGround(material: MeshLambertMaterial, span: number
   const key = material.customProgramCacheKey()
   material.customProgramCacheKey = () => `${key} with Calvo park ground`
   material.onBeforeCompile = function (shader, renderer) {
-    compile.call(this, shader, renderer)
-    shader.uniforms.parkGroundSpan = { value: span }
-    shader.vertexShader = `varying vec2 parkGroundPoint;\n${shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nparkGroundPoint = position.xz;',
-    )}`
+    shadePark.call(this, span, compile, shader, renderer)
     shader.fragmentShader = `
       varying vec2 parkGroundPoint;
       uniform float parkGroundSpan;
@@ -21,7 +17,9 @@ export function applyCalvoParkGround(material: MeshLambertMaterial, span: number
         vec2 edge = halfSize - abs(parkGroundPoint - centre);
         return smoothstep(0.0, 1.5, min(edge.x, edge.y));
       }
-      ${shader.fragmentShader.replace('#include <map_fragment>', `
+      ${shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
         #include <map_fragment>
         vec2 nearWater = vec2(579.0, 53.0);
         vec2 farWater = vec2(539.0, 72.0);
@@ -50,7 +48,23 @@ export function applyCalvoParkGround(material: MeshLambertMaterial, span: number
           vec3 grass = texture2D(map, vMapUv + delta).rgb;
           diffuseColor.rgb = mix(base, grass, extent * turquoise);
         }
-      `)}
+      `,
+      )}
     `
   }
+}
+
+function shadePark(
+  this: MeshLambertMaterial,
+  span: number,
+  compile: (parameters: WebGLProgramParametersWithUniforms, renderer: WebGLRenderer) => void,
+  shader: WebGLProgramParametersWithUniforms,
+  renderer: WebGLRenderer,
+) {
+  compile.call(this, shader, renderer)
+  shader.uniforms.parkGroundSpan = { value: span }
+  shader.vertexShader = `varying vec2 parkGroundPoint;\n${shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    '#include <begin_vertex>\nparkGroundPoint = position.xz;',
+  )}`
 }

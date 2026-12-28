@@ -1,18 +1,25 @@
 import * as THREE from 'three'
 
 export type Particle = {
-  x: number; y: number; z: number      // world position at birth, metres
-  vx: number; vy: number; vz: number   // world velocity at birth, m/s
-  life: number                         // seconds, above zero
-  age?: number                         // seconds already lived when emitted
-  size: number; grow: number           // diameter at birth and at death, metres
-  r: number; g: number; b: number      // linear colour
-  alpha: number                        // peak opacity or peak intensity
-  drag?: number                        // 1/s
-  lift?: number                        // vertical acceleration, m/s², positive rises
-  shape?: 0 | 1 | 2 | 3                // puff, streak, disc or leaf
-  glow?: number                        // 0 lit and blended, 1 unlit and additive
-  spin?: number                        // rad/s
+  x: number
+  y: number
+  z: number // world position at birth, metres
+  vx: number
+  vy: number
+  vz: number // world velocity at birth, m/s
+  life: number // seconds, above zero
+  age?: number // seconds already lived when emitted
+  size: number
+  grow: number // diameter at birth and at death, metres
+  r: number
+  g: number
+  b: number // linear colour
+  alpha: number // peak opacity or peak intensity
+  drag?: number // 1/s
+  lift?: number // vertical acceleration, m/s², positive rises
+  shape?: 0 | 1 | 2 | 3 // puff, streak, disc or leaf
+  glow?: number // 0 lit and blended, 1 unlit and additive
+  spin?: number // rad/s
 }
 
 const stride = 20
@@ -127,106 +134,144 @@ const fragmentShader = `
 
 // Every particle is written once at birth and the shader moves it from its age.
 // A full pool overwrites the oldest particle, so the memory and the draw stay bounded.
-export function createParticles(capacity = 2048) {
-  const geometry = new THREE.InstancedBufferGeometry()
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
-  geometry.setIndex([0, 1, 2, 0, 2, 3])
-  const buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * stride), stride)
-  buffer.setUsage(THREE.DynamicDrawUsage)
-  for (let i = 0; i < 5; i++) geometry.setAttribute(`a${i}`, new THREE.InterleavedBufferAttribute(buffer, 4, i * 4))
-  const uniforms = {
-    time: { value: 0 },
-    wind: { value: new THREE.Vector3(.8, 0, .35) },
-    sunDirection: { value: new THREE.Vector3(0, 1, 0) },
-    sun: { value: new THREE.Color(2, 2, 2) },
-    ambient: { value: new THREE.Color(1, 1, 1) },
-  }
-  // Premultiplied output with zero alpha adds light and with full alpha covers,
-  // so smoke, flames and sparks share this material and one draw call.
-  const material = new THREE.ShaderMaterial({
-    uniforms, vertexShader, fragmentShader,
-    transparent: true, depthWrite: false, fog: false, premultipliedAlpha: true,
-    blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-    blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-  })
-  const mesh = new THREE.Mesh(geometry, material)
-  mesh.name = 'Particles'
-  mesh.frustumCulled = false
-  mesh.renderOrder = 10
-  let time = 0, next = 0, emitted = 0
+export function createParticles(...args: ConstructorParameters<typeof ParticlesSession>) {
+  return new ParticlesSession(...args).api()
+}
 
-  function clear() {
-    time = next = emitted = 0
-    uniforms.time.value = 0
-    geometry.instanceCount = 0
-    mesh.visible = false
-    buffer.clearUpdateRanges()
-  }
-  clear()
+class ParticlesSession {
+  capacity
+  geometry
+  buffer
+  uniforms
+  material
+  mesh
+  time = 0
+  next = 0
+  emitted = 0
+  constructor(capacity = 2048) {
+    this.capacity = capacity
 
-  return {
-    mesh, clear,
-    emit(particle: Particle) {
-      const { x, y, z, vx, vy, vz, life, age = 0, size, grow, r, g, b, alpha,
-        drag = 0, lift = 0, shape = 0, glow = 0, spin = 0 } = particle
-      const start = next * stride
-      const data = buffer.array
-      data[start] = x
-      data[start + 1] = y
-      data[start + 2] = z
-      data[start + 3] = time - age
-      data[start + 4] = vx
-      data[start + 5] = vy
-      data[start + 6] = vz
-      data[start + 7] = life
-      data[start + 8] = size
-      data[start + 9] = grow
-      data[start + 10] = drag
-      data[start + 11] = lift
-      data[start + 12] = r
-      data[start + 13] = g
-      data[start + 14] = b
-      data[start + 15] = alpha
-      data[start + 16] = shape
-      data[start + 17] = glow
-      data[start + 18] = Math.random()
-      data[start + 19] = spin
-      // One dirty range per draw. Upload everything only if the cursor wraps first.
-      const dirty = buffer.updateRanges[0]
-      if (!dirty) buffer.addUpdateRange(start, stride)
-      else if (start === 0) {
-        dirty.start = 0
-        dirty.count = data.length
-      } else dirty.count = Math.max(dirty.count, start + stride - dirty.start)
-      buffer.needsUpdate = true
-      emitted++
-      next = (next + 1) % capacity
-      geometry.instanceCount = Math.min(capacity, emitted)
-      mesh.visible = true
-    },
-    advance(seconds: number) {
-      time += seconds
-      uniforms.time.value = time
-    },
-    setLighting(sunDirection: THREE.Vector3, sun: THREE.Color, ambient: THREE.Color) {
-      uniforms.sunDirection.value.copy(sunDirection).normalize()
-      uniforms.sun.value.copy(sun)
-      uniforms.ambient.value.copy(ambient)
-    },
-    stats() {
-      let live = 0
-      for (let i = 0; i < geometry.instanceCount; i++) {
-        const start = i * stride
-        if (time - buffer.array[start + 3] < buffer.array[start + 7]) live++
-      }
-      return { capacity, live, emitted }
-    },
-    dispose() {
-      mesh.removeFromParent()
-      geometry.dispose()
-      material.dispose()
-    },
+    this.geometry = new THREE.InstancedBufferGeometry()
+    this.geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3))
+    this.geometry.setIndex([0, 1, 2, 0, 2, 3])
+    this.buffer = new THREE.InstancedInterleavedBuffer(new Float32Array(capacity * stride), stride)
+    this.buffer.setUsage(THREE.DynamicDrawUsage)
+    for (let i = 0; i < 5; i++) this.geometry.setAttribute(`a${i}`, new THREE.InterleavedBufferAttribute(this.buffer, 4, i * 4))
+    this.uniforms = {
+      time: { value: 0 },
+      wind: { value: new THREE.Vector3(0.8, 0, 0.35) },
+      sunDirection: { value: new THREE.Vector3(0, 1, 0) },
+      sun: { value: new THREE.Color(2, 2, 2) },
+      ambient: { value: new THREE.Color(1, 1, 1) },
+    }
+    // Premultiplied output with zero alpha adds light and with full alpha covers,
+    // so smoke, flames and sparks share this material and one draw call.
+    this.material = new THREE.ShaderMaterial({
+      uniforms: this.uniforms,
+      vertexShader,
+      fragmentShader,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+      premultipliedAlpha: true,
+      blending: THREE.CustomBlending,
+      blendEquation: THREE.AddEquation,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneMinusSrcAlphaFactor,
+      blendSrcAlpha: THREE.OneFactor,
+      blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+    })
+    this.mesh = new THREE.Mesh(this.geometry, this.material)
+    this.mesh.name = 'Particles'
+    this.mesh.frustumCulled = false
+    this.mesh.renderOrder = 10
+
+    this.clear()
+  }
+
+  clear = () => {
+    this.time = this.next = this.emitted = 0
+    this.uniforms.time.value = 0
+    this.geometry.instanceCount = 0
+    this.mesh.visible = false
+    this.buffer.clearUpdateRanges()
+  }
+
+  onEmit = (particle: Particle) => {
+    const { x, y, z, vx, vy, vz, life, age = 0, size, grow, r, g, b, alpha, drag = 0, lift = 0, shape = 0, glow = 0, spin = 0 } = particle
+    const start = this.next * stride
+    const data = this.buffer.array
+    data[start] = x
+    data[start + 1] = y
+    data[start + 2] = z
+    data[start + 3] = this.time - age
+    data[start + 4] = vx
+    data[start + 5] = vy
+    data[start + 6] = vz
+    data[start + 7] = life
+    data[start + 8] = size
+    data[start + 9] = grow
+    data[start + 10] = drag
+    data[start + 11] = lift
+    data[start + 12] = r
+    data[start + 13] = g
+    data[start + 14] = b
+    data[start + 15] = alpha
+    data[start + 16] = shape
+    data[start + 17] = glow
+    data[start + 18] = Math.random()
+    data[start + 19] = spin
+    // One dirty range per draw. Upload everything only if the cursor wraps first.
+    const dirty = this.buffer.updateRanges[0]
+    if (!dirty) this.buffer.addUpdateRange(start, stride)
+    else if (start === 0) {
+      dirty.start = 0
+      dirty.count = data.length
+    } else dirty.count = Math.max(dirty.count, start + stride - dirty.start)
+    this.buffer.needsUpdate = true
+    this.emitted++
+    this.next = (this.next + 1) % this.capacity
+    this.geometry.instanceCount = Math.min(this.capacity, this.emitted)
+    this.mesh.visible = true
+  }
+
+  onAdvance = (seconds: number) => {
+    this.time += seconds
+    this.uniforms.time.value = this.time
+  }
+
+  onSetLighting = (sunDirection: THREE.Vector3, sun: THREE.Color, ambient: THREE.Color) => {
+    this.uniforms.sunDirection.value.copy(sunDirection).normalize()
+    this.uniforms.sun.value.copy(sun)
+    this.uniforms.ambient.value.copy(ambient)
+  }
+
+  onStats = () => {
+    let live = 0
+    for (let i = 0; i < this.geometry.instanceCount; i++) {
+      const start = i * stride
+      if (this.time - this.buffer.array[start + 3] < this.buffer.array[start + 7]) live++
+    }
+    return { capacity: this.capacity, live, emitted: this.emitted }
+  }
+
+  onDispose = () => {
+    this.mesh.removeFromParent()
+    this.geometry.dispose()
+    this.material.dispose()
+  }
+
+  api() {
+    const owner = this
+    return {
+      mesh: owner.mesh,
+      clear: owner.clear,
+      emit: this.onEmit,
+      advance: this.onAdvance,
+      setLighting: this.onSetLighting,
+      stats: this.onStats,
+      dispose: this.onDispose,
+    }
   }
 }
 

@@ -97,28 +97,19 @@ export function showDriverLicense(root: HTMLElement, signal: AbortSignal, submit
   const nickname = dialog.querySelector<HTMLInputElement>('[name=nickname]')!
   const plate = dialog.querySelector<HTMLInputElement>('[name=plate]')!
 
-  function bind(field: HTMLInputElement, limit: number, message: string) {
-    // Let the IME finish before counting. HTML maxlength would split multi-code-point characters.
-    function constrain() {
-      const value = clipText(field.value, limit)
-      if (value !== field.value) field.value = value
-      field.setCustomValidity(value.trim() ? '' : message)
-    }
-    field.addEventListener('input', event => { if (!(event as InputEvent).isComposing) constrain() })
-    field.addEventListener('compositionend', constrain)
-    return () => {
-      constrain()
-      return field.reportValidity()
-    }
-  }
+  bindFields(root, signal, submit, dialog, form, nickname, plate)
+}
 
-  const checkNickname = bind(nickname, 16, 'Enter a nickname.')
-  const checkPlate = bind(plate, 10, 'Enter a license plate.')
-  nickname.addEventListener('keydown', event => {
-    if (event.key !== 'Enter' || event.isComposing) return
-    event.preventDefault()
-    if (!event.repeat && checkNickname()) plate.focus()
-  })
+function bindFields(
+  root: HTMLElement,
+  signal: AbortSignal,
+  submit: (nickname: string, plate: string) => void,
+  dialog: HTMLDialogElement,
+  form: HTMLFormElement,
+  nickname: HTMLInputElement,
+  plate: HTMLInputElement,
+) {
+  const { checkNickname, checkPlate } = bindInput(nickname, plate)
   // Keep the game shortcuts outside this dialog. The form handles Enter on the plate and button.
   for (const type of ['keydown', 'keyup', 'pointerdown']) dialog.addEventListener(type, event => event.stopPropagation())
   dialog.addEventListener('cancel', event => event.preventDefault())
@@ -138,4 +129,32 @@ export function showDriverLicense(root: HTMLElement, signal: AbortSignal, submit
   root.append(dialog)
   dialog.showModal()
   nickname.focus()
+}
+
+function bindInput(nickname: HTMLInputElement, plate: HTMLInputElement) {
+  function bind(field: HTMLInputElement, limit: number, message: string) {
+    // Let the IME finish before counting. HTML maxlength would split multi-code-point characters.
+    function constrain() {
+      const value = clipText(field.value, limit)
+      if (value !== field.value) field.value = value
+      field.setCustomValidity(value.trim() ? '' : message)
+    }
+    field.addEventListener('input', event => {
+      if (!(event as InputEvent).isComposing) constrain()
+    })
+    field.addEventListener('compositionend', constrain)
+    return () => {
+      constrain()
+      return field.reportValidity()
+    }
+  }
+
+  const checkNickname = bind(nickname, 16, 'Enter a nickname.')
+  const checkPlate = bind(plate, 10, 'Enter a license plate.')
+  nickname.addEventListener('keydown', event => {
+    if (event.key !== 'Enter' || event.isComposing) return
+    event.preventDefault()
+    if (!event.repeat && checkNickname()) plate.focus()
+  })
+  return { checkNickname, checkPlate }
 }

@@ -1,16 +1,39 @@
 import * as THREE from 'three'
-import type { Elevation, Footprint, Frontage } from './corridor-profile.ts'
-import type { PlantedTree } from './features.ts'
 import type { Point } from './roads.ts'
+import type { Frontage, Elevation, Footprint } from './corridor-profile.ts'
+import type { PlantedTree } from './features.ts'
 import type { CalvoEnvelopes } from './calvo-buildings.ts'
+import {
+  assembleFrontage,
+  type AddBuildingInput,
+  type AddFacadeInput,
+  type PlaceBaysInput,
+  type DecorateBayInput,
+} from './frontage-layout.ts'
+import {
+  addShop,
+  registerFootprint,
+  addFacade,
+  frontageWalls,
+  boxBuilder,
+  addTrim,
+  addBalcony,
+  addShutters,
+  addSill,
+  addStripes,
+} from './frontage-details.ts'
 
-type BuildingPart = { rings: Point[][]; floors: number; roof?: [number, number, number][][]; portalEdge?: number }
+export type BuildingPart = { rings: Point[][]; floors: number; roof?: [number, number, number][][]; portalEdge?: number }
+
 export type CorridorBuilding = { id: string; parts: BuildingPart[] }
-type BlockTile = {
+
+export type BlockTile = {
   buildings: CorridorBuilding[]
   remove: { count: number; ranges: [number, number][] }[]
 }
+
 export type CorridorBlocks = Record<string, BlockTile>
+
 export type StreetFrontage = {
   axis: Point
   fronts: Frontage[]
@@ -25,7 +48,9 @@ export function removeSourceBuildings(model: THREE.Group, ...tiles: Pick<BlockTi
   const batches = model.getObjectByName('Buildings')
   if (!batches) throw new Error('Missing source buildings')
   const meshes: THREE.Mesh[] = []
-  batches.traverse(child => { if (child instanceof THREE.Mesh) meshes.push(child) })
+  batches.traverse(child => {
+    if (child instanceof THREE.Mesh) meshes.push(child)
+  })
   for (const tile of tiles) {
     if (meshes.length !== tile.remove.length) throw new Error('Building batches changed')
     for (const [i, mesh] of meshes.entries()) {
@@ -61,8 +86,9 @@ export function removeSourceBuildings(model: THREE.Group, ...tiles: Pick<BlockTi
   }
 }
 
-type Detail = { matrix: THREE.Matrix4; color: THREE.Color }
-type Finish = 'plain' | 'brick' | 'lattice'
+export type Detail = { matrix: THREE.Matrix4; color: THREE.Color }
+
+export type Finish = 'plain' | 'brick' | 'lattice'
 
 function outerNormal(a: Point, b: Point, ring: Point[]) {
   const winding = ring.reduce((area, p, i) => {
@@ -73,19 +99,26 @@ function outerNormal(a: Point, b: Point, ring: Point[]) {
   const dz = b[1] - a[1]
   const length = Math.hypot(dx, dz) || 1
   const orientation = Math.sign(winding) || 1
-  return { length, direction: [dx / length, dz / length] as Point, out: [orientation * dz / length, -orientation * dx / length] as Point }
+  return {
+    length,
+    direction: [dx / length, dz / length] as Point,
+    out: [(orientation * dz) / length, (-orientation * dx) / length] as Point,
+  }
 }
 
-function facadeMaterial(finish: Finish) {
+export function facadeMaterial(finish: Finish) {
   const material = new THREE.MeshLambertMaterial()
   if (finish === 'plain') return material
   material.customProgramCacheKey = () => finish
   material.onBeforeCompile = shader => {
     shader.vertexShader = `varying vec2 facadePoint;\n${shader.vertexShader.replace(
-      '#include <begin_vertex>', `#include <begin_vertex>
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
         facadePoint = position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));`,
     )}`
-    shader.fragmentShader = `varying vec2 facadePoint;\n${shader.fragmentShader.replace('#include <map_fragment>', `
+    shader.fragmentShader = `varying vec2 facadePoint;\n${shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `
       #include <map_fragment>
       vec2 course = facadePoint * vec2(${finish === 'lattice' ? '3.7, 4.2' : '5.1, 11.6'});
       course.x += 0.5 * mod(floor(course.y), 2.0);
@@ -94,265 +127,320 @@ function facadeMaterial(finish: Finish) {
       float joint = smoothstep(0.42, 0.49, max(brick.x, brick.y)) * detail;
       vec3 mortar = diffuseColor.rgb * 0.7 + vec3(0.065);
       diffuseColor.rgb = mix(diffuseColor.rgb, mortar, joint * 0.55);
-      ${finish === 'lattice' ? `
+      ${
+        finish === 'lattice'
+          ? `
         float recess = (1.0 - smoothstep(0.22, 0.29, max(brick.x, brick.y * 1.3))) * detail;
         diffuseColor.rgb = mix(diffuseColor.rgb * 0.9, vec3(0.038, 0.022, 0.017), recess * 0.92);
-      ` : ''}
-    `)}`
+      `
+          : ''
+      }
+    `,
+    )}`
   }
   return material
 }
 
-export function createCorridorFrontage(name: string, fronts: Frontage[], tiles: CorridorBlocks, ground: Elevation,
-  footprints?: Footprint[], hideBuildings?: ReadonlySet<string>) {
-  const placements: Record<Finish, Detail[]> = { plain: [], brick: [], lattice: [] }
-  const stone = new THREE.Color(0xb9ae9c)
-  const roofGroups = new Map<string | number, number[]>()
-  const defaultRoofColor = fronts.some(front => front.details) ? 0x9f7356 : 0xb15b3e
-  const pediments: number[] = []
-  const glass = [0x506365, 0x63777a, 0x44585c, 0x9b8b73].map(c => new THREE.Color(c))
-  const shutter = new THREE.Color(0x405e56)
-  const terracotta = new THREE.Color(0xa65238)
-  const shopGlass = new THREE.Color(0x415457)
-  const iron = new THREE.Color(0x484742)
-  const timber = new THREE.Color(0x674f3e)
-  const awning = [0x78866b, 0xd3c5a6].map(tint => new THREE.Color(tint))
-  const transform = new THREE.Object3D()
+export function createCorridorFrontage(...args: ConstructorParameters<typeof CorridorFrontageSession>) {
+  return new CorridorFrontageSession(...args).api()
+}
 
-  for (const style of fronts) {
+class CorridorFrontageSession {
+  name
+  placements: Record<Finish, Detail[]>
+  roofGroups
+  pediments: number[] = []
+  constructor(
+    name: string,
+    fronts: Frontage[],
+    tiles: CorridorBlocks,
+    ground: Elevation,
+    footprints?: Footprint[],
+    hideBuildings?: ReadonlySet<string>,
+  ) {
+    this.name = name
+    this.placements = { plain: [], brick: [], lattice: [] }
+    const stone = new THREE.Color(0xb9ae9c)
+    this.roofGroups = new Map<string | number, number[]>()
+    const defaultRoofColor = fronts.some(front => front.details) ? 0x9f7356 : 0xb15b3e
+    const glass = [0x506365, 0x63777a, 0x44585c, 0x9b8b73].map(c => new THREE.Color(c))
+    const shutter = new THREE.Color(0x405e56)
+    const terracotta = new THREE.Color(0xa65238)
+    const shopGlass = new THREE.Color(0x415457)
+    const iron = new THREE.Color(0x484742)
+    const timber = new THREE.Color(0x674f3e)
+    const awning = [0x78866b, 0xd3c5a6].map(tint => new THREE.Color(tint))
+    const transform = new THREE.Object3D()
+    for (const style of fronts) {
+      this.addBuilding({
+        tiles,
+        style,
+        defaultRoofColor,
+        terracotta,
+        stone,
+        ground,
+        footprints,
+        hideBuildings,
+        transform,
+        shopGlass,
+        timber,
+        iron,
+        glass,
+        shutter,
+        awning,
+      })
+    }
+  }
+  api() {
+    const owner = this
+    return assembleFrontage(owner.name, owner.placements, owner.roofGroups, owner.pediments)
+  }
+  plinthHeight(
+    style: Frontage,
+    streetDetails: 'balconies' | 'solid-balconies' | 'glazed-bays' | 'convent' | 'public-building' | undefined,
+    base: number,
+    top: number,
+  ) {
+    const plinthTop = Math.min(
+      top - 0.25,
+      base +
+        (style.style === 'library' ? 1.68 : style.style === 'shopfront' ? 2.46 : streetDetails && style.style === 'stone' ? 2.87 : 0.34),
+    )
+    return plinthTop
+  }
+  addWindows(
+    stone: THREE.Color,
+    shutter: THREE.Color,
+    shopGlass: THREE.Color,
+    hero: boolean,
+    streetDetails: 'balconies' | 'solid-balconies' | 'glazed-bays' | 'convent' | 'public-building' | undefined,
+    trim: THREE.Color,
+    box: (
+      across: number,
+      y: number,
+      front: number,
+      width: number,
+      height: number,
+      depth: number,
+      tint: THREE.Color,
+      finish?: Finish,
+      tilt?: number,
+    ) => void,
+    across: number,
+    threshold: number,
+    width: number,
+    y: number,
+  ) {
+    if (hero) {
+      box(across, y + 1.15, 0.55, 2.24, 0.16, 1.12, shutter)
+      box(across, y + 0.42, 0.19, width * 0.74, 0.66, 0.05, shopGlass)
+      box(across, threshold, 0.42, 1.96, 0.14, 0.92, stone)
+    }
+    if (streetDetails) {
+      box(across, y + 1.09, 0.29, 1.63, 0.13, 0.52, trim)
+      box(across, threshold, 0.27, 1.66, 0.15, 0.55, stone)
+      box(across, y + 0.45, 0.186, width * 0.62, 0.43, 0.037, shopGlass)
+    }
+  }
+  addStorefront(
+    terracotta: THREE.Color,
+    style: Frontage,
+    hero: boolean,
+    trim: THREE.Color,
+    base: number,
+    top: number,
+    index: number,
+    length: number,
+    box: (
+      across: number,
+      y: number,
+      front: number,
+      width: number,
+      height: number,
+      depth: number,
+      tint: THREE.Color,
+      finish?: Finish,
+      tilt?: number,
+    ) => void,
+    span: number,
+    library: boolean,
+    shopfront: boolean,
+    plinth: number,
+  ) {
+    if (style.style === 'stone' || shopfront || library) {
+      box(length / 2, plinth, 0.17, span, 0.19, 0.23, trim)
+      for (const end of [0.2, length - 0.2]) box(end, (plinth + top) / 2, 0.14, 0.32, top - plinth, 0.12, trim)
+    }
+    if (hero) {
+      addShop(terracotta, trim, top, index, length, box)
+      box(length / 2, top + 0.045, 0.12, span + 0.45, 0.11, 0.38, terracotta)
+      for (const end of [0.23, length - 0.23]) box(end, (plinth + top) / 2, 0.133, 0.32, top - plinth, 0.09, trim)
+      for (const level of [1, 2]) box(length / 2, base + level * 3.08, 0.13, span, 0.105, 0.13, trim)
+    }
+  }
+  addBuilding(inputData: AddBuildingInput) {
+    const { tiles, style, defaultRoofColor, terracotta, stone, ground, footprints, hideBuildings } = inputData
+
     const building = tiles[style.tile]?.buildings.find(candidate => candidate.id === style.id)
-    if (!building) continue
+    if (!building) return
     const hero = style.id === '6030004VK2762N'
     const streetDetails = style.details
     const color = new THREE.Color(hero ? '#be7857' : style.color)
     const trim = new THREE.Color(style.trim)
     const roofColor = style.roofColor ?? defaultRoofColor
     const eave = style.roofColor ? new THREE.Color(style.roofColor) : terracotta
-    const roofs = roofGroups.get(roofColor) ?? []
-    roofGroups.set(roofColor, roofs)
-    const lowerWall = color.clone().lerp(stone, .32)
+    const roofs = this.roofGroups.get(roofColor) ?? []
+    this.roofGroups.set(roofColor, roofs)
+    const lowerWall = color.clone().lerp(stone, 0.32)
     for (const part of building.parts) {
       const ring = part.rings[0]
       if (!ring || ring.length < 3 || part.floors < 1) continue
       const samples = ring.map(point => ground(...point)).sort((a, b) => a - b)
       const base = samples[Math.floor(samples.length / 2)]
-      const top = base + part.floors * 3.08 + .32
-      const plinthTop = Math.min(top - .25, base + (style.style === 'library' ? 1.68 : style.style === 'shopfront' ? 2.46 : streetDetails && style.style === 'stone' ? 2.87 : .34))
-      footprints?.push({ building: style.id, ring, bottom: samples[0] - 1, top, front: .115, plinth: { top: plinthTop, front: .16 }, color: `#${color.getHexString()}` })
+      const top = base + part.floors * 3.08 + 0.32
+      const plinthTop = this.plinthHeight(style, streetDetails, base, top)
+      registerFootprint(footprints, style, color, ring, samples, top, plinthTop)
       if (hideBuildings?.has(style.id)) continue
       const rim = ring.map(([x, z]) => [x, top, z])
-      if (hero) {
-        // Hip ends meet the ridge one half-span in from each short face.
-        const ridge = (a: number, b: number, c: number, d: number) => [
-          .445 * (ring[a][0] + ring[b][0]) + .055 * (ring[c][0] + ring[d][0]),
-          top + 2.45,
-          .445 * (ring[a][1] + ring[b][1]) + .055 * (ring[c][1] + ring[d][1]),
-        ]
-        const l = ridge(0, 1, 2, 3)
-        const r = ridge(2, 3, 0, 1)
-        const [a, b, c, d] = rim
-        roofs.push(...a, ...l, ...b, ...b, ...l, ...c, ...c, ...l, ...r,
-          ...c, ...r, ...d, ...d, ...r, ...a, ...a, ...r, ...l)
-      } else if (part.roof) {
-        for (const triangle of part.roof) {
-          for (const [x, z, height] of triangle) roofs.push(x, top + height, z)
-        }
-      } else {
-        const outline = ring.map(p => new THREE.Vector2(...p))
-        const holes = streetDetails ? part.rings.slice(1) : []
-        const roofVertices = rim.concat(holes.flat().map(([x, z]) => [x, top, z]))
-        for (const face of THREE.ShapeUtils.triangulateShape(outline, holes.map(hole => hole.map(p => new THREE.Vector2(...p))))) {
-          for (const i of face.reverse()) roofs.push(...roofVertices[i])
-        }
-      }
-      const walls = (streetDetails ? part.rings : [ring]).flatMap((boundary, i) => boundary.map((a, index) => ({
-        a, b: boundary[(index + 1) % boundary.length], index, boundary, inner: i > 0,
-      })))
+      addFacade(hero, streetDetails, roofs, part, ring, top, rim)
+      const walls = frontageWalls(streetDetails, part, ring)
       for (const { a, b, index, boundary, inner } of walls) {
-        const { length, direction, out } = outerNormal(a, b, boundary)
-        if (inner) { out[0] *= -1; out[1] *= -1 }
-        if (length < .01) continue
-        const pointAt = (across: number, front = 0): Point => [
-          a[0] + direction[0] * across + out[0] * front,
-          a[1] + direction[1] * across + out[1] * front,
-        ]
-
-        const box = (across: number, y: number, front: number, width: number, height: number, depth: number, tint: THREE.Color, finish: Finish = 'plain', tilt = 0) => {
-          const [x, z] = pointAt(across, front)
-          transform.position.set(x, y, z)
-          transform.rotation.set(0, Math.atan2(-direction[1], direction[0]), 0)
-          if (tilt) transform.rotateX(tilt)
-          transform.scale.set(width, height, depth)
-          transform.updateMatrix()
-          placements[finish].push({ matrix: transform.matrix.clone(), color: tint })
-        }
-
-        const span = length + .015
-        const wallFoot = samples[0] - 1
-        const library = style.style === 'library'
-        const shopfront = style.style === 'shopfront'
-        const lowerFace = streetDetails && style.style === 'stone'
-        const plinth = plinthTop
-        box(length / 2, (wallFoot + plinth) / 2, .08, span, plinth - wallFoot, .16, lowerFace ? lowerWall : stone)
-        const finish: Finish = library ? 'lattice' : style.style === 'stone' || streetDetails === 'convent' ? 'plain' : 'brick'
-        box(length / 2, (plinth + top) / 2, .055, span, top - plinth, .12, color, finish)
-        box(length / 2, top - .095, .14, span, .19, library ? .24 : .28, trim)
-        if (streetDetails) {
-          box(length / 2, top + .045, .12, span + .14, .12, .32, eave)
-          if (length > 4.5) box(length / 2, base + 3.08, .135, span, .095, .19, trim)
-          if (inner) continue
-        }
-        if (style.style === 'church' && length < 2.25 && length > 1.2) {
-          box(length / 2, base + 3.62, .14, .59, 2.98, .13, trim)
-          box(length / 2, base + 3.62, .22, .39, 2.74, .05, shopGlass)
-        }
-        if (length < 2.25) continue
-        if (style.style === 'stone' || shopfront || library) {
-          box(length / 2, plinth, .17, span, .19, .23, trim)
-          for (const end of [.2, length - .2]) box(end, (plinth + top) / 2, .14, .32, top - plinth, .12, trim)
-        }
-        if (hero) {
-          if (index === 1) {
-            box(length / 2, top + 2.45, -7.7, length * .78, .15, .26, terracotta)
-            for (const fraction of [.19, .45, .74]) {
-              box(length * fraction, top + 2.07, -5.2, .92, 1.85, .72, trim)
-              box(length * fraction, top + 2.95, -5.2, 1.13, .16, .89, terracotta)
-            }
-          }
-          box(length / 2, top + .045, .12, span + .45, .11, .38, terracotta)
-          for (const end of [.23, length - .23]) box(end, (plinth + top) / 2, .133, .32, top - plinth, .09, trim)
-          for (const level of [1, 2]) box(length / 2, base + level * 3.08, .13, span, .105, .13, trim)
-        }
-        if (library && length < 3) continue
-
-        const civic = streetDetails === 'public-building'
-        const convent = streetDetails === 'convent'
-        const tallGlass = streetDetails === 'glazed-bays'
-        const masonryBalcony = streetDetails === 'solid-balconies'
-        const hasPortal = part.portalEdge === index
-        const bays = Math.max(1, Math.round(length / (convent ? 5.2 : shopfront || civic ? 3.9 : 3.25)))
-        const storeys = Math.min(part.floors, Math.max(1, Math.floor((top - base) / 2.05)))
-        const levelHeight = (top - base) / storeys
-        if (hasPortal) {
-          const middle = length / 2
-          const width = Math.min(7.85, length * .56)
-          const front = .26
-          const rise = 2.29
-          const left = pointAt(middle - width / 2, front)
-          const right = pointAt(middle + width / 2, front)
-          const peak = pointAt(middle, front)
-          pediments.push(left[0], top, left[1], right[0], top, right[1], peak[0], top + rise, peak[1])
-          const doorstep = ground(...peak) + .08
-          const columns = top - doorstep
-          for (const side of [-1, 1]) box(middle + side * width * .45, doorstep + columns / 2, .22, .42, columns, .25, trim)
-          box(middle, top + .045, .28, width, .15, .41, trim)
-          box(middle, doorstep + 1.38, .20, 1.65, 2.76, .23, timber)
-          box(middle, doorstep + 2.82, .27, 2.24, .20, .41, trim)
-          box(middle, doorstep, .39, 2.56, .13, .80, stone)
-          box(middle, doorstep + 4.48, .19, .62, 1.34, .16, shopGlass)
-          box(middle, top + rise + .32, .25, .085, .72, .12, trim)
-          box(middle, top + rise + .42, .25, .4, .075, .12, trim)
-        }
-        for (let bay = 0; bay < bays; bay++) {
-          const across = (bay + .5) * length / bays
-          if (hasPortal && Math.abs(across - length / 2) < 3.7) continue
-          const threshold = ground(...pointAt(across)) + .07
-          const entrance = bay === Math.floor((bays - 1) / 2) || hero && bays > 9 && bay % 7 === 3
-          for (let floor = 0; floor < storeys; floor++) {
-            const door = entrance && floor === 0 && length > 4
-            const shopWindow = shopfront && floor === 0 && !door
-            const width = Math.min(length / bays * (shopWindow ? .8 : .7), shopWindow ? 3.85 : door ? 1.28 : civic ? 2.35 : convent ? 1.02 : 1.75)
-            const height = door ? 2.04 : shopWindow ? 1.78 : tallGlass ? 2.02 : civic ? .78 : Math.min(1.37, levelHeight * .61)
-            const y = door ? threshold + height / 2 : shopWindow ? threshold + 1.18 : base + (floor + .57) * levelHeight
-            if (y - height / 2 < threshold - .001 || y + height / 2 > top - .12) continue
-            const frame = shopWindow ? iron : trim
-            box(across, y, .115, width + .115, height + .12, .085, frame)
-            box(across, y, .166, width, height, .025, door ? timber : shopWindow ? shopGlass : glass[(bay * 5 + floor + index) % (hero ? 4 : 3)])
-            if (door) {
-              if (hero) {
-                box(across, y + 1.15, .55, 2.24, .16, 1.12, shutter)
-                box(across, y + .42, .19, width * .74, .66, .05, shopGlass)
-                box(across, threshold, .42, 1.96, .14, .92, stone)
-              }
-              if (streetDetails) {
-                box(across, y + 1.09, .29, 1.63, .13, .52, trim)
-                box(across, threshold, .27, 1.66, .15, .55, stone)
-                box(across, y + .45, .186, width * .62, .43, .037, shopGlass)
-              }
-              box(across + width * .32, y - .06, .193, .045, .15, .045, iron)
-              continue
-            }
-            box(across, y, .189, .035, height, .031, frame)
-            if (hero && floor === 1 && bay % 3 !== 1) {
-              box(across, y - .64, .31, 1.18, .19, .31, terracotta)
-              box(across, y - .485, .32, 1.24, .16, .32, new THREE.Color(0x697f40))
-              for (const x of [-.47, -.25, .04, .41]) {
-                box(across + x, y - .37, .39, .13, .12, .14, new THREE.Color(bay % 2 ? 0xf2ba88 : 0xe87860))
-              }
-            }
-            if (hero) {
-              box(across, y + .28, .19, width, .044, .036, trim)
-              if (bay % 3 !== 1) {
-                for (const sign of [-1, 1]) box(across + sign * (width / 2 + .21), y, .185, .3, height + .09, .09, shutter)
-              }
-            }
-            if (tallGlass) {
-              for (const bar of [-.47, 0, .47]) box(across, y + bar, .188, width, .037, .033, trim)
-              for (const bar of [-.31, .31]) box(across + width * bar, y, .188, .028, height, .032, trim)
-            }
-            if (shopWindow || library || style.style === 'stone') box(across, y - .21, .19, width, .038, .034, frame)
-            const sill = y - height / 2 - .07
-            const balcony = streetDetails === 'balconies' || masonryBalcony ? (bay + index) % 3 === 1 : hero ? bay % 3 === 1 : (bay + index) % 4 === 1
-            if (floor && (style.style === 'residential' || streetDetails === 'balconies' || masonryBalcony) && bays > 1 && balcony) {
-              box(across, sill, .28, width + .33, .115, .44, trim)
-              if (masonryBalcony) box(across, sill + .29, .47, width + .28, .53, .13, color)
-              else {
-                box(across, sill + .6, .49, width + .32, .045, .05, iron)
-                for (let baluster = -2; baluster <= 2; baluster++) box(across + baluster * (width + .32) / 4, sill + .32, .49, .028, .52, .035, iron)
-              }
-              if (streetDetails === 'balconies' && bay % 2 !== index % 2) {
-                for (let stripe = -3; stripe <= 3; stripe++) {
-                  box(across + stripe * width / 7, y + .62, .43, width / 7 + .008, .041, .60,
-                    awning[Math.abs(stripe) % 2], 'plain', .38)
-                }
-              }
-            } else box(across, sill, .18, width + .22, .07, .19, trim)
-          }
-        }
+        this.addFacade({
+          ...inputData,
+          a,
+          b,
+          boundary,
+          inner,
+          samples,
+          streetDetails,
+          plinthTop,
+          lowerWall,
+          top,
+          color,
+          trim,
+          eave,
+          base,
+          hero,
+          index,
+          part,
+        })
       }
     }
   }
+  addFacade(inputData: AddFacadeInput) {
+    const { a, b, boundary, inner, transform, samples, style, streetDetails, plinthTop, lowerWall, stone } = inputData
+    const { top, color, trim, eave, base, shopGlass, terracotta, hero, index } = inputData
 
-  const group = new THREE.Group()
-  group.name = name
-  for (const finish of Object.keys(placements) as Finish[]) {
-    const details = placements[finish]
-    if (!details.length) continue
-    const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), facadeMaterial(finish), details.length)
-    for (const [index, { matrix, color }] of details.entries()) {
-      mesh.setMatrixAt(index, matrix)
-      mesh.setColorAt(index, color)
+    const { length, direction, out } = outerNormal(a, b, boundary)
+    if (inner) {
+      out[0] *= -1
+      out[1] *= -1
     }
-    mesh.castShadow = finish === 'plain'
-    mesh.receiveShadow = true
-    group.add(mesh)
+    if (length < 0.01) return
+    const pointAt = (across: number, front = 0): Point => [
+      a[0] + direction[0] * across + out[0] * front,
+      a[1] + direction[1] * across + out[1] * front,
+    ]
+
+    const box = boxBuilder(this.placements, transform, direction, pointAt)
+
+    const span = length + 0.015
+    const wallFoot = samples[0] - 1
+    const library = style.style === 'library'
+    const shopfront = style.style === 'shopfront'
+    const lowerFace = streetDetails && style.style === 'stone'
+    const plinth = plinthTop
+    box(length / 2, (wallFoot + plinth) / 2, 0.08, span, plinth - wallFoot, 0.16, lowerFace ? lowerWall : stone)
+    const finish: Finish = library ? 'lattice' : style.style === 'stone' || streetDetails === 'convent' ? 'plain' : 'brick'
+    box(length / 2, (plinth + top) / 2, 0.055, span, top - plinth, 0.12, color, finish)
+    box(length / 2, top - 0.095, 0.14, span, 0.19, library ? 0.24 : 0.28, trim)
+    if (streetDetails) {
+      box(length / 2, top + 0.045, 0.12, span + 0.14, 0.12, 0.32, eave)
+      if (length > 4.5) box(length / 2, base + 3.08, 0.135, span, 0.095, 0.19, trim)
+      if (inner) return
+    }
+    if (style.style === 'church' && length < 2.25 && length > 1.2) {
+      box(length / 2, base + 3.62, 0.14, 0.59, 2.98, 0.13, trim)
+      box(length / 2, base + 3.62, 0.22, 0.39, 2.74, 0.05, shopGlass)
+    }
+    if (length < 2.25) return
+    this.addStorefront(terracotta, style, hero, trim, base, top, index, length, box, span, library, shopfront, plinth)
+    if (library && length < 3) return
+
+    this.placeBays({ ...inputData, length, shopfront, pointAt, box, library })
   }
-  for (const [color, roofs] of roofGroups) {
-    if (!roofs.length) continue
-    const roof = new THREE.BufferGeometry()
-    roof.setAttribute('position', new THREE.Float32BufferAttribute(roofs, 3))
-    roof.computeVertexNormals()
-    const mesh = new THREE.Mesh(roof, new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }))
-    mesh.castShadow = mesh.receiveShadow = true
-    group.add(mesh)
+  placeBays(inputData: PlaceBaysInput) {
+    const { streetDetails, part, index, length, shopfront, top, base, ground, stone, shopGlass, timber } = inputData
+    const { trim, pointAt, box, hero } = inputData
+
+    const civic = streetDetails === 'public-building'
+    const convent = streetDetails === 'convent'
+    const tallGlass = streetDetails === 'glazed-bays'
+    const masonryBalcony = streetDetails === 'solid-balconies'
+    const hasPortal = part.portalEdge === index
+    const bays = Math.max(1, Math.round(length / (convent ? 5.2 : shopfront || civic ? 3.9 : 3.25)))
+    const storeys = Math.min(part.floors, Math.max(1, Math.floor((top - base) / 2.05)))
+    const levelHeight = (top - base) / storeys
+    if (hasPortal) {
+      addTrim(ground, stone, this.pediments, shopGlass, timber, trim, top, length, pointAt, box)
+    }
+    for (let bay = 0; bay < bays; bay++) {
+      const across = ((bay + 0.5) * length) / bays
+      if (hasPortal && Math.abs(across - length / 2) < 3.7) continue
+      const threshold = ground(...pointAt(across)) + 0.07
+      const entrance = bay === Math.floor((bays - 1) / 2) || (hero && bays > 9 && bay % 7 === 3)
+      for (let floor = 0; floor < storeys; floor++) {
+        this.decorateBay({
+          ...inputData,
+          entrance,
+          floor,
+          bays,
+          civic,
+          convent,
+          tallGlass,
+          levelHeight,
+          threshold,
+          across,
+          bay,
+          masonryBalcony,
+        })
+      }
+    }
   }
-  if (pediments.length) {
-    const geometry = new THREE.BufferGeometry()
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(pediments, 3))
-    geometry.computeVertexNormals()
-    const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: 0xd0c0a8, side: THREE.DoubleSide }))
-    mesh.castShadow = mesh.receiveShadow = true
-    group.add(mesh)
+  decorateBay(inputData: DecorateBayInput) {
+    const { entrance, floor, length, shopfront, bays, civic, convent, tallGlass, levelHeight, threshold, base } = inputData
+    const { top, iron, trim, box, across, timber, shopGlass, glass, bay, index, hero } = inputData
+    const { stone, shutter, streetDetails, terracotta, library, style, masonryBalcony, color, awning } = inputData
+
+    const door = entrance && floor === 0 && length > 4
+    const shopWindow = shopfront && floor === 0 && !door
+    const width = Math.min(
+      (length / bays) * (shopWindow ? 0.8 : 0.7),
+      shopWindow ? 3.85 : door ? 1.28 : civic ? 2.35 : convent ? 1.02 : 1.75,
+    )
+    const height = door ? 2.04 : shopWindow ? 1.78 : tallGlass ? 2.02 : civic ? 0.78 : Math.min(1.37, levelHeight * 0.61)
+    const y = door ? threshold + height / 2 : shopWindow ? threshold + 1.18 : base + (floor + 0.57) * levelHeight
+    if (y - height / 2 < threshold - 0.001 || y + height / 2 > top - 0.12) return
+    const frame = shopWindow ? iron : trim
+    box(across, y, 0.115, width + 0.115, height + 0.12, 0.085, frame)
+    box(across, y, 0.166, width, height, 0.025, door ? timber : shopWindow ? shopGlass : glass[(bay * 5 + floor + index) % (hero ? 4 : 3)])
+    if (door) {
+      this.addWindows(stone, shutter, shopGlass, hero, streetDetails, trim, box, across, threshold, width, y)
+      box(across + width * 0.32, y - 0.06, 0.193, 0.045, 0.15, 0.045, iron)
+      return
+    }
+    box(across, y, 0.189, 0.035, height, 0.031, frame)
+    addBalcony(terracotta, hero, box, bay, across, floor, y)
+    addShutters(shutter, hero, trim, box, tallGlass, bay, across, width, height, y)
+    if (shopWindow || library || style.style === 'stone') box(across, y - 0.21, 0.19, width, 0.038, 0.034, frame)
+    const sill = y - height / 2 - 0.07
+    const balcony =
+      streetDetails === 'balconies' || masonryBalcony ? (bay + index) % 3 === 1 : hero ? bay % 3 === 1 : (bay + index) % 4 === 1
+    if (floor && (style.style === 'residential' || streetDetails === 'balconies' || masonryBalcony) && bays > 1 && balcony) {
+      addSill(iron, color, trim, box, masonryBalcony, across, width, sill)
+      if (streetDetails === 'balconies' && bay % 2 !== index % 2) {
+        addStripes(awning, box, across, width, y)
+      }
+    } else box(across, sill, 0.18, width + 0.22, 0.07, 0.19, trim)
   }
-  return group
 }

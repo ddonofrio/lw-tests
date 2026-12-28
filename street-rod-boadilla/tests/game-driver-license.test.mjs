@@ -4,32 +4,61 @@ import { showDriverLicense } from '../src/game/driver-license.ts'
 
 // Keep the modal, keyboard and form lifecycle observable without a browser.
 function mount() {
-  const lifecycle = new AbortController(), submitted = []
+  const lifecycle = new AbortController(),
+    submitted = []
   let focused
   function field() {
     return Object.assign(new EventTarget(), {
-      value: '', focus() { focused = this },
-      setCustomValidity(message) { this.error = message },
-      reportValidity() { if (this.error) this.focus(); return !this.error },
+      value: '',
+      focus() {
+        focused = this
+      },
+      setCustomValidity(message) {
+        this.error = message
+      },
+      reportValidity() {
+        if (this.error) this.focus()
+        return !this.error
+      },
     })
   }
-  const nickname = field(), plate = field(), form = new EventTarget()
+  const nickname = field(),
+    plate = field(),
+    form = new EventTarget()
   const dialog = Object.assign(new EventTarget(), {
     setAttribute() {},
     querySelector(selector) {
       return { form, '[name=nickname]': nickname, '[name=plate]': plate }[selector]
     },
-    showModal() { this.open = true },
-    close() { this.open = false },
-    remove() { this.removed = true },
+    showModal() {
+      this.open = true
+    },
+    close() {
+      this.open = false
+    },
+    remove() {
+      this.removed = true
+    },
   })
-  const root = {
-    ownerDocument: { createElement: tag => { assert.equal(tag, 'dialog'); return dialog } },
-    append(element) { assert.equal(element, dialog) },
-  }
+  const root = licenseRoot(dialog)
   showDriverLicense(root, lifecycle.signal, (...args) => submitted.push(args))
   const submit = () => form.dispatchEvent(new Event('submit', { cancelable: true }))
   return { dialog, nickname, plate, submit, submitted, lifecycle, focus: () => focused }
+}
+
+function licenseRoot(dialog) {
+  const root = {
+    ownerDocument: {
+      createElement: tag => {
+        assert.equal(tag, 'dialog')
+        return dialog
+      },
+    },
+    append(element) {
+      assert.equal(element, dialog)
+    },
+  }
+  return root
 }
 
 test('the license starts on Nickname, rejects blank fields and submits once', () => {
@@ -56,7 +85,8 @@ test('the license starts on Nickname, rejects blank fields and submits once', ()
 
 test('typing and submitting count whole graphemes, including composed input and pasted text', () => {
   const { nickname, plate, submit, submitted } = mount()
-  const name = 'e\u0301'.repeat(16), number = '👩🏽‍🚀'.repeat(10)
+  const name = 'e\u0301'.repeat(16),
+    number = '👩🏽‍🚀'.repeat(10)
   nickname.value = name + 'x'
   nickname.dispatchEvent(new Event('input'))
   assert.equal(nickname.value, name)

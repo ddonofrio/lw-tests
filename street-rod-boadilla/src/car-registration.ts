@@ -12,15 +12,23 @@ type Registration = {
 }
 
 const registrations = new WeakMap<Group, Registration>()
-const width = 512, height = 160
+const width = 512,
+  height = 160
 const graphemes = new Intl.Segmenter()
 
 // Give the outward face UVs in the piece tags, before any dents move its vertices.
-export function registerCarBody(group: Group, shell: Mesh<BufferGeometry, MeshStandardMaterial>,
-  { start, count }: { start: number; count: number }, shellPoses: boolean) {
+export function registerCarBody(
+  group: Group,
+  shell: Mesh<BufferGeometry, MeshStandardMaterial>,
+  { start, count }: { start: number; count: number },
+  shellPoses: boolean,
+) {
   const { position, normal, tag } = shell.geometry.attributes
   const end = start + count
-  let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity
+  let left = Infinity,
+    bottom = Infinity,
+    right = -Infinity,
+    top = -Infinity
   for (let i = start; i < end; i++) {
     left = Math.min(left, position.getX(i))
     right = Math.max(right, position.getX(i))
@@ -28,7 +36,7 @@ export function registerCarBody(group: Group, shell: Mesh<BufferGeometry, MeshSt
     top = Math.max(top, position.getY(i))
   }
   for (let i = start; i < end; i++) {
-    if (normal.getZ(i) > .5) tag.setXY(i, (position.getX(i) - left) / (right - left), (position.getY(i) - bottom) / (top - bottom))
+    if (normal.getZ(i) > 0.5) tag.setXY(i, (position.getX(i) - left) / (right - left), (position.getY(i) - bottom) / (top - bottom))
     else tag.setXY(i, -1, -1)
   }
   const state: Registration = { shell: shell.material, shellPoses, ink: { value: null }, visible: { value: 0 }, text: '' }
@@ -44,21 +52,33 @@ export function registerCarBody(group: Group, shell: Mesh<BufferGeometry, MeshSt
 }
 
 function printOn(material: MeshStandardMaterial, state: Registration, hasPoses: boolean) {
-  const compile = material.onBeforeCompile, key = material.customProgramCacheKey()
+  const compile = material.onBeforeCompile,
+    key = material.customProgramCacheKey()
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer)
     shader.uniforms.registrationInk = state.ink
     shader.uniforms.hasRegistration = state.visible
     const varying = 'varying vec2 registrationUv;\n'
     const tags = hasPoses ? '' : 'attribute vec3 tag;\n'
-    shader.vertexShader = tags + varying + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      registrationUv = abs(tag.z - ${pieceIndex.plate}.0) < .5 ? tag.xy : vec2(-1.0);`)
-    shader.fragmentShader = varying + 'uniform sampler2D registrationInk;\nuniform float hasRegistration;\n' +
-      shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    shader.vertexShader =
+      tags +
+      varying +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      registrationUv = abs(tag.z - ${pieceIndex.plate}.0) < .5 ? tag.xy : vec2(-1.0);`,
+      )
+    shader.fragmentShader =
+      varying +
+      'uniform sampler2D registrationInk;\nuniform float hasRegistration;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
       if (hasRegistration > .5 && registrationUv.x >= 0.0) {
         vec4 ink = texture2D(registrationInk, registrationUv);
         diffuseColor.rgb *= mix(vec3(1.0), ink.rgb, ink.a);
-      }`)
+      }`,
+      )
   }
   material.customProgramCacheKey = () => `${key}/registration`
   material.needsUpdate = true
@@ -102,7 +122,14 @@ export function setCarRegistration(group: Group, value: string) {
     printOn(state.shell, state, state.shellPoses)
   }
 
-  const context = state.context
+  printPlate(state.context, text)
+
+  state.text = text
+  state.visible.value = 1
+  state.ink.value!.needsUpdate = true
+}
+
+function printPlate(context: CanvasRenderingContext2D, text: string) {
   context.clearRect(0, 0, width, height)
   context.fillStyle = '#171a22'
   context.font = '700 112px "Arial Narrow", Bahnschrift, "Segoe UI Emoji", sans-serif'
@@ -110,7 +137,12 @@ export function setCarRegistration(group: Group, value: string) {
   context.textBaseline = 'alphabetic'
   context.direction = 'ltr'
   const metrics = context.measureText(text)
-  const { actualBoundingBoxLeft: left, actualBoundingBoxRight: right, actualBoundingBoxAscent: above, actualBoundingBoxDescent: below } = metrics
+  const {
+    actualBoundingBoxLeft: left,
+    actualBoundingBoxRight: right,
+    actualBoundingBoxAscent: above,
+    actualBoundingBoxDescent: below,
+  } = metrics
   const scaleY = Math.min(1, (height - 24) / Math.max(1, above + below))
   const scaleX = Math.min(scaleY, (width - 43) / Math.max(1, metrics.width, left + right))
   context.save()
@@ -118,8 +150,4 @@ export function setCarRegistration(group: Group, value: string) {
   context.scale(scaleX, scaleY)
   context.fillText(text, (left - right) / 2, (above - below) / 2)
   context.restore()
-
-  state.text = text
-  state.visible.value = 1
-  state.ink.value!.needsUpdate = true
 }

@@ -17,7 +17,12 @@ const views = {
 // Development only. `?photo=raised&view=body` shows a pose where the character stands in the game, in its own light.
 // A number, as in `?photo=2.95`, plays the start up to that second, with a car that drives off at 3 s.
 // `?photo=walk&at=.4` shows that part of her walk in. `wide` and `wide-back` are the views for it.
-export function photographCharacter(query: URLSearchParams, starter: Starter, camera: PerspectiveCamera, startDirection: readonly [number, number]) {
+export function photographCharacter(
+  query: URLSearchParams,
+  starter: Starter,
+  camera: PerspectiveCamera,
+  startDirection: readonly [number, number],
+) {
   const wanted = query.get('photo') ?? ''
   const view = views[(query.get('view') ?? 'body') as keyof typeof views] ?? views.body
   const time = Number.parseFloat(wanted)
@@ -32,21 +37,23 @@ export function photographCharacter(query: URLSearchParams, starter: Starter, ca
     // The car waits behind the line and then drives off, so she turns after it.
     const [dx, dz] = startDirection
     const car = (t: number) => {
-      const gone = Math.max(0, t - 3), ahead = -4 + 3 * gone * gone, right = 3.6
+      const gone = Math.max(0, t - 3),
+        ahead = -4 + 3 * gone * gone,
+        right = 3.6
       return new Vector3(place.x + dx * ahead - dz * right, place.y, place.z + dz * ahead + dx * right)
     }
     starter.reset()
     for (let t = 0; t < time; t += 1 / 60) starter.update({ name: 'start', time: t }, 1 / 60, car(t), place)
     starter.update({ name: 'start', time }, 1 / 60, car(time), place)
   } else {
-    const name = wanted in poses ? wanted as keyof typeof poses : 'idle'
+    const name = wanted in poses ? (wanted as keyof typeof poses) : 'idle'
     starter.freeze({ pose: poses[name], face: name === 'idle' || name === 'ready' ? 'smile' : 'laugh' }, 1.5)
   }
   const { x, y, z } = place
 
   // The views are framed for her drawn height.
   const size = starter.figure.scale
-  const angle = starter.home + view.angle * Math.PI / 180
+  const angle = starter.home + (view.angle * Math.PI) / 180
   camera.fov = view.fov
   camera.updateProjectionMatrix()
   camera.position.set(x + Math.sin(angle) * view.distance * size, y + view.height * size, z + Math.cos(angle) * view.distance * size)

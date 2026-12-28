@@ -7,7 +7,8 @@ const asset = async path => JSON.parse(await readFile(new URL(path, publicRoot),
 const tileSize = 400
 
 function box(points) {
-  const xs = points.map(([x]) => x), zs = points.map(([, z]) => z)
+  const xs = points.map(([x]) => x),
+    zs = points.map(([, z]) => z)
   return { west: Math.min(...xs), east: Math.max(...xs), north: Math.min(...zs), south: Math.max(...zs) }
 }
 
@@ -25,10 +26,12 @@ async function tiles(directory, frame) {
 }
 
 function signedArea(points) {
-  return points.reduce((area, [x, z], i) => {
-    const [nextX, nextZ] = points[(i + 1) % points.length]
-    return area + x * nextZ - z * nextX
-  }, 0) / 2
+  return (
+    points.reduce((area, [x, z], i) => {
+      const [nextX, nextZ] = points[(i + 1) % points.length]
+      return area + x * nextZ - z * nextX
+    }, 0) / 2
+  )
 }
 
 // Keep metre-level detail and avoid sub-pixel vertices at the size of the card.
@@ -56,22 +59,33 @@ async function build(id, filename) {
   const route = track.version === 1 ? track.points : [...Object.values(track.nodes), ...track.legs.flatMap(leg => leg.points)]
   const bounds = box(route)
   const metresPerUnit = Math.max((bounds.east - bounds.west) / 420, (bounds.south - bounds.north) / 280)
-  const centreX = (bounds.east + bounds.west) / 2, centreZ = (bounds.south + bounds.north) / 2
-  const halfWidth = 240 * metresPerUnit + 35, halfHeight = 170 * metresPerUnit + 35
+  const centreX = (bounds.east + bounds.west) / 2,
+    centreZ = (bounds.south + bounds.north) / 2
+  const halfWidth = 240 * metresPerUnit + 35,
+    halfHeight = 170 * metresPerUnit + 35
   const frame = { west: centreX - halfWidth, east: centreX + halfWidth, north: centreZ - halfHeight, south: centreZ + halfHeight }
   const [geography, construction] = await Promise.all([tiles('geo', frame), tiles('buildings', frame)])
   const roads = geography.flatMap(tile => tile.roads ?? [])
   const areas = geography.flatMap(tile => tile.areas ?? [])
-  const shapes = (list, types, winding) => list.filter(shape => types.includes(shape.t)).map(shape => path(frame, shape.p, winding)).join('')
+  const shapes = (list, types, winding) =>
+    list
+      .filter(shape => types.includes(shape.t))
+      .map(shape => path(frame, shape.p, winding))
+      .join('')
 
   const output = {
     parks: shapes(areas, ['park', 'forest', 'grass', 'scrub'], 1),
     neighbourhoods: shapes(areas, ['residential', 'commercial'], 1),
     water: shapes(areas, ['water'], 1),
-    buildings: construction.flat(1).flatMap(building => building.parts).map(({ rings }) =>
-      rings.map((ring, index) => path(frame, ring, index === 0 ? 1 : -1)).join(''),
-    ).join(''),
-    rail: geography.flatMap(tile => tile.rails ?? []).map(line => path(frame, line)).join(''),
+    buildings: construction
+      .flat(1)
+      .flatMap(building => building.parts)
+      .map(({ rings }) => rings.map((ring, index) => path(frame, ring, index === 0 ? 1 : -1)).join(''))
+      .join(''),
+    rail: geography
+      .flatMap(tile => tile.rails ?? [])
+      .map(line => path(frame, line))
+      .join(''),
     lanes: shapes(roads, ['service', 'cycleway', 'pedestrian'], 0),
     streets: shapes(roads, ['residential', 'unclassified', 'living_street'], 0),
     avenues: shapes(roads, ['primary', 'primary_link', 'secondary', 'secondary_link', 'tertiary', 'tertiary_link'], 0),
@@ -79,7 +93,4 @@ async function build(id, filename) {
   await writeFile(new URL(`../src/game/${filename}`, import.meta.url), `${JSON.stringify(output, null, 2)}\n`)
 }
 
-await Promise.all([
-  build('track-1-v1-draft', 'track-backdrop-data.json'),
-  build('track-2', 'track-2-backdrop-data.json'),
-])
+await Promise.all([build('track-1-v1-draft', 'track-backdrop-data.json'), build('track-2', 'track-2-backdrop-data.json')])

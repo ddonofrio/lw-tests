@@ -6,18 +6,17 @@ import { createCascoDecoration } from '../src/editor/casco-decoration.ts'
 import { corridorSurfaceAt } from '../src/editor/corridor-surfaces.ts'
 
 const read = path => JSON.parse(readFileSync(new URL(`../public/${path}`, import.meta.url), 'utf8'))
-const scene = () => createCascoDecoration((x, z) => 100 + x * .002 - z * .003)
+const scene = () => createCascoDecoration((x, z) => 100 + x * 0.002 - z * 0.003)
 
 function corners(mesh, index) {
   const matrix = new Matrix4()
   mesh.getMatrixAt(index, matrix)
-  return [-.5, .5].flatMap(x => [-.5, .5].flatMap(y => [-.5, .5].map(z =>
-    new Vector3(x, y, z).applyMatrix4(matrix),
-  )))
+  return [-0.5, 0.5].flatMap(x => [-0.5, 0.5].flatMap(y => [-0.5, 0.5].map(z => new Vector3(x, y, z).applyMatrix4(matrix))))
 }
 
 function distanceToSegment({ x, z }, [ax, az], [bx, bz]) {
-  const dx = bx - ax, dz = bz - az
+  const dx = bx - ax,
+    dz = bz - az
   const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)))
   return Math.hypot(x - ax - dx * t, z - az - dz * t)
 }
@@ -40,10 +39,10 @@ test('park benches are instanced, grounded, and leave the mapped paths and curb 
       assert.equal(corridorSurfaceAt(courts, point.x, point.z), undefined)
       for (const { p, w } of paths) {
         for (let index = 1; index < p.length; index++) {
-          assert.ok(distanceToSegment(point, p[index - 1], p[index]) > w / 2 + .3, 'park path is obstructed')
+          assert.ok(distanceToSegment(point, p[index - 1], p[index]) > w / 2 + 0.3, 'park path is obstructed')
         }
       }
-      if (point.y < 100 + point.x * .002 - point.z * .003) grounded++
+      if (point.y < 100 + point.x * 0.002 - point.z * 0.003) grounded++
     }
   }
   assert.ok(grounded >= 8, 'bench feet do not reach the ground')
@@ -64,8 +63,8 @@ test('Calvo Sotelo planters stay off the carriageway and crossings', () => {
 })
 
 test('only the visual map adds the decorative group', () => {
-  const map = readFileSync(new URL('../src/editor/map.ts', import.meta.url), 'utf8')
-  assert.match(map, /id === 'repair-2-casco'[^\n]+details\.add\(createCascoDecoration\(terrain\.ground\)\)/)
+  const map = readFileSync(new URL('../src/editor/map-scene.ts', import.meta.url), 'utf8')
+  assert.match(map, /id === 'repair-2-casco'[^\n]+details\.add\(createCascoDecoration\(world\.terrain\.ground\)\)/)
   const simulation = readFileSync(new URL('../src/game/ai/world.ts', import.meta.url), 'utf8')
   assert.doesNotMatch(simulation, /casco-decoration|createCascoDecoration/)
 })

@@ -19,14 +19,20 @@ test('all seven grades contribute in order, and saved seconds include every sect
   score.shift('perfect')
   score.shift('poor')
   const result = finish(score, 70.5)
-  assert.deepEqual(result.lines.map(line => line.points), [160, 500, 46])
+  assert.deepEqual(
+    result.lines.map(line => line.points),
+    [160, 500, 46],
+  )
   assert.equal(result.total, (160 + 500 + 46) * 2)
   assert.deepEqual(result.bonuses, [{ label: 'Clean run', factor: 2 }])
 })
 
 test('rounded checkpoint credits award each full banked second once at the finish', () => {
   const budgets = JSON.parse(readFileSync('public/tracks/index.json', 'utf8')).tracks[0].race.seconds
-  const spare = elapsed => raceScore().finish(driver, undefined, elapsed, budgets).summary.lines.find(line => line.label === 'Spare time').points
+  const spare = elapsed =>
+    raceScore()
+      .finish(driver, undefined, elapsed, budgets)
+      .summary.lines.find(line => line.label === 'Spare time').points
   assert.equal(spare(77.527), 1)
   assert.equal(spare(76), 3)
   assert.equal(spare(76.001), 2)
@@ -65,7 +71,8 @@ test('a penalty cannot erase the finish awards or leave a hidden debt in the tal
 })
 
 test('clean driving and shift quality outweigh a faster time, with a fixed handbrake finish award', () => {
-  const slower = raceScore(), fast = raceScore()
+  const slower = raceScore(),
+    fast = raceScore()
   slower.shift('excellent')
   fast.shift('okay')
   fast.road({ warning: false }, false, 1, 1)
@@ -81,7 +88,15 @@ test('clean driving and shift quality outweigh a faster time, with a fixed handb
 
 test('only an undamaged engine earns its finish award', () => {
   const intact = { damage: 0, cylinders: 4, failures: 0, engineFailed: false, harm: { dead: false } }
-  for (const change of [{}, { damage: .00001 }, { cylinders: 3 }, { failures: 1 }, { engineFailed: true }, { harm: { dead: true } }, { harm: { steaming: .1 } }]) {
+  for (const change of [
+    {},
+    { damage: 0.00001 },
+    { cylinders: 3 },
+    { failures: 1 },
+    { engineFailed: true },
+    { harm: { dead: true } },
+    { harm: { steaming: 0.1 } },
+  ]) {
     const run = raceScore()
     run.engine({ ...intact, ...change })
     const result = finish(run)
@@ -92,7 +107,8 @@ test('only an undamaged engine earns its finish award', () => {
 })
 
 test('bodywork retains a shrinking pool for actual damage and never charges the same part twice', () => {
-  const run = raceScore(), harm = createHarm()
+  const run = raceScore(),
+    harm = createHarm()
   function remaining() {
     run.bodywork(harm)
     return finish(run).lines.find(line => line.label === 'Bodywork').points
@@ -105,9 +121,9 @@ test('bodywork retains a shrinking pool for actual damage and never charges the 
   harm.parts.doorLeft.state = 'gone'
   const gone = remaining()
   assert.ok(gone < loose)
-  harm.dents.push({ depth: .12 })
+  harm.dents.push({ depth: 0.12 })
   harm.dentCount++
-  harm.noseCrush = .02
+  harm.noseCrush = 0.02
   harm.lamps[0] = 'broken'
   harm.panes[0].burst = true
   assert.ok(remaining() < gone)
@@ -130,10 +146,16 @@ test('both boards have stable opponents and independently rank the new arrival',
   const score = raceScore()
   score.shift('perfect')
   const { times, scores } = finish(score, 65)
-  for (const [board, sign] of [[times, 1], [scores, -1]]) {
+  for (const [board, sign] of [
+    [times, 1],
+    [scores, -1],
+  ]) {
     const rivals = board.before.slice(0, -1)
     assert.equal(new Set(rivals.map(row => row.nickname)).size, 10)
-    assert.deepEqual(board.after.filter(row => !row.player), rivals)
+    assert.deepEqual(
+      board.after.filter(row => !row.player),
+      rivals,
+    )
     assert.ok(board.after.findIndex(row => row.player) < 10)
     assert.ok(board.after.every((row, i, rows) => !i || sign * (row.value - rows[i - 1].value) >= 0))
   }

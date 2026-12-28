@@ -1,11 +1,14 @@
 import * as THREE from 'three'
 
 export type Ball = {
-  x: number; y: number; z: number      // centre, metres
-  radius: number                       // metres at full size
-  life?: number                        // seconds
-  rise?: number                        // m/s
-  vx?: number; vz?: number             // m/s at the start
+  x: number
+  y: number
+  z: number // centre, metres
+  radius: number // metres at full size
+  life?: number // seconds
+  rise?: number // m/s
+  vx?: number
+  vz?: number // m/s at the start
 }
 
 const noise = `
@@ -64,59 +67,96 @@ const fragmentShader = `
   }`
 
 // Rolling balls of fire: spheres pushed out of shape by moving noise, from white-hot to a ball of soot.
-export function createFireballs(count = 3) {
-  const group = new THREE.Group()
-  group.name = 'Fireballs'
-  const geometry = new THREE.IcosahedronGeometry(1, 12)
-  const balls = Array.from({ length: count }, () => {
-    const uniforms = { age: { value: 0 }, life: { value: 1 }, seed: { value: 0 }, radius: { value: 1 } }
-    const material = new THREE.ShaderMaterial({
-      uniforms, vertexShader, fragmentShader,
-      transparent: true, depthWrite: false, fog: false, premultipliedAlpha: true,
-      blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
-      blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-      blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
-    })
-    const mesh = new THREE.Mesh(geometry, material)
-    mesh.visible = false
-    mesh.frustumCulled = false
-    // Before the particles, so sparks and flames stay in front.
-    mesh.renderOrder = 9
-    group.add(mesh)
-    return { mesh, uniforms, material, rise: 0, vx: 0, vz: 0 }
-  })
+export function createFireballs(...args: ConstructorParameters<typeof FireballsSession>) {
+  return new FireballsSession(...args).api()
+}
 
-  return {
-    group,
-    ignite({ x, y, z, radius, life = 1.2, rise = 2, vx = 0, vz = 0 }: Ball) {
-      const ball = balls.find(({ mesh }) => !mesh.visible)
-        ?? balls.reduce((oldest, other) => other.uniforms.age.value > oldest.uniforms.age.value ? other : oldest)
-      ball.mesh.position.set(x, y, z)
-      ball.mesh.visible = true
-      Object.assign(ball, { rise, vx, vz })
-      ball.uniforms.age.value = 0
-      ball.uniforms.life.value = life
-      ball.uniforms.radius.value = radius
-      ball.uniforms.seed.value = Math.random() * 50
-    },
-    advance(seconds: number) {
-      for (const { mesh, uniforms: { age, life }, rise, vx, vz } of balls) {
-        if (!mesh.visible) continue
-        // Exact travel of a speed that dies away as exp(-t / 2).
-        const slide = 2 * (Math.exp(-age.value / 2) - Math.exp(-(age.value + seconds) / 2))
-        mesh.position.x += vx * slide
-        mesh.position.y += rise * seconds
-        mesh.position.z += vz * slide
-        age.value += seconds
-        if (age.value >= life.value) mesh.visible = false
-      }
-    },
-    clear() { for (const { mesh } of balls) mesh.visible = false },
-    dispose() {
-      group.removeFromParent()
-      geometry.dispose()
-      for (const { material } of balls) material.dispose()
-    },
+class FireballsSession {
+  group
+  geometry
+  balls
+  constructor(count = 3) {
+    this.group = new THREE.Group()
+    this.group.name = 'Fireballs'
+    this.geometry = new THREE.IcosahedronGeometry(1, 12)
+    this.balls = Array.from({ length: count }, () => {
+      const uniforms = { age: { value: 0 }, life: { value: 1 }, seed: { value: 0 }, radius: { value: 1 } }
+      const material = new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader,
+        fragmentShader,
+        transparent: true,
+        depthWrite: false,
+        fog: false,
+        premultipliedAlpha: true,
+        blending: THREE.CustomBlending,
+        blendEquation: THREE.AddEquation,
+        blendSrc: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        blendSrcAlpha: THREE.OneFactor,
+        blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
+      })
+      const mesh = new THREE.Mesh(this.geometry, material)
+      mesh.visible = false
+      mesh.frustumCulled = false
+      // Before the particles, so sparks and flames stay in front.
+      mesh.renderOrder = 9
+      this.group.add(mesh)
+      return { mesh, uniforms, material, rise: 0, vx: 0, vz: 0 }
+    })
+  }
+
+  onIgnite = ({ x, y, z, radius, life = 1.2, rise = 2, vx = 0, vz = 0 }: Ball) => {
+    const ball =
+      this.balls.find(({ mesh }) => !mesh.visible) ??
+      this.balls.reduce((oldest, other) => (other.uniforms.age.value > oldest.uniforms.age.value ? other : oldest))
+    ball.mesh.position.set(x, y, z)
+    ball.mesh.visible = true
+    Object.assign(ball, { rise, vx, vz })
+    ball.uniforms.age.value = 0
+    ball.uniforms.life.value = life
+    ball.uniforms.radius.value = radius
+    ball.uniforms.seed.value = Math.random() * 50
+  }
+
+  onAdvance = (seconds: number) => {
+    for (const {
+      mesh,
+      uniforms: { age, life },
+      rise,
+      vx,
+      vz,
+    } of this.balls) {
+      if (!mesh.visible) continue
+      // Exact travel of a speed that dies away as exp(-t / 2).
+      const slide = 2 * (Math.exp(-age.value / 2) - Math.exp(-(age.value + seconds) / 2))
+      mesh.position.x += vx * slide
+      mesh.position.y += rise * seconds
+      mesh.position.z += vz * slide
+      age.value += seconds
+      if (age.value >= life.value) mesh.visible = false
+    }
+  }
+
+  onClear = () => {
+    for (const { mesh } of this.balls) mesh.visible = false
+  }
+
+  onDispose = () => {
+    this.group.removeFromParent()
+    this.geometry.dispose()
+    for (const { material } of this.balls) material.dispose()
+  }
+
+  api() {
+    const owner = this
+    return {
+      group: owner.group,
+      ignite: this.onIgnite,
+      advance: this.onAdvance,
+      clear: this.onClear,
+      dispose: this.onDispose,
+    }
   }
 }
 

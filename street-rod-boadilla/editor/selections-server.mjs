@@ -23,12 +23,18 @@ function getSelection(input) {
   }
   const sections = input.sections.map(section => {
     const { tile, roadIndex, segmentIndex, partIndex, name, highway, widthMeters, points } = section ?? {}
-    if (typeof tile !== 'string' || !/^-?\d+_-?\d+$/.test(tile)
-      || ![roadIndex, segmentIndex, partIndex].every(value => Number.isInteger(value) && value >= 0)
-      || (name !== null && typeof name !== 'string') || typeof highway !== 'string'
-      || !Number.isFinite(widthMeters) || widthMeters < 0
-      || !Array.isArray(points) || points.length !== 2
-      || !points.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))) {
+    if (
+      typeof tile !== 'string' ||
+      !/^-?\d+_-?\d+$/.test(tile) ||
+      ![roadIndex, segmentIndex, partIndex].every(value => Number.isInteger(value) && value >= 0) ||
+      (name !== null && typeof name !== 'string') ||
+      typeof highway !== 'string' ||
+      !Number.isFinite(widthMeters) ||
+      widthMeters < 0 ||
+      !Array.isArray(points) ||
+      points.length !== 2 ||
+      !points.every(point => Array.isArray(point) && point.length === 2 && point.every(Number.isFinite))
+    ) {
       throw new RequestError(400, 'Invalid street section.')
     }
     return { tile, roadIndex, segmentIndex, partIndex, name, highway, widthMeters, points }
@@ -39,7 +45,12 @@ function getSelection(input) {
 export async function saveStreetSelection(root, input) {
   const selection = getSelection(input)
   const key = normalizedName(selection.name)
-  const slug = key.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
+  const slug = key
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 60)
   const stem = `street-${slug || 'selection'}`
   const scratch = join(root, '.tmp')
   const directory = join(root, 'editor', 'selections')
@@ -61,7 +72,9 @@ export async function saveStreetSelection(root, input) {
       }
     }
   } finally {
-    await unlink(source).catch(error => { if (error.code !== 'ENOENT') throw error })
+    await unlink(source).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
     await rmdir(temporary)
   }
 }

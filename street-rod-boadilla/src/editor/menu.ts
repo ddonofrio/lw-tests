@@ -8,21 +8,7 @@ export function createEditorMenu(changeSpeed: (level: number) => void, signal: A
   element.className = 'editor-tools'
   element.hidden = true
   element.setAttribute('aria-label', 'Editor controls')
-  element.innerHTML = `
-    <div class="editor-speed">
-      <input id="editor-speed" type="range" aria-label="Movement speed" min="${speedLevels.min}"
-        max="${speedLevels.max}" value="${speedLevels.initial}" step="1">
-      <output for="editor-speed">${speedLevels.initial}</output>
-    </div>
-    <label class="editor-selection-mode">
-      <input type="checkbox"> Selection mode
-    </label>
-    <div class="editor-location" aria-live="polite">
-      <p data-position></p>
-      <p data-street hidden></p>
-      <p data-area hidden></p>
-    </div>
-  `
+  renderMenu(element)
 
   const slider = element.querySelector<HTMLInputElement>('[type="range"]')!
   const selectionMode = element.querySelector<HTMLInputElement>('[type="checkbox"]')!
@@ -32,10 +18,14 @@ export function createEditorMenu(changeSpeed: (level: number) => void, signal: A
   const area = element.querySelector<HTMLElement>('[data-area]')!
   const minimap = createMinimap()
   element.append(minimap.element)
-  slider.addEventListener('input', () => {
-    output.value = slider.value
-    changeSpeed(slider.valueAsNumber)
-  }, { signal })
+  slider.addEventListener(
+    'input',
+    () => {
+      output.value = slider.value
+      changeSpeed(slider.valueAsNumber)
+    },
+    { signal },
+  )
 
   function showLocation(details: LocationDetails) {
     street.textContent = details.street
@@ -53,4 +43,22 @@ export function createEditorMenu(changeSpeed: (level: number) => void, signal: A
   }
 
   return { element, open, showLocation, selectionEnabled: () => selectionMode.checked }
+}
+
+function renderMenu(element: HTMLElement) {
+  element.innerHTML = `
+    <div class="editor-speed">
+      <input id="editor-speed" type="range" aria-label="Movement speed" min="${speedLevels.min}"
+        max="${speedLevels.max}" value="${speedLevels.initial}" step="1">
+      <output for="editor-speed">${speedLevels.initial}</output>
+    </div>
+    <label class="editor-selection-mode">
+      <input type="checkbox"> Selection mode
+    </label>
+    <div class="editor-location" aria-live="polite">
+      <p data-position></p>
+      <p data-street hidden></p>
+      <p data-area hidden></p>
+    </div>
+  `
 }

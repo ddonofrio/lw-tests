@@ -1,11 +1,28 @@
 import { sectionKey, type createRoadIndex, type RoadSection } from './roads.ts'
 
-export function createStreetSelection(roads: ReturnType<typeof createRoadIndex>, highlight: (sections: RoadSection[]) => void, signal: AbortSignal) {
-  const element = document.createElement('form')
-  element.className = 'editor-selection'
-  element.hidden = true
-  element.setAttribute('aria-label', 'Save street selection')
-  element.innerHTML = `
+export function createStreetSelection(...args: ConstructorParameters<typeof StreetSelectionSession>) {
+  return new StreetSelectionSession(...args).api()
+}
+
+class StreetSelectionSession {
+  roads
+  highlight
+  signal
+  element
+  status
+  selected
+  revision = 0
+  pending
+  constructor(roads: ReturnType<typeof createRoadIndex>, highlight: (sections: RoadSection[]) => void, signal: AbortSignal) {
+    this.roads = roads
+    this.highlight = highlight
+    this.signal = signal
+
+    this.element = document.createElement('form')
+    this.element.className = 'editor-selection'
+    this.element.hidden = true
+    this.element.setAttribute('aria-label', 'Save street selection')
+    this.element.innerHTML = `
     <div class="editor-selection-fields">
       <input type="text" aria-label="Selection name" placeholder="Selection name" maxlength="100" required>
       <button type="submit">Save</button>
@@ -13,79 +30,99 @@ export function createStreetSelection(roads: ReturnType<typeof createRoadIndex>,
     </div>
     <p role="status" hidden></p>
   `
-  const name = element.querySelector('input')!
-  const save = element.querySelector<HTMLButtonElement>('[type="submit"]')!
-  const clear = element.querySelector<HTMLButtonElement>('[type="button"]')!
-  const status = element.querySelector('p')!
-  const selected = new Map<string, RoadSection>()
-  let revision = 0
-  let pending = Promise.resolve()
+    const name = this.element.querySelector('input')!
+    const save = this.element.querySelector<HTMLButtonElement>('[type="submit"]')!
+    const clear = this.element.querySelector<HTMLButtonElement>('[type="button"]')!
+    this.status = this.element.querySelector('p')!
+    this.selected = new Map<string, RoadSection>()
 
-  function showStatus(message: string) {
-    status.textContent = message
-    status.hidden = !message
+    this.pending = Promise.resolve()
+
+    clear.addEventListener(
+      'click',
+      () => {
+        this.revision++
+        this.selected.clear()
+        name.value = ''
+        this.showStatus('')
+        this.update()
+      },
+      { signal },
+    )
+
+    this.bindSelection(signal, name, save, clear)
   }
 
-  function update() {
-    element.hidden = selected.size === 0
-    highlight([...selected.values()])
+  showStatus = (message: string) => {
+    this.status.textContent = message
+    this.status.hidden = !message
   }
 
-  function select(x: number, z: number) {
-    const current = revision
-    pending = pending.then(async () => {
-      if (signal.aborted || current !== revision) return
-      const next = await roads.pick(x, z)
-      if (!next || signal.aborted || current !== revision) return
-      if (selected.delete(sectionKey(next))) {
-        showStatus('')
-        update()
-        return
-      }
-      const last = [...selected.values()].at(-1)
-      const added = last ? await roads.extend(last, next) : [next]
-      if (signal.aborted || current !== revision) return
-      for (const section of added) selected.set(sectionKey(section), section)
-      showStatus('')
-      update()
-    }).catch(error => {
-      if (!signal.aborted) console.warn('Could not select the street', error)
-    })
+  update = () => {
+    this.element.hidden = this.selected.size === 0
+    this.highlight([...this.selected.values()])
   }
 
-  clear.addEventListener('click', () => {
-    revision++
-    selected.clear()
-    name.value = ''
-    showStatus('')
-    update()
-  }, { signal })
-
-  element.addEventListener('submit', async event => {
-    event.preventDefault()
-    if (save.disabled || !selected.size) return
-    save.disabled = clear.disabled = true
-    showStatus('')
-    try {
-      const response = await fetch(`${import.meta.env.BASE_URL}__editor/selections`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-        body: JSON.stringify({ name: name.value, kind: 'street', sections: [...selected.values()] }),
+  select = (x: number, z: number) => {
+    const current = this.revision
+    this.pending = this.pending
+      .then(async () => {
+        if (this.signal.aborted || current !== this.revision) return
+        const next = await this.roads.pick(x, z)
+        if (!next || this.signal.aborted || current !== this.revision) return
+        if (this.selected.delete(sectionKey(next))) {
+          this.showStatus('')
+          this.update()
+          return
+        }
+        const last = [...this.selected.values()].at(-1)
+        const added = last ? await this.roads.extend(last, next) : [next]
+        if (this.signal.aborted || current !== this.revision) return
+        for (const section of added) this.selected.set(sectionKey(section), section)
+        this.showStatus('')
+        this.update()
       })
-      const result = await response.json().catch(() => ({}))
-      if (!response.ok || typeof result.filename !== 'string') {
-        showStatus(result.error ?? 'The selection could not be saved.')
-      } else {
-        showStatus(`Saved to ${result.filename}`)
-      }
-    } catch (error) {
-      if (!signal.aborted) {
-        console.warn('Could not save the street selection', error)
-        showStatus('The selection could not be saved.')
-      }
-    } finally {
-      save.disabled = clear.disabled = false
-    }
-  }, { signal })
+      .catch(error => {
+        if (!this.signal.aborted) console.warn('Could not select the street', error)
+      })
+  }
 
-  return { element, select }
+  api() {
+    const owner = this
+    return { element: owner.element, select: owner.select }
+  }
+
+  bindSelection(signal: AbortSignal, name: HTMLInputElement, save: HTMLButtonElement, clear: HTMLButtonElement) {
+    this.element.addEventListener(
+      'submit',
+      async event => {
+        event.preventDefault()
+        if (save.disabled || !this.selected.size) return
+        save.disabled = clear.disabled = true
+        this.showStatus('')
+        try {
+          const response = await fetch(`${import.meta.env.BASE_URL}__editor/selections`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal,
+            body: JSON.stringify({ name: name.value, kind: 'street', sections: [...this.selected.values()] }),
+          })
+          const result = await response.json().catch(() => ({}))
+          if (!response.ok || typeof result.filename !== 'string') {
+            this.showStatus(result.error ?? 'The selection could not be saved.')
+          } else {
+            this.showStatus(`Saved to ${result.filename}`)
+          }
+        } catch (error) {
+          if (!signal.aborted) {
+            console.warn('Could not save the street selection', error)
+            this.showStatus('The selection could not be saved.')
+          }
+        } finally {
+          save.disabled = clear.disabled = false
+        }
+      },
+      { signal },
+    )
+  }
 }

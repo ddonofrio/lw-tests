@@ -1,4 +1,6 @@
-html, body, #app {
+html,
+body,
+#app {
   width: 100%;
   height: 100%;
   margin: 0;
@@ -20,23 +22,29 @@ body {
   margin: 0;
   padding: 1rem;
   color: #2f251e;
-  font: 1rem system-ui, sans-serif;
+  font:
+    1rem system-ui,
+    sans-serif;
 }
 
 .editor-tools {
   position: absolute;
-  inset: .75rem auto auto .9rem;
+  inset: 0.75rem auto auto 0.9rem;
   max-width: min(25rem, 52vw);
   color: #fff;
-  font: 600 .875rem/1.35 system-ui, sans-serif;
+  font:
+    600 0.875rem/1.35 system-ui,
+    sans-serif;
   color-scheme: dark;
-  text-shadow: 0 1px 3px #241a12, 0 0 5px #241a12;
+  text-shadow:
+    0 1px 3px #241a12,
+    0 0 5px #241a12;
 }
 
 .editor-speed {
   display: flex;
   align-items: center;
-  gap: .55rem;
+  gap: 0.55rem;
 }
 
 .editor-speed output {
@@ -51,19 +59,19 @@ body {
 }
 
 .editor-location {
-  margin-top: .35rem;
+  margin-top: 0.35rem;
 }
 
 .editor-location p {
-  margin: .15rem 0 0;
+  margin: 0.15rem 0 0;
 }
 
 .editor-selection-mode {
   display: flex;
   align-items: center;
-  gap: .35rem;
+  gap: 0.35rem;
   width: fit-content;
-  margin-top: .35rem;
+  margin-top: 0.35rem;
 }
 
 .editor-selection-mode input {
@@ -72,32 +80,32 @@ body {
 }
 
 .editor-tracks {
-  margin-top: .55rem;
+  margin-top: 0.55rem;
 }
 
 .editor-tracks label {
   display: flex;
   align-items: center;
-  gap: .45rem;
+  gap: 0.45rem;
 }
 
 .editor-tracks select {
   max-width: 100%;
-  padding: .3rem .5rem;
+  padding: 0.3rem 0.5rem;
   border: 1px solid #756250;
-  border-radius: .25rem;
+  border-radius: 0.25rem;
   background: #29251f;
   color: #fff;
   font: inherit;
 }
 
 .editor-tracks p {
-  margin: .25rem 0 0;
+  margin: 0.25rem 0 0;
 }
 
 .editor-minimap {
   position: fixed;
-  inset: auto auto .75rem .9rem;
+  inset: auto auto 0.75rem 0.9rem;
   width: min(11rem, 38vmin);
   aspect-ratio: 1;
   overflow: hidden;
@@ -144,16 +152,16 @@ body {
 
 .editor-address-search {
   position: fixed;
-  inset: .75rem .9rem auto auto;
+  inset: 0.75rem 0.9rem auto auto;
   width: min(16rem, 43vw);
 }
 
 .editor-search-field {
   display: flex;
   align-items: center;
-  gap: .55rem;
-  padding: 0 .55rem;
-  border-radius: .25rem;
+  gap: 0.55rem;
+  padding: 0 0.55rem;
+  border-radius: 0.25rem;
   background: #29251f;
   box-shadow: 0 0 0 1px #756250;
 }
@@ -161,8 +169,8 @@ body {
 .editor-search-icon {
   position: relative;
   flex: 0 0 auto;
-  width: .55rem;
-  height: .55rem;
+  width: 0.55rem;
+  height: 0.55rem;
   border: 1.5px solid currentColor;
   border-radius: 50%;
   color: #e4ad75;
@@ -171,9 +179,9 @@ body {
 .editor-search-icon::after {
   content: '';
   position: absolute;
-  right: -.29rem;
-  bottom: -.14rem;
-  width: .33rem;
+  right: -0.29rem;
+  bottom: -0.14rem;
+  width: 0.33rem;
   height: 1.5px;
   transform: rotate(45deg);
   background: currentColor;
@@ -181,7 +189,7 @@ body {
 
 .editor-search-field input {
   width: 100%;
-  padding: .38rem 0;
+  padding: 0.38rem 0;
   border: 0;
   background: transparent;
   color: inherit;
@@ -189,16 +197,16 @@ body {
 }
 
 .editor-search-results {
-  margin-top: .3rem;
-  padding: .2rem;
+  margin-top: 0.3rem;
+  padding: 0.2rem;
   background: #29251f;
-  border-radius: .25rem;
+  border-radius: 0.25rem;
 }
 
 .editor-search-results button {
   display: block;
   width: 100%;
-  padding: .36rem .45rem;
+  padding: 0.36rem 0.45rem;
   border: 0;
   background: transparent;
   color: inherit;
@@ -212,20 +220,20 @@ body {
 }
 
 .editor-selection {
-  margin-top: .55rem;
+  margin-top: 0.55rem;
 }
 
 .editor-selection-fields {
   display: flex;
   flex-wrap: wrap;
-  gap: .35rem;
+  gap: 0.35rem;
 }
 
 .editor-selection :is(input, button) {
   box-sizing: border-box;
-  padding: .32rem .5rem;
+  padding: 0.32rem 0.5rem;
   border: 1px solid #756250;
-  border-radius: .25rem;
+  border-radius: 0.25rem;
   background: #29251f;
   color: #fff;
   font: inherit;
@@ -245,6 +253,6 @@ body {
 }
 
 .editor-selection p {
-  margin: .25rem 0 0;
+  margin: 0.25rem 0 0;
   overflow-wrap: anywhere;
 }

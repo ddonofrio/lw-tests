@@ -3,7 +3,40 @@ export function pedalHints(root: HTMLElement, keys: EventTarget, signal: AbortSi
   const hints = root.ownerDocument.createElement('div')
   hints.className = 'srb-pedals'
   hints.hidden = true
-  hints.innerHTML = `
+  hints.innerHTML = pedalMarkup
+  root.append(hints)
+
+  return bindHints(keys, signal, hints)
+}
+
+function bindHints(keys: EventTarget, signal: AbortSignal, hints: HTMLDivElement) {
+  let positioned = false,
+    pressed = false
+  keys.addEventListener(
+    'keydown',
+    event => {
+      if (hints.hidden || (event as KeyboardEvent).repeat) return
+      pressed = true
+      if (positioned) hints.hidden = true
+    },
+    { signal },
+  )
+  return {
+    show() {
+      positioned = pressed = false
+      hints.hidden = false
+    },
+    ready() {
+      positioned = true
+      if (pressed) hints.hidden = true
+    },
+    hide() {
+      hints.hidden = true
+    },
+  }
+}
+
+const pedalMarkup = `
     <svg viewBox="0 0 484 100" role="img" aria-label="Q Radio. Hold the left mouse button for the clutch. Press W to accelerate.">
       <defs>
         <linearGradient id="pedal-steel" x2="1" y2=".38">
@@ -90,23 +123,3 @@ export function pedalHints(root: HTMLElement, keys: EventTarget, signal: AbortSi
         </g>
       </g>
     </svg>`
-  root.append(hints)
-
-  let positioned = false, pressed = false
-  keys.addEventListener('keydown', event => {
-    if (hints.hidden || (event as KeyboardEvent).repeat) return
-    pressed = true
-    if (positioned) hints.hidden = true
-  }, { signal })
-  return {
-    show() {
-      positioned = pressed = false
-      hints.hidden = false
-    },
-    ready() {
-      positioned = true
-      if (pressed) hints.hidden = true
-    },
-    hide() { hints.hidden = true },
-  }
-}

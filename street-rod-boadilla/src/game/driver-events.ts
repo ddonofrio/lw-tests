@@ -10,28 +10,51 @@ import { detail } from './random.ts'
 // throwHelmet: he throws it on the ground. wave: all is well.
 // runClear: he runs from a car that burns. walkAway: he walks, and does not look back when it explodes. backForHelmet: he loses it on the run
 // and goes back for it. caughtByBlast: he is too near, and it throws him ahead into a roll. He gets up black and smoking.
-export type DriverEventId = 'throwAhead' | 'throwSide' | 'daze' | 'staySitting' | 'getUp' | 'stepOut' | 'climbOut' | 'crawlOut' | 'tailgateOut'
-  | 'handsOnHelmet' | 'kick' | 'sitOnKerb' | 'throwHelmet' | 'wave' | 'runClear' | 'walkAway' | 'backForHelmet' | 'caughtByBlast'
+export type DriverEventId =
+  | 'throwAhead'
+  | 'throwSide'
+  | 'daze'
+  | 'staySitting'
+  | 'getUp'
+  | 'stepOut'
+  | 'climbOut'
+  | 'crawlOut'
+  | 'tailgateOut'
+  | 'handsOnHelmet'
+  | 'kick'
+  | 'sitOnKerb'
+  | 'throwHelmet'
+  | 'wave'
+  | 'runClear'
+  | 'walkAway'
+  | 'backForHelmet'
+  | 'caughtByBlast'
 export type DriverGroup = 'throw' | 'after' | 'exit' | 'reaction' | 'escape' | 'blast'
 
 export type DriverEvent = {
   id: DriverEventId
   index: number
-  bit: number                             // fixed for good
+  bit: number // fixed for good
   group: DriverGroup
-  weight: number                          // among those that may come at the same moment
-  chance?: number                         // or how often it comes by itself, when its own moment is there
-  rests?: readonly Rest[]                 // how the wreck has to lie
+  weight: number // among those that may come at the same moment
+  chance?: number // or how often it comes by itself, when its own moment is there
+  rests?: readonly Rest[] // how the wreck has to lie
   after: readonly (DriverGroup | DriverEventId)[] // what it may follow. Empty when he is still in the car
-  lasts: readonly [number, number]        // seconds until the next one
-  out?: number                            // seconds after which he is out of the car, and may run
-  near?: boolean                          // only next to the car, and only while something can still fall off it
+  lasts: readonly [number, number] // seconds until the next one
+  out?: number // seconds after which he is out of the car, and may run
+  near?: boolean // only next to the car, and only while something can still fall off it
   rare?: boolean
 }
 
 type More = Partial<DriverEvent>
-const row = (index: number, id: DriverEventId, group: DriverGroup, weight: number, lasts: readonly [number, number], more: More = {}): DriverEvent =>
-  ({ id, index, bit: 1 << index, group, weight, after: [], lasts, ...more })
+const row = (
+  index: number,
+  id: DriverEventId,
+  group: DriverGroup,
+  weight: number,
+  lasts: readonly [number, number],
+  more: More = {},
+): DriverEvent => ({ id, index, bit: 1 << index, group, weight, after: [], lasts, ...more })
 
 const forever = [Infinity, Infinity] as const
 
@@ -59,9 +82,21 @@ export const driverBit = Object.fromEntries(driverEvents.map(({ id, bit }) => [i
 export const driverEventsIn = (mask: number) => driverEvents.filter(({ bit }) => mask & bit)
 
 // Draw what he does next. `taken` are the events that he has had, and `plan` the ones that somebody asks for.
-export function drawDriverEvent(follows: DriverEvent | undefined, rest: Rest | undefined, seed: number, slot: number, taken = 0, plan = 0, near = true): DriverEvent | undefined {
-  const fits = (one: DriverEvent) => !(taken & one.bit) && one.chance === undefined && (near || !one.near) && (!one.rests || rest !== undefined && one.rests.includes(rest))
-    && (follows ? one.after.includes(follows.group) || one.after.includes(follows.id) : !one.after.length)
+export function drawDriverEvent(
+  follows: DriverEvent | undefined,
+  rest: Rest | undefined,
+  seed: number,
+  slot: number,
+  taken = 0,
+  plan = 0,
+  near = true,
+): DriverEvent | undefined {
+  const fits = (one: DriverEvent) =>
+    !(taken & one.bit) &&
+    one.chance === undefined &&
+    (near || !one.near) &&
+    (!one.rests || (rest !== undefined && one.rests.includes(rest))) &&
+    (follows ? one.after.includes(follows.group) || one.after.includes(follows.id) : !one.after.length)
   let left = 0
   for (const one of driverEvents) {
     if (!fits(one)) continue

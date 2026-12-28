@@ -20,8 +20,10 @@ function grade(from, to, rpm, extra = {}) {
 
 test('all seven grades reward progressively better timing, including a one-tick gesture', () => {
   const marks = [1800, 3600, 4900, 5900, 6800, 7200, 7550]
-  assert.deepEqual(marks.map(rpm => grade(2, 3, rpm)),
-    ['horrible', 'poor', 'okay', 'good', 'great', 'excellent', 'perfect'])
+  assert.deepEqual(
+    marks.map(rpm => grade(2, 3, rpm)),
+    ['horrible', 'poor', 'okay', 'good', 'great', 'excellent', 'perfect'],
+  )
 })
 
 test('the first clutch tick captures revs, the accepted release scores once and cancellation drops the sample', () => {
@@ -114,9 +116,9 @@ for (const gear of [1, 2, 3, 4]) {
         const trial = run(gear, rpm, hold)
         if (trial.rpm < maxRpm) trials.push(trial)
       }
-      const fastest = trials.reduce((a, b) => a.time < b.time ? a : b)
+      const fastest = trials.reduce((a, b) => (a.time < b.time ? a : b))
       assert.equal(fastest.mark, 'perfect', JSON.stringify(fastest))
-      assert.ok(trials.filter(t => t.mark === 'perfect').every(t => t.time - fastest.time < .03))
+      assert.ok(trials.filter(t => t.mark === 'perfect').every(t => t.time - fastest.time < 0.03))
     }
     const car = rolling(gear, 4400)
     let perfectTicks = 0

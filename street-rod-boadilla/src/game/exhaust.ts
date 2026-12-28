@@ -3,29 +3,35 @@ import type { Particle, Particles } from './particles.ts'
 
 type Vec = { x: number; y: number; z: number }
 type Pop = { delay: number; strength: number; both: boolean }
-export type ExhaustFrame = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'damage' | 'shudder' | 'gear' | 'speed'> & { cylinders?: number; harm?: Pick<Drive['harm'], 'dead'> }
+export type ExhaustFrame = Pick<Drive, 'rpm' | 'throttle' | 'limiterCut' | 'engineFailed' | 'damage' | 'shudder' | 'gear' | 'speed'> & {
+  cylinders?: number
+  harm?: Pick<Drive['harm'], 'dead'>
+}
 
 const smokeCap = 12
 const popCap = 4
 const queueCap = 8
 const puff = 5
 // Misfire smoke leaves during this share of each beat.
-const chuffShare = .35
+const chuffShare = 0.35
 // Keep the light flashes below three per second.
-const flashGap = .34
+const flashGap = 0.34
 
 function clamp(value: number) {
   return Math.max(0, Math.min(1, value))
 }
 
 // Smoke leaving each pipe. The look is the mean of its sources, weighted by their rates.
-export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder = 0, speed, cylinders = 4, harm }: ExhaustFrame, pipe = 0) {
+export function exhaustLevels(
+  { rpm, throttle, engineFailed, damage = 0, shudder = 0, speed, cylinders = 4, harm }: ExhaustFrame,
+  pipe = 0,
+) {
   // Misfire smoke has its own rate and look, because it leaves in chuffs.
   const levels = { rate: 0, misfire: 0, shade: 0, blue: 0, alpha: 0, oil: 0 }
   if (engineFailed || harm?.dead) return levels
-  const oil = clamp((damage - .15) / .85)
+  const oil = clamp((damage - 0.15) / 0.85)
   // A standing car sits in its own smoke, so it needs far less than one that drives away from it.
-  const away = .25 + .75 * clamp(speed / 15)
+  const away = 0.25 + 0.75 * clamp(speed / 15)
   levels.oil = oil * away
   function add(rate: number, shade: number, blue: number, alpha: number) {
     levels.rate += rate
@@ -33,12 +39,12 @@ export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder
     levels.blue += rate * blue
     levels.alpha += rate * alpha
   }
-  add(5 * (1 - oil) * clamp(1 - speed / 4) * clamp((1600 - rpm) / 500), .78, 0, .16)
+  add(5 * (1 - oil) * clamp(1 - speed / 4) * clamp((1600 - rpm) / 500), 0.78, 0, 0.16)
   // A misfire also shakes the engine, but has its own smoke.
-  if (cylinders === 4) add(16 * clamp((Math.abs(shudder) - .15) / .5), .02, 0, .6)
-  if (throttle > 0 && rpm > 6200) add(3, .5, 0, .1)
+  if (cylinders === 4) add(16 * clamp((Math.abs(shudder) - 0.15) / 0.5), 0.02, 0, 0.6)
+  if (throttle > 0 && rpm > 6200) add(3, 0.5, 0, 0.1)
   // A limping engine leaves room for its chuffs.
-  add(34 * oil * away * (cylinders < 4 ? .5 : 1), .42, .08, (.4 + .5 * oil) * away)
+  add(34 * oil * away * (cylinders < 4 ? 0.5 : 1), 0.42, 0.08, (0.4 + 0.5 * oil) * away)
   if (cylinders === 2) levels.misfire = 16
   else if (cylinders === 3 && pipe === 0) levels.misfire = 10
   if (levels.rate) {
@@ -49,200 +55,286 @@ export function exhaustLevels({ rpm, throttle, engineFailed, damage = 0, shudder
   return levels
 }
 
-export function emitSparks(particles: Pick<Particles, 'emit'>, random: () => number, { x, y, z }: Vec, backward: Vec,
-  vx: number, vz: number, count: number) {
+export function emitSparks(
+  particles: Pick<Particles, 'emit'>,
+  random: () => number,
+  { x, y, z }: Vec,
+  backward: Vec,
+  vx: number,
+  vz: number,
+  count: number,
+) {
   for (let i = 0; i < count; i++) {
-    const push = 4 + 7 * random(), side = (random() * 2 - 1) * 2
+    const push = 4 + 7 * random(),
+      side = (random() * 2 - 1) * 2
     particles.emit({
-      x, y, z,
-      vx: vx + backward.x * push - backward.z * side, vy: backward.y * push + .5 + 2 * random(),
+      x,
+      y,
+      z,
+      vx: vx + backward.x * push - backward.z * side,
+      vy: backward.y * push + 0.5 + 2 * random(),
       vz: vz + backward.z * push + backward.x * side,
-      shape: 1, glow: 1, r: 1, g: .7, b: .3, alpha: 1, size: .025, grow: .025, life: .3 + .4 * random(), drag: .6, lift: -9.8,
+      shape: 1,
+      glow: 1,
+      r: 1,
+      g: 0.7,
+      b: 0.3,
+      alpha: 1,
+      size: 0.025,
+      grow: 0.025,
+      life: 0.3 + 0.4 * random(),
+      drag: 0.6,
+      lift: -9.8,
     })
   }
 }
 
 // Presentation only. It reads the drive once per tick and draws once per frame.
-export function createExhaust(particles: Pick<Particles, 'emit'>, hooks: { pop(strength: number): void }, random: () => number = Math.random) {
-  const queue: Pop[] = []
-  const fired: { strength: number; left: boolean; right: boolean }[] = []
-  const trail = [0, 1].map(() => ({ x: 0, y: 0, z: 0 }))
-  const particle: Particle = {
-    x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 1, age: 0, size: 1, grow: 1,
-    r: 1, g: 1, b: 1, alpha: 1, drag: 0, lift: 0, shape: 0, glow: 0,
-  }
-  const pipes = [0, 1].map(() => ({ debt: 0, chuffs: 0, levels: { rate: 0, misfire: 0, shade: 0, blue: 0, alpha: 0, oil: 0 } }))
-  let chuff = 0, misfireShade = 0, misfireAlpha = 0, puffs = 0, cooldown = 0, flash = 0
-  let previous: { throttle: number; gear: number; rpm: number } | undefined
-  let placed = false, right = false
+export function createExhaust(...args: ConstructorParameters<typeof ExhaustSession>) {
+  return new ExhaustSession(...args).api()
+}
 
-  function silence() {
-    queue.length = fired.length = 0
-    for (const pipe of pipes) pipe.debt = pipe.chuffs = 0
-    puffs = 0
+class ExhaustSession {
+  particles
+  hooks
+  random
+  queue: Pop[] = []
+  fired: { strength: number; left: boolean; right: boolean }[] = []
+  trail
+  particle: Particle
+  pipes
+  chuff = 0
+  misfireShade = 0
+  misfireAlpha = 0
+  puffs = 0
+  cooldown = 0
+  flash = 0
+  previous!: { throttle: number; gear: number; rpm: number } | undefined
+  placed = false
+  right = false
+  constructor(particles: Pick<Particles, 'emit'>, hooks: { pop(strength: number): void }, random: () => number = Math.random) {
+    this.particles = particles
+    this.hooks = hooks
+    this.random = random
+
+    this.trail = [0, 1].map(() => ({ x: 0, y: 0, z: 0 }))
+    this.particle = {
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      life: 1,
+      age: 0,
+      size: 1,
+      grow: 1,
+      r: 1,
+      g: 1,
+      b: 1,
+      alpha: 1,
+      drag: 0,
+      lift: 0,
+      shape: 0,
+      glow: 0,
+    }
+    this.pipes = [0, 1].map(() => ({ debt: 0, chuffs: 0, levels: { rate: 0, misfire: 0, shade: 0, blue: 0, alpha: 0, oil: 0 } }))
   }
 
-  function fire(strength: number, both = false) {
-    hooks.pop(strength)
-    if (fired.length === popCap) return
-    if (both || strength >= .75) fired.push({ strength, left: true, right: true })
+  silence = () => {
+    this.queue.length = this.fired.length = 0
+    for (const pipe of this.pipes) pipe.debt = pipe.chuffs = 0
+    this.puffs = 0
+  }
+
+  fire = (strength: number, both = false) => {
+    this.hooks.pop(strength)
+    if (this.fired.length === popCap) return
+    if (both || strength >= 0.75) this.fired.push({ strength, left: true, right: true })
     else {
-      fired.push({ strength, left: !right, right })
-      right = !right
+      this.fired.push({ strength, left: !this.right, right: this.right })
+      this.right = !this.right
     }
   }
 
-  function schedule(delay: number, strength: number, both = false) {
-    if (queue.length < queueCap) queue.push({ delay, strength, both })
+  schedule = (delay: number, strength: number, both = false) => {
+    if (this.queue.length < queueCap) this.queue.push({ delay, strength, both })
   }
 
-  function spread(amount: number) {
-    return (random() * 2 - 1) * amount
+  spread = (amount: number) => {
+    return (this.random() * 2 - 1) * amount
   }
 
-  function place({ x, y, z }: Vec, vx: number, vy: number, vz: number) {
-    particle.x = x
-    particle.y = y
-    particle.z = z
-    particle.vx = vx
-    particle.vy = vy
-    particle.vz = vz
-    particle.age = 0
+  place = ({ x, y, z }: Vec, vx: number, vy: number, vz: number) => {
+    this.particle.x = x
+    this.particle.y = y
+    this.particle.z = z
+    this.particle.vx = vx
+    this.particle.vy = vy
+    this.particle.vz = vz
+    this.particle.age = 0
   }
 
-  function look(shape: 0 | 2, glow: number, r: number, g: number, b: number, alpha: number) {
-    particle.shape = shape
-    particle.glow = glow
-    particle.r = r
-    particle.g = g
-    particle.b = b
-    particle.alpha = alpha
+  look = (shape: 0 | 2, glow: number, r: number, g: number, b: number, alpha: number) => {
+    this.particle.shape = shape
+    this.particle.glow = glow
+    this.particle.r = r
+    this.particle.g = g
+    this.particle.b = b
+    this.particle.alpha = alpha
   }
 
-  function send(size: number, grow: number, life: number, drag = 0, lift = 0) {
-    particle.size = size
-    particle.grow = grow
-    particle.life = life
-    particle.drag = drag
-    particle.lift = lift
-    particles.emit(particle)
+  send = (size: number, grow: number, life: number, drag = 0, lift = 0) => {
+    this.particle.size = size
+    this.particle.grow = grow
+    this.particle.life = life
+    this.particle.drag = drag
+    this.particle.lift = lift
+    this.particles.emit(this.particle)
   }
 
-  function smoke(from: Vec, to: Vec, backward: Vec, vx: number, vz: number, seconds: number,
-    shade: number, blue: number, alpha: number, oil: number) {
-    const u = random()
-    const push = 1.5 + 2 * random()
-    place(to, .2 * vx + backward.x * push + spread(.3), backward.y * push + .3 + spread(.3),
-      .2 * vz + backward.z * push + spread(.3))
+  smoke = (
+    from: Vec,
+    to: Vec,
+    backward: Vec,
+    vx: number,
+    vz: number,
+    seconds: number,
+    shade: number,
+    blue: number,
+    alpha: number,
+    oil: number,
+  ) => {
+    const u = this.random()
+    const push = 1.5 + 2 * this.random()
+    this.place(
+      to,
+      0.2 * vx + backward.x * push + this.spread(0.3),
+      backward.y * push + 0.3 + this.spread(0.3),
+      0.2 * vz + backward.z * push + this.spread(0.3),
+    )
     // Spread the births over the frame so the trail has no gaps at speed.
-    particle.x = from.x + (to.x - from.x) * u
-    particle.y = from.y + (to.y - from.y) * u
-    particle.z = from.z + (to.z - from.z) * u
-    particle.age = (1 - u) * seconds
-    look(0, 0, shade, shade, shade + blue, alpha)
-    send(.14 + .26 * oil, .7 + .9 * random() + .6 * oil, 1.6 + 1.2 * random() + .8 * oil, 3, .35)
+    this.particle.x = from.x + (to.x - from.x) * u
+    this.particle.y = from.y + (to.y - from.y) * u
+    this.particle.z = from.z + (to.z - from.z) * u
+    this.particle.age = (1 - u) * seconds
+    this.look(0, 0, shade, shade, shade + blue, alpha)
+    this.send(0.14 + 0.26 * oil, 0.7 + 0.9 * this.random() + 0.6 * oil, 1.6 + 1.2 * this.random() + 0.8 * oil, 3, 0.35)
   }
 
-  function backfire(outlet: Vec, backward: Vec, vx: number, vz: number, s: number, reduced: boolean) {
+  backfire = (outlet: Vec, backward: Vec, vx: number, vz: number, s: number, reduced: boolean) => {
     for (let i = Math.round(4 + 6 * s); i > 0; i--) {
-      const push = (6 + 8 * random()) * (.6 + .6 * s)
-      place(outlet, vx + backward.x * push + spread(.8), backward.y * push + spread(.8), vz + backward.z * push + spread(.8))
-      look(0, 1, 1, .5 + .3 * random(), .12, 1)
-      send(.09 + .07 * s, .26 + .3 * s, .07 + .11 * random() + .05 * s)
+      const push = (6 + 8 * this.random()) * (0.6 + 0.6 * s)
+      this.place(
+        outlet,
+        vx + backward.x * push + this.spread(0.8),
+        backward.y * push + this.spread(0.8),
+        vz + backward.z * push + this.spread(0.8),
+      )
+      this.look(0, 1, 1, 0.5 + 0.3 * this.random(), 0.12, 1)
+      this.send(0.09 + 0.07 * s, 0.26 + 0.3 * s, 0.07 + 0.11 * this.random() + 0.05 * s)
     }
-    place(outlet, vx + backward.x * 4, backward.y * 4, vz + backward.z * 4)
-    look(0, 1, 1, .9, .6, 1)
-    send(.1, .18, .06)
-    if (s >= .6) emitSparks(particles, random, outlet, backward, vx, vz, Math.floor(6 * s * random()))
+    this.place(outlet, vx + backward.x * 4, backward.y * 4, vz + backward.z * 4)
+    this.look(0, 1, 1, 0.9, 0.6, 1)
+    this.send(0.1, 0.18, 0.06)
+    if (s >= 0.6) emitSparks(this.particles, this.random, outlet, backward, vx, vz, Math.floor(6 * s * this.random()))
     for (let i = 0; i < 2; i++) {
-      place(outlet, .2 * vx + backward.x * 2, backward.y * 2, .2 * vz + backward.z * 2)
-      look(0, 0, .03, .03, .03, .5)
-      send(.15, .8, .9 + .5 * random(), 3, .35)
+      this.place(outlet, 0.2 * vx + backward.x * 2, backward.y * 2, 0.2 * vz + backward.z * 2)
+      this.look(0, 0, 0.03, 0.03, 0.03, 0.5)
+      this.send(0.15, 0.8, 0.9 + 0.5 * this.random(), 3, 0.35)
     }
-    if (reduced || flash > 0) return
-    flash = flashGap
-    place(outlet, vx, 0, vz)
-    look(2, 1, 1, .6, .25, .3 * s)
-    send(1 + .8 * s, 1 + .8 * s, .07)
+    if (reduced || this.flash > 0) return
+    this.flash = flashGap
+    this.place(outlet, vx, 0, vz)
+    this.look(2, 1, 1, 0.6, 0.25, 0.3 * s)
+    this.send(1 + 0.8 * s, 1 + 0.8 * s, 0.07)
   }
 
-  return {
-    observe(frame: ExhaustFrame, seconds: number) {
-      const { throttle, gear, rpm, damage = 0, cylinders = 4 } = frame
-      const before = previous ?? { throttle, gear, rpm }
-      previous = { throttle, gear, rpm }
-      pipes.forEach((pipe, i) => { pipe.levels = exhaustLevels(frame, i) })
-      if (frame.engineFailed || frame.harm?.dead) return silence()
+  onObserve = (frame: ExhaustFrame, seconds: number) => {
+    const { throttle, gear, rpm, damage = 0, cylinders = 4 } = frame
+    const before = this.previous ?? { throttle, gear, rpm }
+    this.previous = { throttle, gear, rpm }
+    this.pipes.forEach((pipe, i) => {
+      pipe.levels = exhaustLevels(frame, i)
+    })
+    if (frame.engineFailed || frame.harm?.dead) return this.silence()
 
-      chuff = (chuff + seconds * Math.max(2.5, Math.min(9, rpm / 360))) % 1
-      misfireShade = cylinders === 2 ? .02 : .35
-      misfireAlpha = cylinders === 2 ? .5 : .35
-      for (const pipe of pipes) {
-        pipe.debt += pipe.levels.rate * seconds
-        if (chuff < chuffShare) pipe.chuffs += pipe.levels.misfire / chuffShare * seconds
-      }
-      if (throttle > 0 && before.throttle === 0 && rpm < 4000) puffs += puff
-      cooldown -= seconds
-      for (let i = queue.length - 1; i >= 0; i--) {
-        const pop = queue[i]
-        pop.delay -= seconds
-        if (pop.delay > 0) continue
-        queue.splice(i, 1)
-        fire(pop.strength, pop.both)
-      }
-      if (rpm > 8000 && cooldown <= 0) {
-        fire(.8 + .2 * random())
-        cooldown = .06 + .05 * random()
-      } else if (frame.limiterCut && cooldown <= 0) {
-        fire(.45 + .25 * random())
-        cooldown = .11 + .08 * random()
-      }
-      // Engaging a gear also closes the throttle for a moment. Only a lift in the same gear crackles.
-      if (throttle === 0 && before.throttle > 0 && gear === before.gear && rpm > 5200) {
-        const pops = 1 + Math.floor(3 * random()) + (rpm > 6500 ? 1 : 0)
-        for (let i = 0; i < pops; i++) schedule(.08 + .62 * random(), .25 + .25 * random())
-      }
-      if (before.gear > 0 && gear > before.gear && before.rpm > 6300 && before.throttle > 0) schedule(.05, .8, true)
-      if (damage > .5 && throttle > 0 && random() < seconds * (.5 + 3 * (damage - .5))) fire(.3 + .3 * random())
-      if (cylinders < 4 && throttle > 0 && random() < seconds * (cylinders === 3 ? 1.2 : 4)) fire(.3 + .3 * random())
-    },
-    emit(outlets: readonly Vec[], backward: Vec, vx: number, vz: number, seconds: number, reduced: boolean) {
-      flash -= seconds
-      for (let i = 0; i < outlets.length; i++) {
-        const from = trail[i], to = outlets[i], pipe = pipes[i]
-        const { shade, blue, alpha, oil } = pipe.levels
-        const dark = Math.min(smokeCap, puffs + Math.floor(pipe.chuffs))
-        const count = Math.min(smokeCap, dark + Math.floor(pipe.debt))
-        if (!placed || Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) > 5) {
-          from.x = to.x
-          from.y = to.y
-          from.z = to.z
-        }
-        for (let j = 0; j < count; j++) {
-          if (j < puffs) smoke(from, to, backward, vx, vz, seconds, .03, 0, .6, oil)
-          else if (j < dark) smoke(from, to, backward, vx, vz, seconds, misfireShade, 0, misfireAlpha, oil)
-          else smoke(from, to, backward, vx, vz, seconds, shade, blue, alpha, oil)
-        }
-        // A stalled frame drops the smoke above its cap instead of saving it up.
-        pipe.debt %= 1
-        pipe.chuffs %= 1
+    this.chuff = (this.chuff + seconds * Math.max(2.5, Math.min(9, rpm / 360))) % 1
+    this.misfireShade = cylinders === 2 ? 0.02 : 0.35
+    this.misfireAlpha = cylinders === 2 ? 0.5 : 0.35
+    for (const pipe of this.pipes) {
+      pipe.debt += pipe.levels.rate * seconds
+      if (this.chuff < chuffShare) pipe.chuffs += (pipe.levels.misfire / chuffShare) * seconds
+    }
+    if (throttle > 0 && before.throttle === 0 && rpm < 4000) this.puffs += puff
+    this.cooldown -= seconds
+    for (let i = this.queue.length - 1; i >= 0; i--) {
+      const pop = this.queue[i]
+      pop.delay -= seconds
+      if (pop.delay > 0) continue
+      this.queue.splice(i, 1)
+      this.fire(pop.strength, pop.both)
+    }
+    if (rpm > 8000 && this.cooldown <= 0) {
+      this.fire(0.8 + 0.2 * this.random())
+      this.cooldown = 0.06 + 0.05 * this.random()
+    } else if (frame.limiterCut && this.cooldown <= 0) {
+      this.fire(0.45 + 0.25 * this.random())
+      this.cooldown = 0.11 + 0.08 * this.random()
+    }
+    // Engaging a gear also closes the throttle for a moment. Only a lift in the same gear crackles.
+    if (throttle === 0 && before.throttle > 0 && gear === before.gear && rpm > 5200) {
+      const pops = 1 + Math.floor(3 * this.random()) + (rpm > 6500 ? 1 : 0)
+      for (let i = 0; i < pops; i++) this.schedule(0.08 + 0.62 * this.random(), 0.25 + 0.25 * this.random())
+    }
+    if (before.gear > 0 && gear > before.gear && before.rpm > 6300 && before.throttle > 0) this.schedule(0.05, 0.8, true)
+    if (damage > 0.5 && throttle > 0 && this.random() < seconds * (0.5 + 3 * (damage - 0.5))) this.fire(0.3 + 0.3 * this.random())
+    if (cylinders < 4 && throttle > 0 && this.random() < seconds * (cylinders === 3 ? 1.2 : 4)) this.fire(0.3 + 0.3 * this.random())
+  }
+
+  onEmit = (outlets: readonly Vec[], backward: Vec, vx: number, vz: number, seconds: number, reduced: boolean) => {
+    this.flash -= seconds
+    for (let i = 0; i < outlets.length; i++) {
+      const from = this.trail[i],
+        to = outlets[i],
+        pipe = this.pipes[i]
+      const { shade, blue, alpha, oil } = pipe.levels
+      const dark = Math.min(smokeCap, this.puffs + Math.floor(pipe.chuffs))
+      const count = Math.min(smokeCap, dark + Math.floor(pipe.debt))
+      if (!this.placed || Math.hypot(to.x - from.x, to.y - from.y, to.z - from.z) > 5) {
         from.x = to.x
         from.y = to.y
         from.z = to.z
       }
-      placed = true
-      puffs = 0
-      for (const { strength, left, right } of fired) {
-        if (left || outlets.length === 1) backfire(outlets[0], backward, vx, vz, strength, reduced)
-        if (right && outlets.length > 1) backfire(outlets[1], backward, vx, vz, strength, reduced)
+      for (let j = 0; j < count; j++) {
+        if (j < this.puffs) this.smoke(from, to, backward, vx, vz, seconds, 0.03, 0, 0.6, oil)
+        else if (j < dark) this.smoke(from, to, backward, vx, vz, seconds, this.misfireShade, 0, this.misfireAlpha, oil)
+        else this.smoke(from, to, backward, vx, vz, seconds, shade, blue, alpha, oil)
       }
-      fired.length = 0
-    },
-    reset() {
-      silence()
-      previous = undefined
-      placed = right = false
-      cooldown = flash = chuff = 0
-    },
+      // A stalled frame drops the smoke above its cap instead of saving it up.
+      pipe.debt %= 1
+      pipe.chuffs %= 1
+      from.x = to.x
+      from.y = to.y
+      from.z = to.z
+    }
+    this.placed = true
+    this.puffs = 0
+    for (const { strength, left, right } of this.fired) {
+      if (left || outlets.length === 1) this.backfire(outlets[0], backward, vx, vz, strength, reduced)
+      if (right && outlets.length > 1) this.backfire(outlets[1], backward, vx, vz, strength, reduced)
+    }
+    this.fired.length = 0
+  }
+
+  onReset = () => {
+    this.silence()
+    this.previous = undefined
+    this.placed = this.right = false
+    this.cooldown = this.flash = this.chuff = 0
+  }
+
+  api() {
+    return { observe: this.onObserve, emit: this.onEmit, reset: this.onReset }
   }
 }

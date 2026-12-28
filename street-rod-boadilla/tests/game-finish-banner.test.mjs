@@ -3,7 +3,7 @@ import test from 'node:test'
 import { Box3, FrontSide, Scene, Vector3 } from 'three'
 import { createFinishBanner } from '../src/game/finish-banner.ts'
 
-const gate = { point: [100, -200], direction: [.6, .8] }
+const gate = { point: [100, -200], direction: [0.6, 0.8] }
 const placement = { across: [-3, 5], roadY: 10 }
 
 test('the banner spans asymmetric finish edges in an upright plane facing approaching cars', () => {
@@ -14,9 +14,10 @@ test('the banner spans asymmetric finish edges in an upright plane facing approa
   const across = []
   for (let index = 0; index < position.count; index++) {
     const { x, z } = new Vector3().fromBufferAttribute(position, index).applyMatrix4(mesh.matrixWorld)
-    const dx = x - gate.point[0], dz = z - gate.point[1]
-    assert.ok(Math.abs(dx * .6 + dz * .8) < 1e-8)
-    across.push(dx * -.8 + dz * .6)
+    const dx = x - gate.point[0],
+      dz = z - gate.point[1]
+    assert.ok(Math.abs(dx * 0.6 + dz * 0.8) < 1e-8)
+    across.push(dx * -0.8 + dz * 0.6)
   }
   assert.ok(Math.abs(Math.min(...across) + 3) < 1e-8)
   assert.ok(Math.abs(Math.max(...across) - 5) < 1e-8)
@@ -24,7 +25,7 @@ test('the banner spans asymmetric finish edges in an upright plane facing approa
   assert.ok(Math.abs(bounds.min.y - 13.6) < 1e-6)
   assert.ok(Math.abs(bounds.max.y - 15) < 1e-6)
   const normal = new Vector3(0, 0, 1).applyQuaternion(mesh.quaternion)
-  assert.ok(normal.distanceTo(new Vector3(-.6, 0, -.8)) < 1e-8)
+  assert.ok(normal.distanceTo(new Vector3(-0.6, 0, -0.8)) < 1e-8)
   assert.equal(mesh.material.side, FrontSide)
   assert.equal(mesh.material.depthTest, true)
   assert.equal(mesh.material.depthWrite, false)
@@ -42,14 +43,18 @@ test('the sky-blue pattern alternates translucent and clear squares around a cen
   assert.equal(pixel(36, 12)[3], 0)
   assert.equal(pixel(12, 36)[3], 0)
   assert.deepEqual(pixel(36, 36), solid)
-  let minX = width, maxX = -1, minY = height, maxY = -1
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    if (data[(x + y * width) * 4 + 3] <= 230) continue
-    minX = Math.min(minX, x)
-    maxX = Math.max(maxX, x)
-    minY = Math.min(minY, y)
-    maxY = Math.max(maxY, y)
-  }
+  let minX = width,
+    maxX = -1,
+    minY = height,
+    maxY = -1
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      if (data[(x + y * width) * 4 + 3] <= 230) continue
+      minX = Math.min(minX, x)
+      maxX = Math.max(maxX, x)
+      minY = Math.min(minY, y)
+      maxY = Math.max(maxY, y)
+    }
   assert.ok(maxX - minX > 100)
   assert.ok(maxY - minY > 20)
   assert.ok(Math.abs(minX + maxX - (width - 1)) <= 1)

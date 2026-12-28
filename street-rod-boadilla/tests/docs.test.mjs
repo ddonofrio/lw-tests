@@ -14,14 +14,16 @@ function markdownFiles(directory) {
   })
 }
 
-const pages = new Map(markdownFiles('.').map(file => {
-  const contents = readFileSync(file, 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```\s*$/gm, '')
-  const links = [...contents.matchAll(/\]\(([^)#\s]+)/g)]
-    .map(([, target]) => target)
-    .filter(target => !/^(?:[\w+.-]+:|\/)/.test(target))
-    .map(target => relative('.', resolve(dirname(file), decodeURI(target))))
-  return [file, new Set(links)]
-}))
+const pages = new Map(
+  markdownFiles('.').map(file => {
+    const contents = readFileSync(file, 'utf8').replace(/^```[^\n]*\n[\s\S]*?^```\s*$/gm, '')
+    const links = [...contents.matchAll(/\]\(([^)#\s]+)/g)]
+      .map(([, target]) => target)
+      .filter(target => !/^(?:[\w+.-]+:|\/)/.test(target))
+      .map(target => relative('.', resolve(dirname(file), decodeURI(target))))
+    return [file, new Set(links)]
+  }),
+)
 
 test('relative documentation links point to existing files or directories', () => {
   const missing = []

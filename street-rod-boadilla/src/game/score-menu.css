@@ -1,44 +1,57 @@
 .srb-game-modes:has(> .srb-score-menu) > button:is([data-mode='race'], [data-mode='warmup']) {
   position: relative;
   pointer-events: auto;
-  margin-top: clamp(.5rem, 2.2dvh, 1.5rem);
-  translate: 0 clamp(.5rem, 2.2dvh, 1.5rem);
+  margin-top: clamp(0.5rem, 2.2dvh, 1.5rem);
+  translate: 0 clamp(0.5rem, 2.2dvh, 1.5rem);
   display: flex;
   justify-content: center;
   align-items: center;
-  gap: .42em;
+  gap: 0.42em;
   min-width: 0;
   border: 0;
   border-radius: 0;
-  padding: .24em 1.15em .29em;
+  padding: 0.24em 1.15em 0.29em;
   color: #042137;
-  font: italic 950 clamp(1.35rem, min(5.2vw, 5.85dvh), 3rem)/1 Bahnschrift, 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
-  letter-spacing: -.035em;
+  font:
+    italic 950 clamp(1.35rem, min(5.2vw, 5.85dvh), 3rem)/1 Bahnschrift,
+    'Arial Narrow',
+    'Roboto Condensed',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.035em;
   background: linear-gradient(175deg, #c0fff2, #83fbe5 48%, #58e8d0 50%, #62ebdc);
-  box-shadow: inset 0 .06em #e4fffe, inset 0 -.095em #138f98;
-  clip-path: polygon(.48em 0, 100% 0, calc(100% - .48em) 100%, 0 100%);
-  transition: scale .14s ease, filter .14s ease;
+  box-shadow:
+    inset 0 0.06em #e4fffe,
+    inset 0 -0.095em #138f98;
+  clip-path: polygon(0.48em 0, 100% 0, calc(100% - 0.48em) 100%, 0 100%);
+  transition:
+    scale 0.14s ease,
+    filter 0.14s ease;
 }
 .srb-game-modes > [data-mode='race']::before,
 .srb-game-modes > [data-mode='race']::after {
   content: '';
   width: 1.16em;
-  height: .58em;
-  background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / .29em .29em;
+  height: 0.58em;
+  background: conic-gradient(currentColor 25%, transparent 0 50%, currentColor 0 75%, transparent 0) 0 0 / 0.29em 0.29em;
   transform: skewX(-17deg);
   mask-image: linear-gradient(90deg, transparent, black);
 }
-.srb-game-modes > [data-mode='race']::after { transform: skewX(-17deg) scaleX(-1); }
+.srb-game-modes > [data-mode='race']::after {
+  transform: skewX(-17deg) scaleX(-1);
+}
 .srb-game-modes > button:is([data-mode='race'], [data-mode='warmup']):is(:focus-visible, :hover) {
   scale: 1.055;
   filter: brightness(1.13);
 }
-.srb-game-modes > button:is([data-mode='race'], [data-mode='warmup']):active { scale: .97; }
+.srb-game-modes > button:is([data-mode='race'], [data-mode='warmup']):active {
+  scale: 0.97;
+}
 
 .srb-score-menu {
   grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
   height: min(100%, 78dvh, 41rem);
-  row-gap: clamp(.24rem, 1.15dvh, .7rem);
+  row-gap: clamp(0.24rem, 1.15dvh, 0.7rem);
 }
 
 .srb-score-menu-page {
@@ -63,7 +76,9 @@
   max-width: 100%;
   justify-self: center;
 }
-.srb-score-menu .srb-score-page-nav[hidden] { display: none; }
+.srb-score-menu .srb-score-page-nav[hidden] {
+  display: none;
+}
 
 .srb-game button.srb-score-page-dot {
   display: grid;
@@ -79,12 +94,16 @@
 }
 .srb-score-page-dot::before {
   content: '';
-  width: clamp(.52rem, 1.36dvh, .78rem);
+  width: clamp(0.52rem, 1.36dvh, 0.78rem);
   aspect-ratio: 1;
   border-radius: 50%;
   background: #d7edff9e;
-  box-shadow: 0 2px 3px #010817d9, 0 0 0 1px #02182677;
-  transition: transform .18s ease, background .18s ease;
+  box-shadow:
+    0 2px 3px #010817d9,
+    0 0 0 1px #02182677;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease;
 }
 .srb-score-page-dot:is(:hover, :focus-visible)::before {
   background: white;
@@ -92,19 +111,30 @@
 }
 .srb-score-page-dot[aria-current='true']::before {
   background: var(--mint);
-  box-shadow: 0 0 0 2px #052333, 0 0 0 3px var(--mint), 0 0 1rem #83fbe5;
+  box-shadow:
+    0 0 0 2px #052333,
+    0 0 0 3px var(--mint),
+    0 0 1rem #83fbe5;
   transform: scale(1.18);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .srb-score-menu .srb-score-board { animation: srb-score-board-enter .3s ease-out both; }
+  .srb-score-menu .srb-score-board {
+    animation: srb-score-board-enter 0.3s ease-out both;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .srb-score-page-dot::before { transition: none; }
+  .srb-score-page-dot::before {
+    transition: none;
+  }
 }
 
 @media (max-aspect-ratio: 1/1) {
-  .srb-score-menu .srb-score-menu-page .srb-score-board-title { font-size: min(4.5cqw, 7cqh); }
-  .srb-score-menu .srb-score-boards[data-single='true'] { width: min(88cqw, 32rem); }
+  .srb-score-menu .srb-score-menu-page .srb-score-board-title {
+    font-size: min(4.5cqw, 7cqh);
+  }
+  .srb-score-menu .srb-score-boards[data-single='true'] {
+    width: min(88cqw, 32rem);
+  }
 }
 
 .srb-score-menu:has(.srb-score-tracks) {
@@ -114,11 +144,11 @@
   pointer-events: auto;
   display: flex;
   gap: 1.1em;
-  font-size: clamp(.85rem, min(3.2vw, 3.2dvh), 1.65rem);
+  font-size: clamp(0.85rem, min(3.2vw, 3.2dvh), 1.65rem);
 }
 .srb-game .srb-score-tracks button,
 .srb-game .srb-score-tracks button:hover {
-  padding: .2em .48em .3em;
+  padding: 0.2em 0.48em 0.3em;
   min-width: 0;
   border: none;
   border-radius: 0;
@@ -127,12 +157,14 @@
   color: #efefff;
   font: italic 900 1em/1 var(--race-type);
   text-transform: uppercase;
-  text-shadow: 0 .11em #00152f, 0 0 .4em #020d20;
+  text-shadow:
+    0 0.11em #00152f,
+    0 0 0.4em #020d20;
 }
 .srb-game .srb-score-tracks button[aria-pressed='true'] {
   color: var(--mint);
-  background: linear-gradient(110deg, transparent 4%, currentColor 5% 95%, transparent 96%) bottom / 100% .12em no-repeat;
+  background: linear-gradient(110deg, transparent 4%, currentColor 5% 95%, transparent 96%) bottom / 100% 0.12em no-repeat;
 }
 .srb-game .srb-score-tracks button:is(:hover, :focus-visible) {
-  filter: drop-shadow(0 0 .25em #83fbe5);
+  filter: drop-shadow(0 0 0.25em #83fbe5);
 }

@@ -23,13 +23,26 @@ function mount(t) {
   const document = { createElement }
   function createElement(tag) {
     return Object.assign(new EventTarget(), {
-      tag, ownerDocument: document, dataset: {}, children: [],
-      append(...nodes) { this.children.push(...nodes) },
-      getAnimations() { return [] },
+      tag,
+      ownerDocument: document,
+      dataset: {},
+      children: [],
+      append(...nodes) {
+        this.children.push(...nodes)
+      },
+      getAnimations() {
+        return []
+      },
       setAttribute() {},
-      focus() { document.activeElement = this },
-      click() { if (!this.disabled) this.dispatchEvent(new Event('click')) },
-      remove() { this.removed = true },
+      focus() {
+        document.activeElement = this
+      },
+      click() {
+        if (!this.disabled) this.dispatchEvent(new Event('click'))
+      },
+      remove() {
+        this.removed = true
+      },
     })
   }
   const root = createElement('section')
@@ -44,7 +57,10 @@ function mount(t) {
 test('the main menu starts hidden and focuses Arcade each time it opens', t => {
   const { screen, document, buttons } = mount(t)
   assert.equal(screen.visible, false)
-  assert.deepEqual(buttons.map(button => button.textContent), ['ARCADE MODE', 'STORY MODE', 'OPTIONS'])
+  assert.deepEqual(
+    buttons.map(button => button.textContent),
+    ['ARCADE MODE', 'STORY MODE', 'OPTIONS'],
+  )
   screen.show()
   assert.equal(screen.visible, true)
   assert.equal(document.activeElement, buttons[0])
@@ -56,7 +72,11 @@ test('the main menu starts hidden and focuses Arcade each time it opens', t => {
 })
 
 test('only Arcade opens a menu and the main menu closes before the handoff', t => {
-  const { screen, buttons: [arcade, story, options], openArcade } = mount(t)
+  const {
+    screen,
+    buttons: [arcade, story, options],
+    openArcade,
+  } = mount(t)
   screen.show()
   for (const button of [story, options]) {
     assert.equal(button.disabled, true)
@@ -79,7 +99,12 @@ test('aborting removes the menu and disconnects Arcade', t => {
 })
 
 test('one exit animation hands off to Arcade once, even with repeated clicks', async t => {
-  const { screen, root, buttons: [arcade], openArcade } = mount(t)
+  const {
+    screen,
+    root,
+    buttons: [arcade],
+    openArcade,
+  } = mount(t)
   const exit = Promise.withResolvers()
   root.children[0].getAnimations = () => [{ finished: exit.promise }]
   screen.show()
@@ -96,7 +121,13 @@ test('one exit animation hands off to Arcade once, even with repeated clicks', a
 })
 
 test('teardown during the exit animation cancels the handoff', async t => {
-  const { screen, root, buttons: [arcade], life, openArcade } = mount(t)
+  const {
+    screen,
+    root,
+    buttons: [arcade],
+    life,
+    openArcade,
+  } = mount(t)
   const exit = Promise.withResolvers()
   root.children[0].getAnimations = () => [{ finished: exit.promise }]
   screen.show()

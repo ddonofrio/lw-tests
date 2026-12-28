@@ -1,4 +1,4 @@
-const refreshSeconds = .5
+const refreshSeconds = 0.5
 
 /** Shows the frames per second of the last half second. Each call counts one drawn frame. */
 export function frameRate(root: HTMLElement) {

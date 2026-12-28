@@ -3,29 +3,47 @@ import test from 'node:test'
 import { createMultiplayerMenu } from '../src/game/multiplayer-menu.ts'
 
 function mount(t) {
-  const commands = [], life = new AbortController()
+  const commands = [],
+    life = new AbortController()
   const document = { createElement, defaultView: { setTimeout, clearTimeout } }
   function createElement(tag) {
     return Object.assign(new EventTarget(), {
-      tag, ownerDocument: document, dataset: {}, children: [], attributes: {},
-      append(...nodes) { this.children.push(...nodes) },
-      replaceChildren(...nodes) { this.children = nodes },
-      setAttribute(key, value) { this.attributes[key] = value },
-      focus() { document.activeElement = this },
-      click() { if (!this.disabled) this.dispatchEvent(new Event('click')) },
-      remove() { this.removed = true },
+      tag,
+      ownerDocument: document,
+      dataset: {},
+      children: [],
+      attributes: {},
+      append(...nodes) {
+        this.children.push(...nodes)
+      },
+      replaceChildren(...nodes) {
+        this.children = nodes
+      },
+      setAttribute(key, value) {
+        this.attributes[key] = value
+      },
+      focus() {
+        document.activeElement = this
+      },
+      click() {
+        if (!this.disabled) this.dispatchEvent(new Event('click'))
+      },
+      remove() {
+        this.removed = true
+      },
     })
   }
-  const root = createElement('section'), modes = createElement('div')
+  const root = createElement('section'),
+    modes = createElement('div')
   const race = createElement('button')
   modes.append(race)
   race.after = node => modes.append(node)
   modes.querySelector = () => race
   const menu = createMultiplayerMenu(root, modes, life.signal, (...args) => commands.push(args))
   t.after(() => life.abort())
-  const visible = node => node.hidden ? [] : [node, ...node.children.flatMap(visible)]
-  const button = (name, value) => visible(root).find(node => node.dataset.action === name &&
-    (value === undefined || node.dataset.value === value))
+  const visible = node => (node.hidden ? [] : [node, ...node.children.flatMap(visible)])
+  const button = (name, value) =>
+    visible(root).find(node => node.dataset.action === name && (value === undefined || node.dataset.value === value))
   return { menu, modes, root, document, button, commands, life }
 }
 

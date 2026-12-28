@@ -80,7 +80,7 @@ test('double Space switches modes and ground mode lands and jumps', () => {
   assert.equal(navigation.position.y, 11.7)
 
   navigation.press('Space', 4500)
-  navigation.update(.1)
+  navigation.update(0.1)
   assert.ok(navigation.position.y > 11.7)
   navigation.release('Space')
   navigation.press('Space', 4700)
