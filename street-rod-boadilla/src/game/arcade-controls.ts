@@ -1,16 +1,16 @@
 import * as THREE from 'three'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import { createMultiplayerMenu } from './multiplayer-menu.ts'
 import { raceConnection, drivingPose, type RoomState, pulloutSeconds } from './multiplayer.ts'
 import { drivingControls } from './controls.ts'
-import { radioTitles } from './client.ts'
-import { escapeMenu } from './client-menu.ts'
+import { radioTitles } from './arcade-settings.ts'
+import { escapeMenu } from './arcade-menu.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { canShift, requestShift, lockedRpm } from './course.ts'
 import { carPhysics } from './car-physics.ts'
 import type { Aloft } from './chase.ts'
 
-export function connectParty(game: GameSession) {
+export function connectParty(game: ArcadeSession) {
   const partyMenu = createMultiplayerMenu(game.root, game.modes, game.active, game.partyAction)
   const connection = raceConnection(game.active, {
     identity: () => game.player.profile,
@@ -24,7 +24,7 @@ export function connectParty(game: GameSession) {
   return { partyMenu, connection }
 }
 
-export function bindControls(game: GameSession) {
+export function bindControls(game: ArcadeSession) {
   const controls = drivingControls(game.canvas, game.active, {
     acceptsKeys: game.acceptsKeys,
     inputChanged: game.queueInput,
@@ -57,7 +57,7 @@ export function bindControls(game: GameSession) {
   return { controls }
 }
 
-export function bindShifter(game: GameSession) {
+export function bindShifter(game: ArcadeSession) {
   const shifter = shiftIndicator(game.root, game.active, {
     canvas: game.canvas,
     acceptsShift: () => game.driving() || game.drivingReport(),
@@ -85,7 +85,7 @@ export function bindShifter(game: GameSession) {
   return { shifter }
 }
 
-export function bindTracks(game: GameSession) {
+export function bindTracks(game: ArcadeSession) {
   game.compete.addEventListener('click', game.chooseSolo, { signal: game.active })
   game.warmUp.addEventListener('click', game.chooseSolo, { signal: game.active })
   for (const circuit of game.circuits)
@@ -111,7 +111,7 @@ export function bindTracks(game: GameSession) {
     )
 }
 
-export function bindAudio(game: GameSession) {
+export function bindAudio(game: ArcadeSession) {
   window.addEventListener(
     'keydown',
     event => {
@@ -122,7 +122,7 @@ export function bindAudio(game: GameSession) {
   game.root.addEventListener('pointerdown', game.retryAudio, { signal: game.active })
 }
 
-export function bindVisibility(game: GameSession) {
+export function bindVisibility(game: ArcadeSession) {
   document.addEventListener('visibilitychange', game.pause, { signal: game.active })
   window.addEventListener(
     'blur',
@@ -151,12 +151,12 @@ export function cameraTargets() {
   return { middle, aloft, star }
 }
 
-export function setPace(game: GameSession, rate: number) {
+export function setPace(game: ArcadeSession, rate: number) {
   game.simulation.setRate(performance.now(), rate)
   game.sound.slow(rate)
 }
 
-export function partyAction(game: GameSession, name: string, value?: string) {
+export function partyAction(game: ArcadeSession, name: string, value?: string) {
   if (name === 'open' && game.phase === 'menu') {
     game.modes.hidden = true
     game.phase = 'party'
@@ -182,7 +182,7 @@ export function partyAction(game: GameSession, name: string, value?: string) {
   }
 }
 
-export function receiveRoom(game: GameSession, state: RoomState, start?: number) {
+export function receiveRoom(game: ArcadeSession, state: RoomState, start?: number) {
   if (state.notice) game.partyMenu.notice(state.notice.nickname)
   if (state.kicked) game.partyMenu.error('Removed from race')
   const { room, self } = state

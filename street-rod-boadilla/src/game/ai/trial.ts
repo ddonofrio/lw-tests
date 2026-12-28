@@ -3,7 +3,7 @@ import { createFlight } from '../chassis.ts'
 import { lockedRpm, type Drive, type Gear } from '../course.ts'
 import { createSuspension } from '../suspension.ts'
 import type { Route } from './route.ts'
-import type { Frame, SessionWorld } from './session.ts'
+import type { Frame, SessionWorld } from '../engine/session.ts'
 
 export type Start = {
   branch: number

@@ -3,7 +3,7 @@ import { tickSeconds } from '../clock.ts'
 import type { Gear } from '../course.ts'
 import { driverConfig, type DriverConfig, type PolicyName } from './config.ts'
 import { observationSize } from './observation.ts'
-import type { Frame } from './session.ts'
+import type { Frame } from '../engine/session.ts'
 
 // Steer, throttle, brake and handbrake. Then the wanted gear, or a vote each for shifting down, holding the gear and shifting up.
 export const outputs: Readonly<Record<PolicyName, number>> = { 'gear-target': 5, 'shift-events': 7 }

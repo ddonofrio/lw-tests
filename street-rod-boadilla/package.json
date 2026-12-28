@@ -10,7 +10,7 @@
     "postinstall": "node -e \"require('node:fs').mkdirSync('.tmp', { recursive: true })\"",
     "dev": "vite",
     "test": "npm run quality && node --test --test-concurrency=6 tests/*.test.mjs",
-    "check": "npm run quality && tsc --noEmit",
+    "check": "npm run quality && node node_modules/typescript/bin/tsc --noEmit",
     "build": "npm run check && vite build",
     "preview": "vite preview",
     "game:dev": "vite --config vite.game.config.ts",

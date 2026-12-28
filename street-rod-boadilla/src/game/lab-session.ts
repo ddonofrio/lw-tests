@@ -11,7 +11,7 @@ import {
   prepareHedge,
   prepareChicane,
 } from './lab-scene.ts'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import {
   labForgetUserActions,
   labArmActions,
@@ -70,7 +70,7 @@ export class LabSession {
   plantWall!: ReturnType<typeof prepareChicane>['plantWall']
 }
 
-export async function installLab(game: GameSession) {
+export async function installLab(game: ArcadeSession) {
   const lab = new LabSession()
   Object.assign(lab, repairTools(game))
   Object.assign(lab, await loadLabTools())
@@ -90,7 +90,7 @@ export async function installLab(game: GameSession) {
   bindLab(game, lab)
 }
 
-function repairTools(game: GameSession) {
+function repairTools(game: ArcadeSession) {
   const repair = () => {
     Object.assign(game.drive, {
       engineFailed: false,
@@ -149,7 +149,7 @@ async function loadLabTools() {
   }
 }
 
-async function loadDrivers(game: GameSession, lab: LabSession) {
+async function loadDrivers(game: ArcadeSession, lab: LabSession) {
   const drivers = await Promise.all(
     game.circuits.map(async circuit => {
       const { track, competition, route, course, plan, entry } = circuit
@@ -178,7 +178,7 @@ async function loadDrivers(game: GameSession, lab: LabSession) {
   return { drivers }
 }
 
-function bindDrivers(game: GameSession, lab: LabSession) {
+function bindDrivers(game: ArcadeSession, lab: LabSession) {
   ;({ ai: lab.ai, ghost: lab.ghost } = lab.drivers.find(row => row.id === game.entry.id)!)
   lab.ghostEnabled = false
   game.setLabTrack = id => {
@@ -201,7 +201,7 @@ function bindDrivers(game: GameSession, lab: LabSession) {
   return { colliders }
 }
 
-function bindLab(game: GameSession, lab: LabSession) {
+function bindLab(game: ArcadeSession, lab: LabSession) {
   lab.mountFailureLab(game.root, game.active, {
     ...labForgetUserActions(game, lab),
     ...labArmActions(game, lab),

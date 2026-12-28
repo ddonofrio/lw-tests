@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import { createObstacles, lineOfSight } from './collision.ts'
 import { chaseCamera } from './chase.ts'
 import { createStarter } from './starter.ts'
@@ -33,7 +33,7 @@ import { createCrashComboShows } from './crash-combo-shows.ts'
 import { createCrashTouchShows } from './crash-touch-shows.ts'
 import { createSurfaceEffects } from './surface-effects.ts'
 
-export function mountEffects(game: GameSession) {
+export function mountEffects(game: ArcadeSession) {
   const obstacles = createObstacles()
   const chase = chaseCamera(game.camera, game.surface, lineOfSight(obstacles))
 
@@ -64,7 +64,7 @@ export function mountEffects(game: GameSession) {
   return { obstacles, chase, starter, marks, particles, debris, oil, fire, exhaust, fireballs, decals, flash }
 }
 
-export function mountFailures(game: GameSession) {
+export function mountFailures(game: ArcadeSession) {
   const effects = createFailureEffects({
     particles: game.particles,
     debris: game.debris,
@@ -83,7 +83,7 @@ export function mountFailures(game: GameSession) {
   return { effects }
 }
 
-export function mountDriver(game: GameSession) {
+export function mountDriver(game: ArcadeSession) {
   const scars = createGroundScars(game.surface)
   const shadows = createFallShadows(game.surface)
   game.map.scene.add(scars.group, shadows.mesh)
@@ -103,7 +103,7 @@ export function mountDriver(game: GameSession) {
   return { scars, shadows, driver }
 }
 
-export function mountWalls(game: GameSession) {
+export function mountWalls(game: ArcadeSession) {
   const wallMarks = createWallMarks(),
     skins = new Map<number, Skin>(game.faces),
     breakage = createBreakage()
@@ -126,7 +126,7 @@ export function mountWalls(game: GameSession) {
   return { wallMarks, skins, breakage, breakOff }
 }
 
-export function mountCrashes(game: GameSession) {
+export function mountCrashes(game: ArcadeSession) {
   const crashes = createCrashEffects({
     models: game.models,
     scars: game.scars,
@@ -145,7 +145,7 @@ export function mountCrashes(game: GameSession) {
   return { crashes }
 }
 
-export function mountDamage(game: GameSession) {
+export function mountDamage(game: ArcadeSession) {
   const pebbles = createGlassPebbles(game.surface)
   game.map.scene.add(pebbles.mesh)
   game.active.addEventListener('abort', pebbles.dispose, { once: true })
@@ -182,7 +182,7 @@ export function mountDamage(game: GameSession) {
   return { wounds }
 }
 
-export function mountFinale(game: GameSession) {
+export function mountFinale(game: ArcadeSession) {
   // The marks of a wreck stay for the rest of the run, so they have a pool of their own.
   const stains = createGroundDecals(game.surface, 16)
   const blaze = createFireballs(5)
@@ -229,7 +229,7 @@ export function mountFinale(game: GameSession) {
   return { finale }
 }
 
-export function mountSurfaceEffects(game: GameSession) {
+export function mountSurfaceEffects(game: ArcadeSession) {
   const together = createCrashComboShows({
     car: game.car,
     scene: game.map.scene,

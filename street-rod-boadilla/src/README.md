@@ -4,6 +4,8 @@
 
 The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), which downloads the map and mounts the [driving client](game/client.ts).
 
+See [Arcade and the driving engine](../docs/architecture/arcade.md) for the [shared simulation](game/engine/session.ts), [timing](game/engine/timing.ts), [parking](game/engine/parking.ts) and [Arcade state](game/arcade-session.ts).
+
 The [main menu](game/mode-select.ts) opens after registration or loading a saved license. Its [styles](game/mode-select.css) position the buttons beside the car in the [Golden Hour artwork](../game/assets/images/boadilla-drive-at-golden-hour.png) and animate their arrival and departure. Arcade opens the [standings](game/score-menu.ts) and race choices. Story and Options are disabled.
 
 The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [Rally Hatch](rally-car.ts), [Torino](torino.ts) and [Mini Cooper](mini.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
@@ -32,7 +34,7 @@ The [race radio](game/race-music.ts) loads the selected cover, applies its start
 
 The [characters](characters/) folder builds low-poly people from rings, joints and poses, starting with [Pamela](characters/pamela.ts), and the [driver](characters/driver.ts) moves on a [rig](characters/rig.ts) of his own. The [starter](game/starter.ts) places Pamela on the start crossing. The [finish scene](game/finish-scene.ts) places [Claudia](characters/claudia.ts) and the [banner](game/finish-banner.ts) at the other end of each circuit. The [character guide](../docs/architecture/characters.md) covers both signals and explains how to make another character.
 
-The [AI driver](../docs/architecture/ai-driver.md) uses [Sector best](game/ai/sector-policy.ts) with [one parameter set per sector](game/ai/models/track-1-sectors.json) and separate Track 2 policies for the [Rally Hatch](game/ai/models/track-2-sectors.json), [Mini Cooper](game/ai/models/track-2-mini.json) and [Torino](game/ai/models/track-2-torino.json). The [training world](game/ai/world.ts) samples the bridge mesh for Track 2. Development builds load the [Lab adapter](game/dev/ai-driver.ts) and an independent [ghost](game/dev/ghost.ts). The [tools index](../tools/README.md) covers sector training and offline neural network experiments.
+The [AI driver](../docs/architecture/ai-driver.md) uses [Sector best](game/ai/sector-policy.ts) with [one parameter set per sector](game/ai/models/track-1-sectors.json) and separate Track 2 policies for the [Rally Hatch](game/ai/models/track-2-sectors.json), [Mini Cooper](game/ai/models/track-2-mini.json) and [Torino](game/ai/models/track-2-torino.json). The [training world](game/engine/world.ts) samples the bridge mesh for Track 2. Development builds load the [Lab adapter](game/dev/ai-driver.ts) and an independent [ghost](game/dev/ghost.ts). The [tools index](../tools/README.md) covers sector training and offline neural network experiments.
 
 [rally-car.ts](rally-car.ts) builds the rally hatch with its nose along local −Z. Call `roll(metres)` with signed travel and `setSteering(radians)` with front wheel yaw (positive left). The caller positions the returned group. Its [paintwork](car-paintwork.ts) shows scratches and soot, and its [bodywork](car-bodywork.ts) bends.
 

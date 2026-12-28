@@ -65,6 +65,6 @@ test('Calvo Sotelo planters stay off the carriageway and crossings', () => {
 test('only the visual map adds the decorative group', () => {
   const map = readFileSync(new URL('../src/editor/map-scene.ts', import.meta.url), 'utf8')
   assert.match(map, /id === 'repair-2-casco'[^\n]+details\.add\(createCascoDecoration\(world\.terrain\.ground\)\)/)
-  const simulation = readFileSync(new URL('../src/game/ai/world.ts', import.meta.url), 'utf8')
+  const simulation = readFileSync(new URL('../src/game/engine/world.ts', import.meta.url), 'utf8')
   assert.doesNotMatch(simulation, /casco-decoration|createCascoDecoration/)
 })

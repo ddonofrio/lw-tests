@@ -4,7 +4,7 @@ import { carPhysics } from '../car-physics.ts'
 import type { RivalPose } from '../multiplayer-physics.ts'
 import { rejoin } from '../track-limits.ts'
 import { createSectorPolicy, type SectorModel } from './sector-policy.ts'
-import { idleFrame, type Frame } from './session.ts'
+import { idleFrame, type Frame } from '../engine/session.ts'
 import { wrap, type Hint, type Route } from './route.ts'
 import type { Track } from '../../track.ts'
 

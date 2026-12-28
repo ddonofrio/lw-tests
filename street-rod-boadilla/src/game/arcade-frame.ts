@@ -1,22 +1,22 @@
 import * as THREE from 'three'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import { type Act, signalSeconds } from './starter.ts'
 import { pulloutSeconds } from './multiplayer.ts'
 import { tickSeconds } from './clock.ts'
 import { centre as centreHeight } from './chassis.ts'
-import { returnSeconds, chaseRadius, chaseHeight } from './client.ts'
-import { resetEffects } from './client-race.ts'
+import { returnSeconds, chaseRadius, chaseHeight } from './arcade-settings.ts'
+import { resetEffects } from './arcade-race.ts'
 import { recoveryVisible } from './recovery.ts'
 import { afterRace } from './race-control.ts'
-import type { pullOut } from './vehicle.ts'
+import type { pullOut } from './engine/staging.ts'
 
-export function emitExhaust(game: GameSession, vx: number, vz: number, seconds: number) {
+export function emitExhaust(game: ArcadeSession, vx: number, vz: number, seconds: number) {
   const { outlets } = game.car
   outlets.forEach((outlet, i) => game.car.tailpipe(i, outlet, game.backward))
   game.exhaust.emit(outlets, game.backward, vx, vz, seconds, game.reducedMotion.matches)
 }
 
-export function lightParticles(game: GameSession) {
+export function lightParticles(game: ArcadeSession) {
   const { children } = game.map.scene
   const sun = children.find(child => child instanceof THREE.DirectionalLight)
   const sky = children.find(child => child instanceof THREE.HemisphereLight)
@@ -28,18 +28,18 @@ export function lightParticles(game: GameSession) {
   )
 }
 
-export function updateStarter(game: GameSession, seconds: number) {
+export function updateStarter(game: ArcadeSession, seconds: number) {
   // She is not there until the player has chosen a track.
   let act: Act = {
     name: game.phase === 'menu' || game.phase === 'party' || game.phase === 'track' || game.phase === 'garage' ? 'away' : 'wait',
   }
-  if (game.phase === 'home' || (game.phase === 'returning' && game.homeTime > 0)) act = { name: 'home' }
+  if (game.phase === 'home' || (game.phase === 'returning' && (game.home?.time ?? 0) > 0)) act = { name: 'home' }
   else if (game.phase === 'pullout') act = { name: 'greet', progress: Math.min(1, game.pulloutTime / pulloutSeconds) }
   else if (game.phase === 'driving') act = { name: 'start', time: game.drive.activeTime + game.simulation.fraction * tickSeconds }
   game.starter.update(act, seconds, game.car.group.visible ? game.car.group.position : game.camera.position, game.camera.position)
 }
 
-export function showCar(game: GameSession, fraction: number) {
+export function showCar(game: ArcadeSession, fraction: number) {
   const facing = game.car.render(game.lastPose, game.drive, fraction, game.reducedMotion.matches)
   // Off its wheels the car may point anywhere. The eye stays on its way.
   if (!game.drive.flight.flying) game.lastHeading = game.lastFacing = facing
@@ -48,7 +48,7 @@ export function showCar(game: GameSession, fraction: number) {
   else if (game.drive.speed > 2) game.lastHeading = Math.atan2(game.drive.vz, game.drive.vx)
 }
 
-export function followCar(game: GameSession, seconds: number, directed: number, real: number) {
+export function followCar(game: ArcadeSession, seconds: number, directed: number, real: number) {
   const visualCentre = centreHeight * game.car.group.scale.y
   game.middle.set(0, visualCentre, 0).applyQuaternion(game.car.group.quaternion)
   Object.assign(game.aloft, {
@@ -81,7 +81,7 @@ export function followCar(game: GameSession, seconds: number, directed: number, 
   )
 }
 
-export function renderDrive(game: GameSession, seconds: number, shaking: number, real: number, fraction: number) {
+export function renderDrive(game: ArcadeSession, seconds: number, shaking: number, real: number, fraction: number) {
   game.effects.render(game.drive, seconds, game.reducedMotion.matches)
   game.crashes.render(game.drive, seconds, fraction)
   game.wounds.render(game.drive, seconds)
@@ -93,7 +93,7 @@ export function renderDrive(game: GameSession, seconds: number, shaking: number,
   game.followCar(seconds, shaking, real)
 }
 
-export function update(game: GameSession, seconds: number, visibleSeconds: number) {
+export function update(game: ArcadeSession, seconds: number, visibleSeconds: number) {
   // Whatever happens on the road keeps the time of the game. The camera shakes on in slow motion, less briskly.
   let shaking = seconds
   const real = seconds
@@ -118,7 +118,7 @@ export function update(game: GameSession, seconds: number, visibleSeconds: numbe
   menuFrame(game, seconds)
 }
 
-function returnFrame(game: GameSession, visibleSeconds: number) {
+function returnFrame(game: ArcadeSession, visibleSeconds: number) {
   game.fadeTime += visibleSeconds
   if (game.fadeTime >= returnSeconds) {
     game.marks.clear()
@@ -137,7 +137,7 @@ function returnFrame(game: GameSession, visibleSeconds: number) {
   return
 }
 
-function menuFrame(game: GameSession, seconds: number) {
+function menuFrame(game: ArcadeSession, seconds: number) {
   if (game.phase === 'party' && game.online && performance.now() >= game.online.start) {
     const bay = game.garage.bays.find(row => row.model === game.online!.room.players[game.online!.index].car)
     if (bay) void game.startRace(bay)
@@ -152,7 +152,7 @@ function menuFrame(game: GameSession, seconds: number) {
   if (game.phase === 'garage') return game.picker.update(seconds)
 }
 
-function departureFrame(game: GameSession, seconds: number, visibleSeconds: number, departure: NonNullable<GameSession['departure']>) {
+function departureFrame(game: ArcadeSession, seconds: number, visibleSeconds: number, departure: NonNullable<ArcadeSession['departure']>) {
   game.pulloutTime = game.online ? (performance.now() - game.online.start) / 1000 : game.pulloutTime + Math.min(0.65, visibleSeconds)
   const progress = Math.min(1, game.pulloutTime / pulloutSeconds)
   game.rivals?.draw(seconds, progress)
@@ -186,7 +186,7 @@ function departureFrame(game: GameSession, seconds: number, visibleSeconds: numb
   return
 }
 
-function drivingFrame(game: GameSession, seconds: number, shaking: number, real: number) {
+function drivingFrame(game: ArcadeSession, seconds: number, shaking: number, real: number) {
   game.pump()
   if (game.paused) return
   game.showCar(game.race.result ? 1 : game.simulation.fraction)
@@ -213,7 +213,7 @@ function drivingFrame(game: GameSession, seconds: number, shaking: number, real:
   } else game.driveHud()
 }
 
-export function draw(game: GameSession) {
+export function draw(game: ArcadeSession) {
   const { x, y, z } = game.camera.position
   game.map.update(x, y, z)
   game.inspect?.()
@@ -229,7 +229,7 @@ export function draw(game: GameSession) {
   game.view.render(game.map.scene, game.camera)
 }
 
-export function render(game: GameSession) {
+export function render(game: ArcadeSession) {
   game.frame = requestAnimationFrame(game.render)
   if (game.modeSelect.coversScene || document.hidden || game.contextLost || (game.blurred && !game.online)) {
     game.previous = undefined
@@ -255,7 +255,7 @@ export function render(game: GameSession) {
 }
 
 function departureCamera(
-  game: GameSession,
+  game: ArcadeSession,
   seconds: number,
   progress: number,
   blend: number,

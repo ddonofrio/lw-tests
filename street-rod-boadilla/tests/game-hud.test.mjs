@@ -15,9 +15,7 @@ const approved = {
 
 const source = async file => (await readFile(new URL(`../src/game/${file}`, import.meta.url), 'utf8')).replaceAll('\r\n', '\n')
 async function clientSources() {
-  return (await Promise.all(['client.ts', 'client-shell.ts', 'client-menu.ts', 'client-world.ts'].map(source)))
-    .join('\n')
-    .replaceAll('game.', '')
+  return (await Promise.all(['client.ts', 'client-shell.ts', 'arcade-menu.ts', 'arcade-world.ts'].map(source))).join('\n')
 }
 const hash = text => createHash('sha256').update(text).digest('hex').slice(0, 16)
 
@@ -41,10 +39,13 @@ test('Warm Up precedes Quick Race and both open the same track selector', async 
 test('returning drivers and newly registered drivers reach the mode select without the intro or a canvas click', async () => {
   const client = await clientSources()
   assert.doesNotMatch(client, /introOrbit|introTimer|canvas\.addEventListener\('click'/)
-  assert.match(client, /if \(player\.profile\) modeSelect\.show\(\)/)
-  assert.match(client, /personalizeCar\(player\.register\(nickname, plate\)\.plate\)\s+modeSelect\.show\(\)/)
-  assert.match(client, /createModeSelect\(root, active, \(\) => showModes\(true\)\)/)
-  assert.match(client, /else if \(phase === 'menu' && !modes\.hidden\) \{\s*modes\.hidden = true\s*modeSelect\.show\(\)/)
+  assert.match(client, /if \(game\.player\.profile\) game\.modeSelect\.show\(\)/)
+  assert.match(client, /game\.personalizeCar\(game\.player\.register\(nickname, plate\)\.plate\)\s+game\.modeSelect\.show\(\)/)
+  assert.match(client, /createModeSelect\(game\.root, active, \(\) => game\.showModes\(true\)\)/)
+  assert.match(
+    client,
+    /else if \(game\.phase === 'menu' && !game\.modes\.hidden\) \{\s*game\.modes\.hidden = true\s*game\.modeSelect\.show\(\)/,
+  )
 })
 
 test('the starting view has no written driving instructions', async () => {

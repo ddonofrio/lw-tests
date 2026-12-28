@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { corridorAppearance, corridorSurfaceAt } from '../src/editor/corridor-surfaces.ts'
-import { createWorld, listObstacles } from '../src/game/ai/world.ts'
+import { createWorld, listObstacles } from '../src/game/engine/world.ts'
 import { createTrack } from '../src/track.ts'
 import { diskFiles } from '../tools/ai/node-world.mjs'
 

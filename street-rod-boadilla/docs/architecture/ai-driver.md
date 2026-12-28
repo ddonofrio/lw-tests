@@ -116,8 +116,8 @@ The code that a browser could run is in `src/game/ai/`. The commands and everyth
 
 | File | What it does |
 | --- | --- |
-| [world.ts](../../src/game/ai/world.ts) | Builds what the client builds for the simulation, with the same builders in the same order. [node-world.mjs](../../tools/ai/node-world.mjs) reads the files from `public/`. |
-| [session.ts](../../src/game/ai/session.ts) | One drive. Its `step` takes a frame of the [replay format](drive-replays.md#one-simulation-boundary) and does to the simulation what a tick of the client does. |
+| [world.ts](../../src/game/engine/world.ts) | Builds what the client builds for the simulation, with the same builders in the same order. [node-world.mjs](../../tools/ai/node-world.mjs) reads the files from `public/`. |
+| [session.ts](../../src/game/engine/session.ts) | One drive. Its `step` takes a frame of the [replay format](drive-replays.md#one-simulation-boundary) and advances the same simulation tick as Arcade. |
 | [route.ts](../../src/game/ai/route.ts) | The centreline in metres for both branches of the roundabout, 2,287 and 2,317 m, with the width of the road. |
 | [observation.ts](../../src/game/ai/observation.ts) | The 22 numbers that the driver sees, version `obs-v1`. |
 | [policy.ts](../../src/game/ai/policy.ts) | The network, 22-16-12-5 with 637 weights, and how its outputs become a frame. |

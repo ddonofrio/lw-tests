@@ -1,4 +1,3 @@
-import type { TrackPoint } from '../track.ts'
 import type { CarModel } from './car-physics.ts'
 import type { Drive } from './course.ts'
 import type { LobbyState } from './multiplayer-menu.ts'
@@ -30,15 +29,7 @@ type Command = { action: string; value?: string; pose?: RivalPose; result?: Pick
 
 export const pulloutSeconds = 2.5
 
-export function gridArrival(target: TrackPoint, forward: TrackPoint) {
-  return {
-    sample(progress: number) {
-      const distance = 2.4 * progress ** 2 * (3 - 2 * progress)
-      const point: TrackPoint = [target[0] + forward[0] * (distance - 2.4), target[1] + forward[1] * (distance - 2.4)]
-      return { point, forward, distance, steering: 0 }
-    },
-  }
-}
+export { gridArrival } from './engine/staging.ts'
 
 export function projectRival(pose: RivalPose, age: number): RivalPose {
   const dt = Math.min(0.18, Math.max(0, age))

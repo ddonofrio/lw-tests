@@ -1,4 +1,4 @@
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import type { LabSession } from './lab-session.ts'
 import { type CrashComboId, crashComboBit } from './crash-combos.ts'
 import { inflict, drop as dropPart, burstWindow } from './damage.ts'
@@ -14,10 +14,10 @@ import { blowEngine } from './course.ts'
 import { wreckHere } from './wreck.ts'
 import { capturePose } from './vehicle.ts'
 import { seatPilot } from './pilot.ts'
-import { formatTime } from './client.ts'
+import { formatTime } from './arcade-settings.ts'
 
 export function stageBowlingActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<Record<CrashComboId, () => void>, 'bowling' | 'dominoes' | 'pinball' | 'runaway'> {
   return {
@@ -55,7 +55,7 @@ export function stageBowlingActions(
 }
 
 export function stageEncoreActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<Record<CrashComboId, () => void>, 'encore' | 'boomerang' | 'christmasTree'> {
   return {
@@ -92,7 +92,7 @@ export function stageEncoreActions(
 }
 
 export function stageConvertibleActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<Record<CrashComboId, () => void>, 'convertible' | 'chainReaction' | 'lastStraw'> {
   return {
@@ -130,7 +130,7 @@ export function stageConvertibleActions(
 }
 
 export function stageSoftLandingActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<Record<CrashComboId, () => void>, 'softLanding' | 'buriedTwice'> {
   return {
@@ -158,7 +158,7 @@ export function stageSoftLandingActions(
 }
 
 export function labForgetUserActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<LabHost, 'forgetUser' | 'crashCombo' | 'crashTouch' | 'drive' | 'driving' | 'blow'> {
   return {
@@ -199,7 +199,7 @@ export function labForgetUserActions(
 }
 
 export function labArmActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<LabHost, 'arm' | 'place' | 'visitBollards' | 'visitSurface' | 'visitKerb' | 'vault'> {
   return {
@@ -234,7 +234,7 @@ export function labArmActions(
   }
 }
 
-export function labStuntActions(game: GameSession, lab: LabSession): Pick<LabHost, 'stunt' | 'tripKerb' | 'visitPost' | 'impact'> {
+export function labStuntActions(game: ArcadeSession, lab: LabSession): Pick<LabHost, 'stunt' | 'tripKerb' | 'visitPost' | 'impact'> {
   return {
     stunt: id =>
       lab.staged(() => {
@@ -272,7 +272,7 @@ export function labStuntActions(game: GameSession, lab: LabSession): Pick<LabHos
   }
 }
 
-export function labVisitWallActions(game: GameSession, lab: LabSession): Pick<LabHost, 'visitWall' | 'hitWall' | 'harm' | 'repairBody'> {
+export function labVisitWallActions(game: ArcadeSession, lab: LabSession): Pick<LabHost, 'visitWall' | 'hitWall' | 'harm' | 'repairBody'> {
   return {
     visitWall(kind) {
       const face = lab.wallFor(kind)
@@ -296,7 +296,7 @@ export function labVisitWallActions(game: GameSession, lab: LabSession): Pick<La
 }
 
 export function labWreckHereActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<LabHost, 'wreckHere' | 'showColliders' | 'direct' | 'replay' | 'angle' | 'slowTo'> {
   return {
@@ -338,7 +338,7 @@ export function labWreckHereActions(
 }
 
 export function labHideDriverActions(
-  game: GameSession,
+  game: ArcadeSession,
   lab: LabSession,
 ): Pick<
   LabHost,

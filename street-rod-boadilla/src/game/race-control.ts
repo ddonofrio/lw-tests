@@ -1,8 +1,23 @@
-import type { Track } from '../track.ts'
+import type { Track, TrackPoint } from '../track.ts'
 import type { Roundabout } from './track-limits.ts'
 import { tumbling } from './chassis.ts'
 import type { Drive } from './course.ts'
-import type { RaceFrame, RaceResult } from './race-hud.ts'
+import { driveTiming, type Timing } from './engine/timing.ts'
+
+export type RaceResult = Timing & { outcome: 'finish' | 'wreck' | 'timeout' | 'falseStart' | 'engine' }
+
+export type RaceFrame = {
+  point: TrackPoint
+  heading: number
+  elapsed: number
+  remaining: number
+  budget: number
+  countdown?: number
+  checkpoint: number
+  splits: readonly number[]
+  turn?: 'left' | 'right'
+  offTrack?: boolean
+}
 
 export type RacePlan = {
   roundabout?: Roundabout
@@ -42,10 +57,9 @@ class RaceControlSession {
   unlimited
   warmup
   signal
-  splits: number[] = []
+  timing
+  accepted = 0
   deadline
-  topSpeed = 0
-  distance = 0
   result!: RaceResult | undefined
   recoveredCrashes = 0
   rolling = false
@@ -58,6 +72,7 @@ class RaceControlSession {
     if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
     this.unlimited ||= warmup
     this.signal = drive.signalAt
+    this.timing = driveTiming(drive)
 
     this.deadline = this.unlimited ? Infinity : this.signal + budgets[0]
   }
@@ -80,28 +95,21 @@ class RaceControlSession {
   }
 
   end = (outcome: RaceResult['outcome'], time: number) => {
-    this.result = {
-      outcome,
-      elapsed: Math.max(0, time - this.signal),
-      splits: this.splits,
-      topSpeed: this.topSpeed,
-      distance: this.distance,
-    }
+    this.result = { outcome, ...this.timing.snapshot(time, this.accepted) }
   }
 
   // Read exactly once after a physics tick, before any track-limit correction.
   onObserve = (metres: number) => {
     if (this.result) return
-    this.distance += Math.abs(metres)
-    this.topSpeed = Math.max(this.topSpeed, Math.abs(this.drive.finishSpeed ?? this.drive.speed))
+    this.timing.observe(metres)
     if (this.drive.falseStartAt !== undefined) return this.end('falseStart', this.drive.falseStartAt)
     if (this.wrecked()) return this.end('wreck', this.drive.activeTime)
     if (this.drive.engineFailed) return this.end('engine', this.drive.activeTime)
-    while (this.splits.length < this.drive.checkpointTimes.length) {
-      const crossing = this.drive.checkpointTimes[this.splits.length]
+    while (this.accepted < this.drive.checkpointTimes.length) {
+      const crossing = this.drive.checkpointTimes[this.accepted]
       if (crossing > this.deadline + tolerance) return this.end('timeout', this.deadline)
-      this.splits.push(Math.max(0, crossing - this.signal))
-      if (!this.unlimited) this.deadline += this.budgets[this.splits.length]
+      this.accepted++
+      if (!this.unlimited) this.deadline += this.budgets[this.accepted]
     }
     if (this.drive.finishedAt !== undefined && this.drive.finishedAt <= this.deadline + tolerance)
       return this.end('finish', this.drive.finishedAt)
@@ -109,6 +117,7 @@ class RaceControlSession {
   }
 
   onFrame = (): RaceFrame => {
+    const splits = this.result?.splits ?? this.timing.splits
     const now = this.drive.activeTime
     const left = this.signal - now
     const elapsed = this.result?.elapsed ?? Math.max(0, -left)
@@ -117,9 +126,9 @@ class RaceControlSession {
       heading: this.drive.heading,
       elapsed,
       remaining: Math.max(0, this.deadline - this.signal - elapsed),
-      budget: Math.max(0, this.deadline - this.signal - (this.splits.at(-1) ?? 0)),
-      checkpoint: this.splits.length,
-      splits: this.splits,
+      budget: Math.max(0, this.deadline - this.signal - (splits.at(-1) ?? 0)),
+      checkpoint: this.accepted,
+      splits,
       countdown: left > tolerance ? Math.ceil(left - tolerance) : elapsed < 0.85 ? 0 : undefined,
     }
   }

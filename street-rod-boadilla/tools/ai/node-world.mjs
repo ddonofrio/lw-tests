@@ -1,7 +1,7 @@
 // The world of the game, read from `public/` on disk.
 import { readFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
-import { createWorld } from '../../src/game/ai/world.ts'
+import { createWorld } from '../../src/game/engine/world.ts'
 
 const root = new URL('../../public/', import.meta.url)
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { listObstacles } from '../src/game/ai/world.ts'
+import { listObstacles } from '../src/game/engine/world.ts'
 import { probe } from '../src/game/collision.ts'
 import { surfaceNumber } from '../src/game/surfaces.ts'
 import { diskFiles, loadWorld } from '../tools/ai/node-world.mjs'

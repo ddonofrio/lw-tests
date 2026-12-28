@@ -1,6 +1,6 @@
 // Drives that begin or go differently from the plain lap, and what a driver makes of them. Pure: every random number comes from the seed.
 import { stayOnRoad } from '../../src/game/ai/config.ts'
-import { idleFrame } from '../../src/game/ai/session.ts'
+import { idleFrame } from '../../src/game/engine/session.ts'
 import { tickSeconds } from '../../src/game/clock.ts'
 import { createRandom } from './evolution.mjs'
 

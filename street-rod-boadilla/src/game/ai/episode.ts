@@ -6,7 +6,7 @@ import { observationSize, observe } from './observation.ts'
 import type { Policy } from './policy.ts'
 import type { Place, Route } from './route.ts'
 import { scoreOf, watchDrive, wholeRoute, type Episode } from './score.ts'
-import { createSession, type Frame, type SessionWorld } from './session.ts'
+import { createSession, type Frame, type SessionWorld } from '../engine/session.ts'
 import { placeCar, type Trial } from './trial.ts'
 
 export type Ran = Episode & { score: number; ticks: number }

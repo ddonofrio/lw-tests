@@ -1,7 +1,7 @@
 // A real Mini at pole takes the player's place. Sample it at the room cadence
 // and give both cars the usual collision response, gates and recovery rules.
 import { startGrid } from '../../game/ai-grid.mjs'
-import { createSession, idleFrame } from '../../src/game/ai/session.ts'
+import { createSession, idleFrame } from '../../src/game/engine/session.ts'
 import { createSectorPolicy } from '../../src/game/ai/sector-policy.ts'
 import { racingShift } from '../../src/game/ai/pack-driver.ts'
 import { tickSeconds } from '../../src/game/clock.ts'

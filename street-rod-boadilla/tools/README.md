@@ -2,7 +2,7 @@
 
 Run the commands from the project directory after following the [development setup](../DEVELOPMENT.md).
 
-[lint.mjs](lint.mjs) runs the project [quality checks](../DEVELOPMENT.md#checks) and applies Prettier with the same file list.
+[lint.mjs](lint.mjs) runs the project [quality checks](../DEVELOPMENT.md#checks) and applies Prettier with the same file list. The linter reads syntax through the TypeScript 6 compiler API. Both packages provide a binary named `tsc`, so `npm run check` invokes the project’s TypeScript 7 compiler directly.
 
 ## Race tracks
 

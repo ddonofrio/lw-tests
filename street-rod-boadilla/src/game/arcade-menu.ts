@@ -1,12 +1,12 @@
 import * as THREE from 'three'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import { showDriverLicense } from './driver-license.ts'
-import { orbitRadius, orbitHeight } from './client.ts'
+import { orbitRadius, orbitHeight } from './arcade-settings.ts'
 import type { TrackPoint } from '../track.ts'
 import { canDriveReport } from './controls.ts'
 import type { DriveInput } from './course.ts'
 
-export async function openMenu(game: GameSession) {
+export async function openMenu(game: ArcadeSession) {
   game.map.update(game.camera.position.x, game.camera.position.y, game.camera.position.z)
   // The first map update aims the sun.
   game.lightParticles()
@@ -26,7 +26,7 @@ export async function openMenu(game: GameSession) {
   return () => game.dispose()
 }
 
-export function dispose(game: GameSession, reason?: unknown) {
+export function dispose(game: ArcadeSession, reason?: unknown) {
   if (game.disposed) return
   game.disposed = true
   game.lifecycle.abort(reason)
@@ -38,7 +38,7 @@ export function dispose(game: GameSession, reason?: unknown) {
   game.root.remove()
 }
 
-export function updateVolume(game: GameSession, slider: HTMLInputElement) {
+export function updateVolume(game: ArcadeSession, slider: HTMLInputElement) {
   const key = slider.dataset.volume as keyof typeof game.volumes
   game.volumes[key] = Number(slider.value) / 100
   slider.nextElementSibling!.textContent = `${slider.value}%`
@@ -46,7 +46,7 @@ export function updateVolume(game: GameSession, slider: HTMLInputElement) {
   if (key !== 'effects') game.music.setVolume(game.volumes.master * game.volumes.music)
 }
 
-export function showOptions(game: GameSession, section = 'sound') {
+export function showOptions(game: ArcadeSession, section = 'sound') {
   game.closeRadio()
   if (game.options.hidden) {
     game.optionsOrigin = game.modeSelect.visible ? 'main' : !game.modes.hidden ? 'arcade' : !game.tracks.hidden ? 'tracks' : 'canvas'
@@ -63,7 +63,7 @@ export function showOptions(game: GameSession, section = 'sound') {
   game.options.querySelector<HTMLButtonElement>(`[data-section="${section}"]`)?.focus({ preventScroll: true })
 }
 
-export function closeOptions(game: GameSession) {
+export function closeOptions(game: ArcadeSession) {
   game.options.hidden = true
   if (game.optionsOrigin === 'main') game.modeSelect.show()
   else if (game.optionsOrigin === 'arcade') {
@@ -76,12 +76,12 @@ export function closeOptions(game: GameSession) {
   } else game.canvas.focus({ preventScroll: true })
 }
 
-export function menuRadius(game: GameSession) {
+export function menuRadius(game: ArcadeSession) {
   return orbitRadius * Math.max(1, 0.7 / game.camera.aspect)
 }
 
 export function cameraPose(
-  game: GameSession,
+  game: ArcadeSession,
   position: THREE.Vector3,
   angle: number,
   radius: number,
@@ -99,12 +99,12 @@ export function cameraPose(
   game.camera.lookAt(position.x + forward[0] * ahead, position.y + 0.87, position.z + forward[1] * ahead)
 }
 
-export function orbit(game: GameSession) {
+export function orbit(game: ArcadeSession) {
   game.cameraAngle = game.initialAngle + game.orbitTime * 0.17
   game.cameraPose(game.parked.position, game.cameraAngle, game.menuRadius(), orbitHeight, 0, [0, 0], 0)
 }
 
-export function showModes(game: GameSession, focus = false) {
+export function showModes(game: ArcadeSession, focus = false) {
   game.phase = 'menu'
   game.warmup = false
   game.tracks.hidden = true
@@ -114,7 +114,7 @@ export function showModes(game: GameSession, focus = false) {
   if (focus) game.compete.focus({ preventScroll: true })
 }
 
-export function returnToMenu(game: GameSession) {
+export function returnToMenu(game: ArcadeSession) {
   if (game.online) {
     game.connection.command('leave')
     game.rivals?.dispose()
@@ -135,29 +135,29 @@ export function returnToMenu(game: GameSession) {
   game.fadeTime = 0
 }
 
-export function driving(game: GameSession) {
+export function driving(game: ArcadeSession) {
   return !game.paused && game.phase === 'driving' && !game.race.result
 }
 
-export function drivingReport(game: GameSession) {
+export function drivingReport(game: ArcadeSession) {
   return !game.paused && game.phase === 'finish' && canDriveReport(game.race.result?.outcome, game.reported)
 }
 
-export function acceptsKeys(game: GameSession) {
+export function acceptsKeys(game: ArcadeSession) {
   return (!game.paused && game.phase === 'pullout') || game.driving() || game.drivingReport()
 }
 
-export function queueInput(game: GameSession, input: DriveInput) {
+export function queueInput(game: ArcadeSession, input: DriveInput) {
   if (game.driving()) game.simulation.queue(performance.now(), { ...input, clutch: game.clutchHeld })
 }
 
-export function closeRadio(game: GameSession) {
+export function closeRadio(game: ArcadeSession) {
   if (!game.radioOpen) return
   game.radioOpen = false
   game.raceHud.clearRadio()
 }
 
-export function chooseSolo(game: GameSession, event: Event) {
+export function chooseSolo(game: ArcadeSession, event: Event) {
   if (game.phase !== 'menu') return
   game.warmup = event.currentTarget === game.warmUp
   game.phase = 'track'
@@ -166,7 +166,7 @@ export function chooseSolo(game: GameSession, event: Event) {
   game.trackButton.focus({ preventScroll: true })
 }
 
-export function selectCircuit(game: GameSession, circuit: GameSession['circuits'][number]) {
+export function selectCircuit(game: ArcadeSession, circuit: ArcadeSession['circuits'][number]) {
   if (game.entry !== circuit.entry) {
     game.checkpointLight.group.visible = false
     game.guide.update(undefined)
@@ -188,7 +188,7 @@ export function selectCircuit(game: GameSession, circuit: GameSession['circuits'
   }
 }
 
-export function escapeMenu(game: GameSession) {
+export function escapeMenu(game: ArcadeSession) {
   if (!game.options.hidden) {
     game.closeOptions()
   } else if (game.phase === 'menu' && !game.modes.hidden) {

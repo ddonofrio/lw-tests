@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import type { LabSession } from './lab-session.ts'
 import { type Gear, lockedRpm } from './course.ts'
 import { renewWreck, wreckHere } from './wreck.ts'
@@ -19,7 +19,7 @@ import { stageBowlingActions, stageEncoreActions, stageConvertibleActions, stage
 import type { CrashTouchId } from './crash-touches.ts'
 import type { Rest } from './endings.ts'
 
-export function positionCar(game: GameSession, lab: LabSession) {
+export function positionCar(game: ArcadeSession, lab: LabSession) {
   const settle = (speed: number, sideslip: number, reverse: boolean, gear: Gear) => {
     game.stagedScene = true
     game.eligible = false
@@ -46,7 +46,7 @@ export function positionCar(game: GameSession, lab: LabSession) {
   return { settle }
 }
 
-export function positionScene(game: GameSession, lab: LabSession) {
+export function positionScene(game: ArcadeSession, lab: LabSession) {
   // Put the car back on its wheels where it lies.
   const rightCar = () => {
     Object.assign(game.drive, createSuspension(game.drive.point, game.drive.heading, game.surface, game.terrain, game.drive.model), {
@@ -81,7 +81,7 @@ export function positionScene(game: GameSession, lab: LabSession) {
   return { rightCar, setDown }
 }
 
-export function preparePosts(game: GameSession, lab: LabSession) {
+export function preparePosts(game: ArcadeSession, lab: LabSession) {
   const unplant = ({ id, model }: { id: number; model: THREE.Object3D }) => {
     game.obstacles.remove(id)
     game.standing.delete(id)
@@ -108,7 +108,7 @@ export function preparePosts(game: GameSession, lab: LabSession) {
   return { unplant, pristine, planted, pristinePosts, radiusOf }
 }
 
-export function plantPost(game: GameSession, lab: LabSession) {
+export function plantPost(game: ArcadeSession, lab: LabSession) {
   // Stand a real bollard or another post next to the car.
   const plant = (ahead: number, right: number, kind: PostKind = 'bollard') => {
     const {
@@ -139,7 +139,7 @@ export function plantPost(game: GameSession, lab: LabSession) {
   return { plant }
 }
 
-export function prepareWall(game: GameSession, lab: LabSession) {
+export function prepareWall(game: ArcadeSession, lab: LabSession) {
   const cruise = (speed: number): Gear =>
     ([1, 2, 3, 4, 5] as const).find(gear => lockedRpm(speed, gear, game.drive.model) < carPhysics[game.drive.model].shiftLampRpm) ?? 5
   const clearSight = lineOfSight(game.obstacles)
@@ -163,7 +163,7 @@ export function prepareWall(game: GameSession, lab: LabSession) {
   return { cruise, clearSight, wallFor }
 }
 
-export function prepareRepairs(game: GameSession, lab: LabSession) {
+export function prepareRepairs(game: ArcadeSession, lab: LabSession) {
   const mendBody = () => {
     game.drive.harm = createHarm()
     game.drive.harm.contacts = game.drive.contactCount
@@ -193,7 +193,7 @@ export function prepareRepairs(game: GameSession, lab: LabSession) {
   return { mendBody, later, nothing }
 }
 
-export function prepareStunts(game: GameSession, lab: LabSession) {
+export function prepareStunts(game: ArcadeSession, lab: LabSession) {
   const staged = (play: () => void) => {
     lab.cues = []
     const { point, heading, crashRng } = game.drive,
@@ -211,7 +211,7 @@ export function prepareStunts(game: GameSession, lab: LabSession) {
   return { staged }
 }
 
-export function prepareCombos(game: GameSession, lab: LabSession) {
+export function prepareCombos(game: ArcadeSession, lab: LabSession) {
   // Everything that a combo needs, and the crash that brings it about.
   const comboStages: Record<CrashComboId, () => void> = {
     ...stageBowlingActions(game, lab),
@@ -222,7 +222,7 @@ export function prepareCombos(game: GameSession, lab: LabSession) {
   return { comboStages }
 }
 
-export function prepareTouches(game: GameSession, lab: LabSession) {
+export function prepareTouches(game: ArcadeSession, lab: LabSession) {
   // Any crash will do for most of the touches, so these are plain ones.
   const strike = (kind: 'bollard' | 'tree' | 'lamppost', kmh: number, right: number, plan = 0) => {
     lab.settle(kmh / 3.6, 0, false, lab.cruise(kmh / 3.6))
@@ -250,7 +250,7 @@ export function prepareTouches(game: GameSession, lab: LabSession) {
   return { touchStages, wreckAgain }
 }
 
-export function prepareHedge(game: GameSession, lab: LabSession) {
+export function prepareHedge(game: ArcadeSession, lab: LabSession) {
   const plantHedge = (ahead: number, right: number) => {
     const {
         point: [x, z],
@@ -287,7 +287,7 @@ export function prepareHedge(game: GameSession, lab: LabSession) {
   return { plantHedge }
 }
 
-export function prepareChicane(game: GameSession, lab: LabSession) {
+export function prepareChicane(game: ArcadeSession, lab: LabSession) {
   const outcomeBit = (kind: 'wall' | 'lamppost' | 'sign' | 'tree', name: OutcomeId) =>
     (kinds[kind].outcomes as readonly Outcome[]).find(({ id }) => id === name)!.bit
   // Metres ahead and to the right of the car, and the degrees by which each wall stands across its way.

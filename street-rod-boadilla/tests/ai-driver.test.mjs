@@ -5,7 +5,7 @@ import { decodeModel, encodeModel } from '../src/game/ai/model.ts'
 import { observationNames, observationSize, observe } from '../src/game/ai/observation.ts'
 import { createGearTarget, createNetwork, createPolicy, genomeSize, layersOf, outputs } from '../src/game/ai/policy.ts'
 import { createRoute } from '../src/game/ai/route.ts'
-import { createSession, idleFrame } from '../src/game/ai/session.ts'
+import { createSession, idleFrame } from '../src/game/engine/session.ts'
 import { createDrive, requestShift, stepDrive } from '../src/game/course.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 

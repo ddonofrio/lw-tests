@@ -7,7 +7,7 @@ import { createCorridorFrontage, removeSourceBuildings } from '../src/editor/cor
 import { streetBands } from '../src/editor/corridor-catalog.ts'
 import { corridorAppearance, corridorSurfaceAt } from '../src/editor/corridor-surfaces.ts'
 import { coversTree } from '../src/editor/standing.ts'
-import { createWorld, listObstacles } from '../src/game/ai/world.ts'
+import { createWorld, listObstacles } from '../src/game/engine/world.ts'
 import { diskFiles } from '../tools/ai/node-world.mjs'
 
 const read = path => JSON.parse(readFileSync(`public/${path}`, 'utf8'))

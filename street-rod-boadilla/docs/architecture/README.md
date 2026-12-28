@@ -1,5 +1,7 @@
 # Architecture
 
+[Arcade and the driving engine](arcade.md) describes the shared driving session, gate timing, parking and the browser responsibilities of Arcade.
+
 Vite serves the root HTML page and loads the [browser entry point](../../src/main.ts). The entry point mounts the [creation viewport module](../../src/editor/README.md) into the app container. The module owns its canvas, map scene, camera and input lifecycle. The production build writes static files to `dist/`.
 
 The [asset index](../../public/README.md) describes the bundled map data and textures. The [creation viewport guide](../editor.md) lists the desktop controls.

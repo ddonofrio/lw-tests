@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createWorld } from '../src/game/ai/world.ts'
+import { createWorld } from '../src/game/engine/world.ts'
 import { probe } from '../src/game/collision.ts'
 import { createDrive } from '../src/game/course.ts'
 import { suffer } from '../src/game/damage.ts'

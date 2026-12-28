@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { lineOfSight } from '../src/game/collision.ts'
 import { createDrive, stepDrive } from '../src/game/course.ts'
-import { createSession } from '../src/game/ai/session.ts'
-import { listObstacles } from '../src/game/ai/world.ts'
+import { createSession } from '../src/game/engine/session.ts'
+import { listObstacles } from '../src/game/engine/world.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 
 const world = await loadWorld(),

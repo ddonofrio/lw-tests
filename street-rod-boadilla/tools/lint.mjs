@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import ts from 'typescript-parser'
 import { execFileSync } from 'node:child_process'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import * as prettier from 'prettier'
 
 export function lintSource(path, text) {
@@ -32,6 +32,8 @@ async function run(mode) {
   let count = 0
   for (const path of new Set(paths)) {
     if (!/\.(?:[cm]?[jt]sx?|css|html)$/i.test(path)) continue
+    // The index still lists working-tree deletions until they are staged.
+    if (!existsSync(path)) continue
     const text = readFileSync(path, 'utf8')
     count++
     if (mode === 'lint') {

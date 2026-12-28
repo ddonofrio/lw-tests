@@ -1,25 +1,27 @@
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import type { Bay } from './garage.ts'
-import { unlimitedCalibration, captureLap } from './dev/capture-lap.ts'
+import { unlimitedCalibration } from './dev/capture-lap.ts'
 import { drivingInstruments } from './instruments.ts'
-import { createDrive, type DriveInput, type Gear, requestShift, stepDrive, coastOut, sampleCar } from './course.ts'
+import { type DriveInput, type Gear, requestShift, coastOut, sampleCar } from './course.ts'
 import { placeOnGrid, onStartStraight } from './multiplayer-physics.ts'
 import { raceRivals } from './rivals.ts'
 import { signalSeconds, startBeep } from './starter.ts'
 import { raceControl } from './race-control.ts'
 import { raceScore } from './score.ts'
 import { createTrackLimits } from './track-limits.ts'
-import { capturePose, pullOut } from './vehicle.ts'
+import { capturePose } from './vehicle.ts'
 import { stepMotion } from './dynamics.ts'
 import { tickSeconds } from './clock.ts'
-import { pulloutSeconds, gridArrival } from './multiplayer.ts'
+import { pulloutSeconds } from './multiplayer.ts'
 import { nobody } from './pilot.ts'
 import { stepLoose } from './collision.ts'
 import { stepWreck } from './wreck.ts'
-import { homeDrive, updateHomeDrive } from './home-drive.ts'
+import { automaticParking } from './engine/parking.ts'
+import { departure, startCountdown } from './engine/staging.ts'
+import { createSession } from './engine/session.ts'
 import { angleBetween } from './chase.ts'
 
-export async function startRace(game: GameSession, bay: Bay, event?: Event) {
+export async function startRace(game: ArcadeSession, bay: Bay, event?: Event) {
   if (game.phase !== 'garage' && !(game.phase === 'party' && game.online)) return
   const selected = game.entry
   const unlimited =
@@ -34,14 +36,7 @@ export async function startRace(game: GameSession, bay: Bay, event?: Event) {
   game.dials.replaceChildren()
   game.updateInstruments = drivingInstruments(game.dials, bay.model)
   game.controls.clear()
-  game.drive = createDrive(
-    game.course,
-    game.surface,
-    crypto.getRandomValues(new Uint32Array(1))[0],
-    game.obstacles,
-    game.terrain,
-    bay.model,
-  )
+  game.run = createSession(game.simulationWorld, crypto.getRandomValues(new Uint32Array(1))[0], bay.model)
   if (game.online) {
     placeOnGrid(game.drive, game.course, game.online.index)
     game.rivals = raceRivals(game.map.scene, game.surface, game.course, game.online.room, game.online.self, {
@@ -51,12 +46,13 @@ export async function startRace(game: GameSession, bay: Bay, event?: Event) {
       obstacles: game.obstacles,
     })
   }
-  game.drive.signalAt = signalSeconds
+  startCountdown(game.drive, signalSeconds)
   game.race = raceControl(game.drive, game.plan.seconds, { unlimited, warmup: game.warmup })
   game.score = raceScore()
   game.eligible = !!game.online || game.manual
   game.limits = createTrackLimits(game.route, game.track, game.map.surfaces, game.plan.roundabout)
-  game.settling = game.homeTime = game.homeDistance = 0
+  game.settling = 0
+  game.home = undefined
   game.reported = game.stagedScene = false
   game.finishScene.reset()
   game.clearLab?.()
@@ -70,22 +66,22 @@ export async function startRace(game: GameSession, bay: Bay, event?: Event) {
   game.canvas.focus({ preventScroll: true })
 }
 
-export function playSounds(game: GameSession, trusted = false) {
+export function playSounds(game: ArcadeSession, trusted = false) {
   game.music.play(game.sound.play(game.drive, trusted))
 }
 
-export function retryAudio(game: GameSession, event: Event) {
+export function retryAudio(game: ArcadeSession, event: Event) {
   if (event.isTrusted && game.acceptsKeys()) game.playSounds(true)
 }
 
-export function stopDriving(game: GameSession) {
+export function stopDriving(game: ArcadeSession) {
   clearTimeout(game.timer)
   game.shifter.clear()
   game.shiftJudge.reset()
   game.sound.pause()
 }
 
-export function pause(game: GameSession) {
+export function pause(game: ArcadeSession) {
   game.previous = undefined
   game.paused = true
   game.selectedGear = game.drive.gear
@@ -94,7 +90,7 @@ export function pause(game: GameSession) {
   game.controls.clear()
 }
 
-export function tick(game: GameSession, input: DriveInput, gear?: Gear) {
+export function tick(game: ArcadeSession, input: DriveInput, gear?: Gear) {
   if (game.race.result) return
   game.lastPose = capturePose(game.drive)
   if ((game.online || game.manual) && !game.stagedScene) {
@@ -109,7 +105,7 @@ export function tick(game: GameSession, input: DriveInput, gear?: Gear) {
     stepMotion(game.drive, input, tickSeconds)
     game.drive.activeTime += tickSeconds
   } else {
-    const metres = stepDrive(game.course, game.drive, input, tickSeconds)
+    const metres = game.run.step(input)
     if (game.drive.finishedAt === undefined) game.rivals?.tick(game.drive, tickSeconds)
     game.race.observe(metres)
   }
@@ -133,12 +129,12 @@ export function tick(game: GameSession, input: DriveInput, gear?: Gear) {
   if (!game.stagedScene) game.observeFinish()
 }
 
-export function observeFinish(game: GameSession) {
+export function observeFinish(game: ArcadeSession) {
   if (!game.race.result || game.race.result.outcome === 'finish') game.finishScene.observe(game.drive, game.limits.position, game.car)
   else game.finishScene.stop()
 }
 
-export function observeCar(game: GameSession) {
+export function observeCar(game: ArcadeSession) {
   game.exhaust.observe(game.drive, tickSeconds)
   game.effects.observe(game.drive)
   game.crashes.observe(game.drive)
@@ -152,14 +148,14 @@ export function observeCar(game: GameSession) {
   game.sound.update(game.drive)
 }
 
-export function pump(game: GameSession) {
+export function pump(game: ArcadeSession) {
   clearTimeout(game.timer)
   if (!game.driving()) return
   if (game.simulation.pump(performance.now(), game.online ? game.tick : (game.labTick ?? game.tick)) === 'paused') return game.pause()
   if (!game.race.result) game.timer = window.setTimeout(game.pump, game.simulation.behind ? 0 : 10)
 }
 
-export function startDriving(game: GameSession) {
+export function startDriving(game: ArcadeSession) {
   const now = performance.now()
   const start = game.online ? game.online.start + pulloutSeconds * 1000 : now
   if (game.online) game.drive.activeTime = Math.max(game.drive.activeTime, (now - start) / 1000)
@@ -167,7 +163,7 @@ export function startDriving(game: GameSession) {
   game.pump()
 }
 
-export function driveHud(game: GameSession) {
+export function driveHud(game: ArcadeSession) {
   game.updateInstruments(game.drive.speed * 3.6, game.drive.rpm, {
     gear: game.drive.gear,
     damage: game.drive.damage,
@@ -179,25 +175,7 @@ export function driveHud(game: GameSession) {
   game.shifter.refresh()
 }
 
-export function showReport(game: GameSession) {
-  if (game.reported) return
-  game.reported = true
-  const result = game.race.result!
-  // Warm Up keeps the splits on screen without submitting a lap or consuming a Lab capture.
-  if (game.race.warmup) return game.raceHud.results(result, game.reducedMotion.matches)
-  game.score.engine(game.drive)
-  game.score.bodywork(game.drive.harm)
-  if (game.drive.finishDrift) game.score.driftFinish()
-  const ranked = game.eligible && (!game.race.unlimited || game.plan.unlimited === true)
-  const summary =
-    result.outcome === 'finish'
-      ? game.player.finish(game.entry.id, game.score, result.elapsed, game.plan.seconds, result.splits, game.drive.finishSpeed, { ranked })
-      : undefined
-  if (import.meta.env.DEV && !game.online) void captureLap(game.eligible, game.entry.id, result)
-  game.raceHud.results(result, game.reducedMotion.matches, summary)
-}
-
-export function finishDrive(game: GameSession, seconds: number, shaking: number, real: number) {
+export function finishDrive(game: ArcadeSession, seconds: number, shaking: number, real: number) {
   const drifting = !!game.drive.finishDrift
   const manualReport = game.drivingReport()
   const input = manualReport ? { ...game.controls.read(), clutch: game.clutchHeld } : nobody
@@ -230,35 +208,25 @@ export function finishDrive(game: GameSession, seconds: number, shaking: number,
   if (action === 'report') game.showReport()
   if (action === 'reset') game.returnToMenu()
   if (action === 'home') {
-    // A landing on the roof after the line cannot take the wheel. Rejoin upright at the crossing.
-    const arrival = game.drive.flight.asleep
-      ? { point: game.track.finish.point, forward: game.track.finish.direction, speed: 0 }
-      : {
-          ...sampleCar(game.drive),
-          speed: game.drive.speed ? Math.sign(game.drive.forwardSpeed) * game.drive.speed : game.drive.finishSpeed!,
-        }
-    game.home = homeDrive(game.track, arrival, game.parked, game.entry.id)
-    updateHomeDrive(game.drive, game.home.sample(0))
+    game.home = automaticParking(game.track, game.entry.id, game.drive, game.parked, game.race.result!)
     game.setPace(1)
     game.phase = 'home'
   }
 }
 
-export function driveHome(game: GameSession, seconds: number) {
-  game.homeTime += seconds
-  const now = game.home.sample(game.homeTime)
-  updateHomeDrive(game.drive, now)
-  game.car.move(now.point, now.forward, now.distance - game.homeDistance, now.steering)
-  game.homeDistance = now.distance
+export function driveHome(game: ArcadeSession, seconds: number) {
+  const home = game.home!
+  const now = home.step(seconds)
+  game.car.move(now.point, now.forward, now.travel, now.steering)
   game.sound.update(game.drive)
   game.exhaust.observe(game.drive, seconds)
   game.emitExhaust(game.drive.vx, game.drive.vz, seconds)
   game.driver.render(game.drive, seconds)
   game.chase.follow(game.car.group.position, game.drive.heading, game.drive.vx, game.drive.vz, seconds, game.reducedMotion.matches)
-  if (game.homeTime >= game.home.duration + 1.25 && game.raceHud.resultsComplete) game.returnToMenu()
+  if (now.arrival && home.time >= home.duration + 1.25 && game.raceHud.resultsComplete) game.returnToMenu()
 }
 
-export function resetEffects(game: GameSession) {
+export function resetEffects(game: ArcadeSession) {
   game.exhaust.reset()
   game.effects.reset()
   game.crashes.reset()
@@ -272,11 +240,11 @@ export function resetEffects(game: GameSession) {
   game.director.reset()
 }
 
-function prepareDeparture(game: GameSession) {
+function prepareDeparture(game: ArcadeSession) {
   game.selectedGear = game.drive.gear
   game.lastPose = capturePose(game.drive)
   const staging = sampleCar(game.drive)
-  game.departure = game.online ? gridArrival(staging.point, staging.forward) : pullOut(game.parked, staging)
+  game.departure = departure(game.drive, game.parked, !!game.online)
   game.pulloutTime = game.travelled = 0
   const { x, y, z } = game.camera.position.clone().sub(game.parked.position)
   game.pulloutRadius = Math.hypot(x, z)

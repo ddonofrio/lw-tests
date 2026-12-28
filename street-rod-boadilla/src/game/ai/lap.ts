@@ -6,8 +6,8 @@ import type { DriverConfig } from './config.ts'
 import { runEpisode } from './episode.ts'
 import type { Policy } from './policy.ts'
 import type { Route } from './route.ts'
-import type { Frame } from './session.ts'
-import type { World } from './world.ts'
+import type { Frame } from '../engine/session.ts'
+import type { World } from '../engine/world.ts'
 
 export type Span = Frame & { ticks: number }
 export type Check = { tick: number; x: number; z: number; heading: number; speed: number; rpm: number; gear: Gear }

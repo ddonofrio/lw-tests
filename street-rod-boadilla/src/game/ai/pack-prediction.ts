@@ -1,3 +1,4 @@
+import { startCountdown } from '../engine/staging.ts'
 import { createSuspension } from '../suspension.ts'
 import { tickSeconds } from '../clock.ts'
 import type { Drive } from '../course.ts'
@@ -5,7 +6,7 @@ import { drivingPose } from '../multiplayer.ts'
 import { capturePose, type createDrivingCar } from '../vehicle.ts'
 import { collideRivals, placeOnGrid, type RivalPose } from '../multiplayer-physics.ts'
 import { signalSeconds } from '../starter.ts'
-import { createSession, type SessionWorld } from './session.ts'
+import { createSession, type SessionWorld } from '../engine/session.ts'
 import { packDriver } from './pack-driver.ts'
 import { packModel } from './pack-model.ts'
 import { wrap, type Route } from './route.ts'
@@ -57,7 +58,7 @@ class PredictDriverSession {
     const session = createSession(this.world, this.index + 1, 'mini')
     const drive = session.drive
     placeOnGrid(drive, this.world.course, this.index)
-    drive.signalAt = signalSeconds
+    startCountdown(drive, signalSeconds)
     return { session, drive, controls: packDriver(this.world.track, this.world.route, drive, this.model, this.index) }
   }
 

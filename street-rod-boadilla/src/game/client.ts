@@ -1,7 +1,5 @@
-import type { GaragePlan } from './garage.ts'
-import type { RacePlan } from './race-control.ts'
 import type { MapAssets } from './map-assets.ts'
-import { GameSession } from './client-session.ts'
+import { ArcadeSession } from './arcade-session.ts'
 import { mountShell, mountControls, bindOptions, setupRenderer, observeCanvas } from './client-shell.ts'
 import {
   openMap,
@@ -14,8 +12,8 @@ import {
   defaultRoute,
   indexBollards,
   mountObstacles,
-} from './client-world.ts'
-import { mountStandings, refreshScores, applyProfile } from './client-standings.ts'
+} from './arcade-world.ts'
+import { mountStandings, refreshScores, applyProfile } from './arcade-standings.ts'
 import {
   mountEffects,
   mountFailures,
@@ -25,10 +23,10 @@ import {
   mountDamage,
   mountFinale,
   mountSurfaceEffects,
-} from './client-effects.ts'
-import { connectParty, bindControls, bindShifter, bindTracks, bindAudio, bindVisibility, cameraTargets } from './client-controls.ts'
-import { openMenu } from './client-menu.ts'
-import { createDrive } from './course.ts'
+} from './arcade-effects.ts'
+import { connectParty, bindControls, bindShifter, bindTracks, bindAudio, bindVisibility, cameraTargets } from './arcade-controls.ts'
+import { openMenu } from './arcade-menu.ts'
+import { createSession } from './engine/session.ts'
 import { capturePose } from './vehicle.ts'
 import { createShiftJudge } from './shift-grade.ts'
 import { raceScore } from './score.ts'
@@ -47,37 +45,8 @@ import './multiplayer-menu.css'
 import './pedal-hints.css'
 import './frame-rate.css'
 
-export const returnSeconds = 0.28
-
-export const orbitRadius = 5.5
-
-export const orbitHeight = 1.65
-
-export const chaseRadius = 6.15
-
-export const chaseHeight = 2.6
-
-export const raceMusicUrls = [
-  new URL('../../game/assets/audio/magical-sound-shower-cover.mp3', import.meta.url).href,
-  new URL('../../game/assets/audio/bad-times-cover.mp3', import.meta.url).href,
-] as const
-
-export const radioTitles = ['Magical Sound Shower', 'Bad Times', null] as const
-
-export type Phase = 'menu' | 'party' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
-
-export type Catalogue = { active: string; tracks: { id: string; name: string; difficulty: string; garage: GaragePlan; race: RacePlan }[] }
-
-export function formatTime(seconds: number) {
-  const total = Math.floor(seconds * 1000)
-  const minutes = Math.floor(total / 60000)
-  const remainder = String(Math.floor(total / 1000) % 60).padStart(2, '0')
-  const millis = String(total % 1000).padStart(3, '0')
-  return `${minutes}:${remainder}.${millis}`
-}
-
 export async function mountGame(host: HTMLElement, assets: MapAssets, signal: AbortSignal): Promise<() => void> {
-  const game = Object.assign(new GameSession(), { host, assets, signal })
+  const game = Object.assign(new ArcadeSession(), { host, assets, signal })
   Object.assign(game, mountShell(game))
   try {
     Object.assign(game, mountControls(game))
@@ -123,11 +92,11 @@ export async function mountGame(host: HTMLElement, assets: MapAssets, signal: Ab
   }
 }
 
-export function prepareSimulation(game: GameSession) {
+export function prepareSimulation(game: ArcadeSession) {
   game.phase = 'menu'
   game.lastHeading = 0
   game.lastFacing = 0
-  game.drive = createDrive(game.course, game.surface, 1, game.obstacles, game.terrain)
+  game.run = createSession(game.simulationWorld, 1)
   game.lastPose = capturePose(game.drive)
   game.selectedGear = game.drive.gear
   game.clutchHeld = false
@@ -146,7 +115,7 @@ export function prepareSimulation(game: GameSession) {
   return { shiftJudge, simulation, director }
 }
 
-function resetClocks(game: GameSession) {
+function resetClocks(game: ArcadeSession) {
   game.timer = 0
   game.paused = false
   game.blurred = false
@@ -156,8 +125,6 @@ function resetClocks(game: GameSession) {
   game.travelled = 0
   game.settling = 0
   game.finishSceneTime = 0
-  game.homeTime = 0
-  game.homeDistance = 0
   game.reported = false
   game.cameraAngle = game.initialAngle
   game.pulloutAngle = game.initialAngle
@@ -168,7 +135,7 @@ function resetClocks(game: GameSession) {
   game.menuState = ''
 }
 
-async function prepareView(game: GameSession) {
+async function prepareView(game: ArcadeSession) {
   game.orbit()
   if (import.meta.env.DEV) {
     const query = new URLSearchParams(location.search)

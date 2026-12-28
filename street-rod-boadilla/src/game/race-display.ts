@@ -3,26 +3,7 @@ import type { RadioCommand } from './controls.ts'
 import { trackBackdrop } from './track-backdrop.ts'
 import type { Route } from './ai/route.ts'
 
-export type RaceFrame = {
-  point: TrackPoint
-  heading: number
-  elapsed: number
-  remaining: number
-  budget: number
-  countdown?: number
-  checkpoint: number
-  splits: readonly number[]
-  turn?: 'left' | 'right'
-  offTrack?: boolean
-}
-
-export type RaceResult = {
-  outcome: 'finish' | 'wreck' | 'timeout' | 'falseStart' | 'engine'
-  elapsed: number
-  splits: readonly number[]
-  topSpeed: number
-  distance: number
-}
+export type { RaceFrame, RaceResult } from './race-control.ts'
 
 const svgNamespace = 'http://www.w3.org/2000/svg'
 

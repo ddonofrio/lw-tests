@@ -1,10 +1,10 @@
 import * as THREE from 'three'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import { frameRate } from './frame-rate.ts'
 import { pedalHints } from './pedal-hints.ts'
 import { drivingSound } from './sound.ts'
 import { raceMusic } from './race-music.ts'
-import { raceMusicUrls } from './client.ts'
+import { raceMusicUrls } from './arcade-settings.ts'
 import { createModeSelect } from './mode-select.ts'
 
 const gameMarkup = `
@@ -50,7 +50,7 @@ const gameMarkup = `
     </div>
     <div class="srb-game-fade" aria-hidden="true"></div>`
 
-export function mountShell(game: GameSession) {
+export function mountShell(game: ArcadeSession) {
   game.signal.throwIfAborted()
   const lifecycle = new AbortController()
   const root = document.createElement('section')
@@ -65,7 +65,7 @@ export function mountShell(game: GameSession) {
   return { lifecycle, root, abort }
 }
 
-export function mountControls(game: GameSession) {
+export function mountControls(game: ArcadeSession) {
   const canvas = game.root.querySelector('canvas')!
   const modes = game.root.querySelector<HTMLDivElement>('.srb-game-modes')!
   const compete = modes.querySelector<HTMLButtonElement>('[data-mode="race"]')!
@@ -108,7 +108,7 @@ export function mountControls(game: GameSession) {
   }
 }
 
-export function bindOptions(game: GameSession) {
+export function bindOptions(game: ArcadeSession) {
   game.options.querySelector<HTMLButtonElement>('.srb-game-options-back')!.addEventListener(
     'click',
     () => {
@@ -134,7 +134,7 @@ export function bindOptions(game: GameSession) {
   )
 }
 
-export function setupRenderer(game: GameSession) {
+export function setupRenderer(game: ArcadeSession) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const view = new THREE.WebGLRenderer({ canvas: game.canvas, antialias: true, powerPreference: 'high-performance' })
   game.renderer = view
@@ -147,7 +147,7 @@ export function setupRenderer(game: GameSession) {
   return { reducedMotion, view, camera }
 }
 
-export function observeCanvas(game: GameSession) {
+export function observeCanvas(game: ArcadeSession) {
   game.resize()
   const size = new ResizeObserver(game.resize)
   size.observe(game.root)
@@ -172,7 +172,7 @@ export function observeCanvas(game: GameSession) {
   )
 }
 
-export function resize(game: GameSession) {
+export function resize(game: ArcadeSession) {
   const width = Math.max(1, game.canvas.clientWidth),
     height = Math.max(1, game.canvas.clientHeight)
   game.view.setPixelRatio(game.resolution * Math.min(window.devicePixelRatio, 1.65, Math.sqrt(3200000 / (width * height))))
@@ -181,7 +181,7 @@ export function resize(game: GameSession) {
   game.camera.updateProjectionMatrix()
 }
 
-export function trackCadence(game: GameSession, seconds: number) {
+export function trackCadence(game: ArcadeSession, seconds: number) {
   game.samplingTime += seconds
   game.frames++
   if (game.samplingTime < 1.5) return

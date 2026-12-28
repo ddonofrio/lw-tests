@@ -3,7 +3,7 @@ import { carPhysics } from '../car-physics.ts'
 import { lockedRpm, type Drive, type Gear } from '../course.ts'
 import type { TerrainMap } from '../surfaces.ts'
 import { createRoute, wrap, type Hint } from './route.ts'
-import { idleFrame, type Frame } from './session.ts'
+import { idleFrame, type Frame } from '../engine/session.ts'
 
 export type SectorModel = { version: 1; track: string; sectors: number[][]; splits: number[]; elapsed: number }
 type Road = Pick<Track, 'legs'>

@@ -1,7 +1,7 @@
 import * as THREE from 'three'
-import type { GameSession } from './client-session.ts'
+import type { ArcadeSession } from './arcade-session.ts'
 import { loadMap } from '../editor/map.ts'
-import type { Catalogue } from './client.ts'
+import type { Catalogue } from './arcade-settings.ts'
 import type { CorridorSurvey } from '../editor/corridor-profile.ts'
 import { createTrack } from '../track.ts'
 import { prepareRace } from './race-control.ts'
@@ -21,7 +21,7 @@ import { createFinishScene } from './finish-scene.ts'
 import { addPosts } from './posts.ts'
 import { bollardSize } from '../editor/corridor-furniture.ts'
 
-export async function openMap(game: GameSession) {
+export async function openMap(game: ArcadeSession) {
   const map = await loadMap(game.active, game.view.capabilities.getMaxAnisotropy(), game.view.capabilities.maxTextureSize, {
     assets: game.assets,
     showParkedCar: false,
@@ -34,7 +34,7 @@ export async function openMap(game: GameSession) {
   return { map }
 }
 
-export async function readCatalogue(game: GameSession) {
+export async function readCatalogue(game: ArcadeSession) {
   const [catalogue, survey, tiles] = await Promise.all([
     game.map.readJson<Catalogue>('tracks/index.json'),
     game.map.readJson<CorridorSurvey>('map-details/corridors/nacedero.json'),
@@ -44,7 +44,7 @@ export async function readCatalogue(game: GameSession) {
   return { catalogue, survey, tiles }
 }
 
-export async function loadCircuits(game: GameSession) {
+export async function loadCircuits(game: ArcadeSession) {
   const races = await Promise.all(
     game.catalogue.tracks.map(async (entry, i) => {
       const track = createTrack(await game.map.readJson<unknown>(`tracks/${entry.id}.json`))
@@ -64,7 +64,7 @@ export async function loadCircuits(game: GameSession) {
   return { races, initial }
 }
 
-export function selectDefault(game: GameSession) {
+export function selectDefault(game: ArcadeSession) {
   ;({
     entry: game.entry,
     track: game.track,
@@ -78,7 +78,7 @@ export function selectDefault(game: GameSession) {
   return { raceHud }
 }
 
-export async function loadRoads(game: GameSession) {
+export async function loadRoads(game: ArcadeSession) {
   // Both courses share a start, garage and map. Load the union of collision tiles once.
   const road = centreline(game.races.flatMap(row => row.track.legs))
   const built = new Set(await game.map.readJson<string[]>('buildings/index.json'))
@@ -94,7 +94,7 @@ export async function loadRoads(game: GameSession) {
   return { road, houses, upright }
 }
 
-export function mountGarage(game: GameSession) {
+export function mountGarage(game: ArcadeSession) {
   const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1.3)
   const surface = createDrivingGround(game.map.ground, game.tiles.terrain, game.survey.bridge, (x, z) => {
     const ground = game.map.ground(x, z)
@@ -114,7 +114,7 @@ export function mountGarage(game: GameSession) {
   return { surface, garage, car, initialAngle, picker, pulloutAim }
 }
 
-export function mountRoutes(game: GameSession) {
+export function mountRoutes(game: ArcadeSession) {
   const terrain = createTerrainMap(game.map.surfaces, game.map.kerbs)
   const roadSurface = createRoadSurface(game.map.surfaces)
   const finishSight = lineOfSight(game.obstacles, 0.05)
@@ -140,7 +140,7 @@ export function mountRoutes(game: GameSession) {
   return { terrain, circuits }
 }
 
-export function defaultRoute(game: GameSession) {
+export function defaultRoute(game: ArcadeSession) {
   ;({
     route: game.route,
     checkpointLight: game.checkpointLight,
@@ -155,7 +155,7 @@ export function indexBollards() {
   return { standing }
 }
 
-export function mountObstacles(game: GameSession) {
+export function mountObstacles(game: ArcadeSession) {
   for (const { model } of game.map.bollards) game.addBollard(model)
   const faces = addBuildings(
     game.obstacles,
@@ -181,7 +181,7 @@ export function mountObstacles(game: GameSession) {
   return { faces, pieces, posts, models }
 }
 
-export function addBollard(game: GameSession, model: THREE.Group) {
+export function addBollard(game: ArcadeSession, model: THREE.Group) {
   const { x, y, z } = model.position
   const id = game.obstacles.add({ kind: 'bollard', at: [x, z], radius: bollardSize.radius, base: y, bottom: 0, top: bollardSize.height })
   game.standing.set(id, model)

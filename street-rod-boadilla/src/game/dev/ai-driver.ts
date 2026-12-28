@@ -1,7 +1,7 @@
 // Sector best takes the player's controls from the start signal. The client loads the driver and its model only in development.
 import type { Track } from '../../track.ts'
 import { createSectorPolicy, type SectorModel } from '../ai/sector-policy.ts'
-import { idleFrame } from '../ai/session.ts'
+import { idleFrame } from '../engine/session.ts'
 import type { Drive, DriveInput, Gear } from '../course.ts'
 import type { TerrainMap } from '../surfaces.ts'
 

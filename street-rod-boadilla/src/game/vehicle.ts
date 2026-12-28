@@ -424,32 +424,6 @@ export class DrivingCarSession {
   }
 }
 
-export function pullOut(from: THREE.Group, to: { point: TrackPoint; forward: TrackPoint }) {
-  const nose = new THREE.Vector3(0, 0, -1).applyQuaternion(from.quaternion)
-  const start = new THREE.Vector2(from.position.x, from.position.z)
-  const target = new THREE.Vector2(...to.point)
-  const curve = new THREE.CubicBezierCurve(
-    start,
-    start.clone().add(new THREE.Vector2(nose.x, nose.z).normalize().multiplyScalar(3.2)),
-    target.clone().addScaledVector(new THREE.Vector2(...to.forward), -2.25),
-    target,
-  )
-  const total = curve.getLength()
-  return {
-    sample(progress: number) {
-      const fraction = progress ** 2 * (3 - 2 * progress)
-      const point = curve.getPointAt(fraction)
-      const tangent = curve.getTangentAt(fraction)
-      const ahead = curve.getTangentAt(Math.min(1, fraction + 0.13))
-      const turn = Math.atan2(tangent.x * ahead.y - tangent.y * ahead.x, tangent.dot(ahead))
-      return {
-        point: [point.x, point.y] as TrackPoint,
-        forward: [tangent.x, tangent.y] as TrackPoint,
-        distance: total * fraction,
-        steering: THREE.MathUtils.clamp(-turn * 1.65, -0.59, 0.59) * Math.sin(Math.PI * progress),
-      }
-    },
-  }
-}
+export { pullOut } from './engine/staging.ts'
 
 export { capturePose, placeCar } from './vehicle-pose.ts'

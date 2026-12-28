@@ -4,7 +4,7 @@ import { driverConfig, stayOnRoad } from '../src/game/ai/config.ts'
 import { runEpisode } from '../src/game/ai/episode.ts'
 import { createRoute } from '../src/game/ai/route.ts'
 import { endings, scoreOf, watchDrive } from '../src/game/ai/score.ts'
-import { createSession, idleFrame } from '../src/game/ai/session.ts'
+import { createSession, idleFrame } from '../src/game/engine/session.ts'
 import { loadWorld } from '../tools/ai/node-world.mjs'
 
 const world = await loadWorld(),
