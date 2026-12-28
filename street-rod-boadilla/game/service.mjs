@@ -9,16 +9,19 @@ export function gameService(filename, catalogue) {
   mkdirSync(dirname(filename), { recursive: true })
   const scores = scoreService(filename, catalogue)
   const rooms = roomService(catalogue)
-  const storySaves = storySaveService(filename)
+  let storySaves
   return {
-    handle(req, res, next) {
+    async handle(req, res, next) {
       if (req.url === '/api/rooms') return rooms.handle(req, res, next)
-      if (req.url === '/api/story-save') return storySaves.handle(req, res, next)
+      if (req.url === '/api/story-save') {
+        storySaves ??= storySaveService(filename)
+        return storySaves.handle(req, res, next)
+      }
       return scores.handle(req, res, next)
     },
     close() {
       rooms.close()
-      storySaves.close()
+      storySaves?.close()
       scores.close()
     },
   }

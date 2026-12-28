@@ -1,6 +1,6 @@
 # Tests
 
-- [Story save API tests](game-story-saves.test.mjs) cover server persistence, profile isolation, validation and deletion.
+- [Story save API tests](game-story-saves.test.mjs) cover single-campaign upgrades, server persistence, profile isolation, validation and deletion.
 - [Story save client tests](story-save.test.mjs) cover server loading and ordered autosaves.
 - [Room tests](game-rooms.test.mjs) cover restart vote thresholds, duplicate votes, timeout and disconnect handling.
 

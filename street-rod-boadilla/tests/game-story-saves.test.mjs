@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { DatabaseSync } from 'node:sqlite'
+import { createHash } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -21,9 +22,10 @@ const save = {
   },
 }
 
-async function setup(t) {
+async function setup(t, legacy = false) {
   const folder = await mkdtemp(join(tmpdir(), 'srb-story-'))
   const path = join(folder, 'game.sqlite')
+  if (legacy) seedLegacy(path)
   let service = storySaveService(path)
   t.after(async () => {
     service.close()
@@ -67,6 +69,34 @@ async function setup(t) {
     },
   }
 }
+
+function seedLegacy(path) {
+  const db = new DatabaseSync(path)
+  db.exec(`CREATE TABLE story_saves (
+    profile_hash TEXT PRIMARY KEY, save_json TEXT NOT NULL, revision INTEGER NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+  )`)
+  db.prepare("INSERT INTO story_saves VALUES(?,?,7,'2026-12-28 12:45:00')").run(
+    createHash('sha256').update(first.id).digest('hex'),
+    JSON.stringify(save),
+  )
+  db.close()
+}
+
+test('upgrading a single campaign preserves its revision and allows independent slots after reopening', async t => {
+  const { act, reopen } = await setup(t, true)
+  const initial = (await act(first, 'load')).save
+  assert.deepEqual(initial, { ...save, slot: 1, revision: 7, updatedAt: Date.parse('2026-12-28T12:45:00Z') })
+  await act(first, 'save', { slot: 2, save })
+  reopen()
+  const result = await act(first, 'load')
+  assert.deepEqual(
+    result.saves.map(row => row.slot),
+    [2, 1],
+  )
+  assert.deepEqual(result.saves[1], initial)
+  assert.equal((await act(first, 'save', { save })).revision, 8)
+})
 
 test('Story saves are isolated by profile and survive an API restart', async t => {
   const { act, reopen } = await setup(t)

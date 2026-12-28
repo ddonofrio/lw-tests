@@ -51,21 +51,44 @@ export function storySaveService(filename) {
   return new StorySaveService(filename).api()
 }
 
-class StorySaveService {
-  constructor(filename) {
-    this.db = new DatabaseSync(filename)
-    this.db.exec(`
-      PRAGMA busy_timeout=3000;
-      PRAGMA journal_mode=WAL;
-      CREATE TABLE IF NOT EXISTS story_saves (
+function initialize(db) {
+  db.exec('PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL; BEGIN IMMEDIATE')
+  const columns = db.prepare('PRAGMA table_info(story_saves)').all()
+  const legacy = columns.length && !columns.some(column => column.name === 'slot')
+  if (legacy) db.exec('ALTER TABLE story_saves RENAME TO single_story_saves')
+  db.exec(`CREATE TABLE IF NOT EXISTS story_saves (
         profile_hash TEXT NOT NULL,
         slot INTEGER NOT NULL,
         save_json TEXT NOT NULL,
         revision INTEGER NOT NULL,
         updated_at INTEGER NOT NULL,
         PRIMARY KEY(profile_hash, slot)
-      );
-    `)
+      )`)
+  if (legacy) {
+    db.exec(`INSERT INTO story_saves(profile_hash,slot,save_json,revision,updated_at)
+      SELECT profile_hash,1,save_json,revision,
+        CASE WHEN typeof(updated_at)='integer' THEN updated_at
+        ELSE coalesce(unixepoch(updated_at)*1000,0) END
+      FROM single_story_saves;
+      DROP TABLE single_story_saves;`)
+  }
+  db.exec('COMMIT')
+}
+
+class StorySaveService {
+  constructor(filename) {
+    this.db = new DatabaseSync(filename)
+    try {
+      initialize(this.db)
+      this.prepare()
+    } catch (error) {
+      if (this.db.isTransaction) this.db.exec('ROLLBACK')
+      this.db.close()
+      throw error
+    }
+  }
+
+  prepare() {
     this.list = this.db.prepare(
       'SELECT slot,save_json AS data,revision,updated_at FROM story_saves WHERE profile_hash=? ORDER BY updated_at DESC',
     )
@@ -84,9 +107,8 @@ class StorySaveService {
         try {
           const saved = JSON.parse(row.data)
           if (validSave(saved, profile)) saves.push({ ...saved, slot: row.slot, revision: row.revision, updatedAt: row.updated_at })
-          else this.remove.run(key, row.slot)
         } catch {
-          this.remove.run(key, row.slot)
+          // Leave unreadable records available for recovery.
         }
       }
       return { saves, save: saves[0] ?? null }
