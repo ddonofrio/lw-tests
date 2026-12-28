@@ -18,7 +18,9 @@
 
 Arcade currently has no spoken dialogue. Its race canvas uses the primary button for the shifter. Quit Game requests window closure and returns to the main menu when the browser keeps the tab open.
 
-The modal captures focus and pointer input. Its local multiplayer actions are resume, vote to restart and leave. Opening it clears held driving controls on that client. The server alone changes a shared grid.
+The modal captures focus and pointer input. It shares the [main menu button artwork](../../src/game/mode-select.css). The [Escape layout](../../src/game/escape-menu.css) adjusts the spacing and gives campaign labels and multiplayer actions more room. Pointer movement focuses the button under the cursor. Opening a confirmation keeps Cancel focused even if the pointer was already over Replace.
+
+The local multiplayer actions are resume, vote to restart and leave. Opening the menu clears held driving controls on that client. The server alone changes a shared grid.
 
 ## Restart vote
 

@@ -1,6 +1,7 @@
 .srb-mode-select {
   /* One percent of the fitted artwork's width. Keep the menu beside the car. */
   --unit: min(1vw, 1.777dvh);
+  --button-size: calc(3.45 * var(--unit));
   position: absolute;
   inset: 0;
   z-index: 4;
@@ -13,7 +14,7 @@
   background: #0b292c url('../../game/assets/images/boadilla-drive-at-golden-hour.png') center / contain no-repeat;
 }
 
-.srb-game .srb-mode-select button {
+.srb-game :is(.srb-mode-select, .srb-escape-menu) button:where(:not([hidden])) {
   --offset: 0em;
   --delay: 0ms;
   position: relative;
@@ -36,7 +37,7 @@
     0 0.33em 0.23em #190f22a6;
   color: #571625;
   font:
-    950 calc(3.45 * var(--unit))/1 'Arial Black',
+    950 var(--button-size)/1 'Arial Black',
     'Segoe UI',
     system-ui,
     sans-serif;
@@ -46,14 +47,14 @@
 }
 
 /* Checkerboard on the leading edge and twin arrows at the finish. */
-.srb-mode-select button::before,
-.srb-mode-select button::after {
+:is(.srb-mode-select, .srb-escape-menu) button::before,
+:is(.srb-mode-select, .srb-escape-menu) button::after {
   content: '';
   position: absolute;
   pointer-events: none;
 }
 
-.srb-mode-select button::before {
+:is(.srb-mode-select, .srb-escape-menu) button::before {
   left: 0.08em;
   width: 1.47em;
   height: 1.32em;
@@ -61,7 +62,7 @@
   mask-image: linear-gradient(90deg, black, transparent);
 }
 
-.srb-mode-select button::after {
+:is(.srb-mode-select, .srb-escape-menu) button::after {
   right: 0.38em;
   width: 0.94em;
   height: 0.74em;
@@ -109,11 +110,11 @@
   --offset: -0.58em;
   --delay: 130ms;
 }
-.srb-game .srb-mode-select button:enabled:focus {
+.srb-game :is(.srb-mode-select, .srb-escape-menu) button:enabled:focus {
   scale: 1.045;
   filter: brightness(1.1) drop-shadow(0 0 0.2em #ffb643ad);
 }
-.srb-game .srb-mode-select button:enabled:active {
+.srb-game :is(.srb-mode-select, .srb-escape-menu) button:enabled:active {
   scale: 0.98;
 }
 
@@ -121,13 +122,15 @@
   .srb-mode-select {
     animation: srb-game-enter 0.22s ease-out;
   }
-  .srb-mode-select button {
+  :is(.srb-mode-select, .srb-escape-menu) button {
     transition:
       scale 0.14s ease,
       filter 0.14s ease;
+  }
+  .srb-mode-select button {
     animation: srb-menu-arrive 0.46s cubic-bezier(0.14, 0.83, 0.3, 1.14) var(--delay) backwards;
   }
-  .srb-mode-select button:enabled:focus::after {
+  :is(.srb-mode-select, .srb-escape-menu) button:enabled:focus::after {
     animation: srb-menu-arrows 0.65s ease-in-out infinite alternate;
   }
   .srb-mode-select[data-leaving] {

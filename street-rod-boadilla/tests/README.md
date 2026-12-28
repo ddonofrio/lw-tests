@@ -1,6 +1,6 @@
 # Tests
 
-- [Escape menu tests](game-escape-menu.test.mjs) cover modal focus, cancellation, input blocking, offline restart options and multiplayer controls.
+- [Escape menu tests](game-escape-menu.test.mjs) cover shared button artwork, action labels, modal focus, cancellation, input blocking, offline restart options and multiplayer controls.
 - [Story save API tests](game-story-saves.test.mjs) cover single-campaign upgrades, server persistence, profile isolation, validation and deletion.
 - [Story save client tests](story-save.test.mjs) cover server loading, snapshot timing, invalid checkpoints and ordered autosaves.
 - [Room tests](game-rooms.test.mjs) cover automatic AI votes, restart thresholds, duplicate votes, timeout and disconnect handling.

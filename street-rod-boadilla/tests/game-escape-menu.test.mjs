@@ -1,7 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { escapeMenu, acceptsKeys } from '../src/game/arcade-menu.ts'
 import { newCampaign } from '../src/game/story/chapter.ts'
+
+test('Escape shares the main menu button artwork and keeps unavailable actions hidden', async () => {
+  const css = await readFile(new URL('../src/game/mode-select.css', import.meta.url), 'utf8')
+  const shared = css.split('}').filter(rule => rule.includes('.srb-mode-select') && rule.includes('.srb-escape-menu'))
+  assert.ok(shared.some(rule => rule.includes('skewX') && rule.includes('linear-gradient') && rule.includes(':not([hidden])')))
+  assert.ok(shared.some(rule => rule.includes('::before') && rule.includes('conic-gradient')))
+  assert.ok(shared.some(rule => rule.includes('::after') && rule.includes('clip-path')))
+})
 
 function makeDocument() {
   let dialog
@@ -79,6 +88,7 @@ test('Escape skips dialogue once, blocks input during pause and backs out of rep
   assert.equal(game.pause.mock.callCount(), 0)
   game.story.subtitles.visible = false
   press()
+  assert.deepEqual(labels(), ['Resume', 'Restart', 'Load Game', 'New Game', 'Main Menu', 'Quit Game'])
   assert.equal(acceptsKeys(game), false)
   const saves = [1, 2, 3].map(slot => ({ slot, revision: 1, savedAt: 1, state: newCampaign(game.player.profile.id) }))
   const fetch = t.mock.method(globalThis, 'fetch', async () => Response.json({ saves }))

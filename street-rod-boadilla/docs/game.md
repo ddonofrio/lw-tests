@@ -66,7 +66,7 @@ Throttle can rev the engine without driving the wheels while in neutral or while
 
 Follow Dani out of Universidad Boadilla. Choose how to pay for fuel and answer him at the driver's window. The car stays still while you decide. Start at Pamela's signal and drive one lap of Track 1 in Rulo's Rally Hatch. The four checkpoints record your times even if you arrive late. The car returns automatically after the finish. The chapter ends when you get out and close the door.
 
-Click the scene to advance one dialogue line. Click a choice to answer. Escape skips the remaining conversation and starts the next race. Outside dialogue it opens the Story menu. **Load Game** makes the chosen campaign active immediately. **New Game** uses a free slot or asks which campaign to replace. Cancel keeps all three. **Restart Activity** keeps your decisions and restarts the current drive. The [chapter record](architecture/story.md) is separate from Arcade standings.
+Click the scene to advance one dialogue line. Click a choice to answer. Escape skips the remaining conversation and starts the next race. Outside dialogue it opens the Story menu. **Load Game** makes the chosen campaign active immediately. **New Game** uses a free slot or asks which campaign to replace. Cancel keeps all three. **Restart** keeps your decisions and restarts the current drive. The [chapter record](architecture/story.md) is separate from Arcade standings.
 
 ## Car radio
 

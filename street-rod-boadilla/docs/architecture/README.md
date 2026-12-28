@@ -2,7 +2,7 @@
 
 [The First Chance](story.md) covers Story scenes, the university doorway and sound, dialogue decisions, the borrowed car, early starts and the Palace lap.
 
-[Escape menus](escape-menus.md) records the input map, contextual actions, campaign activation, recovery and multiplayer restart votes with AI drivers.
+[Escape menus](escape-menus.md) covers shared button styles, the input map, contextual actions, campaign activation, recovery and multiplayer restart votes with AI drivers.
 
 [Arcade and the driving engine](arcade.md) describes the shared driving session, gate timing, parking and the browser responsibilities of Arcade.
 

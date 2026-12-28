@@ -8,6 +8,7 @@ function button(label: string, action: () => void) {
   const node = document.createElement('button')
   node.type = 'button'
   node.textContent = label
+  node.onpointermove = () => node.focus({ preventScroll: true })
   node.onclick = action
   return node
 }
@@ -79,7 +80,7 @@ class EscapeMenu {
         button('Leave Session', () => this.exit(false)),
       )
     } else if (game.story) {
-      if (['pullout', 'driving', 'finish', 'home'].includes(game.phase)) actions.push(button('Restart Activity', this.restart))
+      if (['pullout', 'driving', 'finish', 'home'].includes(game.phase)) actions.push(button('Restart', this.restart))
       actions.push(
         button('Load Game', () => void this.slots(false)),
         button('New Game', () => void this.slots(true)),
@@ -151,8 +152,8 @@ class EscapeMenu {
         if (free) return this.switchCampaign(free, 0)
       } else if (!saves.length) return this.message('No Story save is available.', back)
       const list = (focus = 0) => {
-        const slots = saves.map((save, i) =>
-          button(`${fresh ? 'Replace' : 'Load'} campaign ${save.slot} · ${save.state.resumeBeat}`, () => {
+        const slots = saves.map((save, i) => {
+          const slot = button(`${fresh ? 'Replace' : 'Load'} campaign ${save.slot} · ${save.state.resumeBeat}`, () => {
             if (!fresh) return void this.switchCampaign(save.slot)
             const cancel = () => list(i)
             const warning = document.createElement('p')
@@ -162,8 +163,10 @@ class EscapeMenu {
               cancel,
               1,
             )
-          }),
-        )
+          })
+          slot.dataset.campaign = ''
+          return slot
+        })
         this.page([...slots, button('Back', back)], back, focus)
       }
       list()
