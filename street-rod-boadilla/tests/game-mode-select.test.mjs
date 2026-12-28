@@ -72,6 +72,25 @@ test('the main menu starts hidden and focuses Arcade each time it opens', t => {
   assert.equal(document.activeElement, buttons[0])
 })
 
+test('moving between playable modes transfers focus without opening a mode', t => {
+  const {
+    screen,
+    document,
+    buttons: [arcade, story, options],
+    openArcade,
+    openStory,
+  } = mount(t)
+  screen.show()
+  story.dispatchEvent(new Event('pointerenter'))
+  assert.equal(document.activeElement, story)
+  options.dispatchEvent(new Event('pointerenter'))
+  assert.equal(document.activeElement, story)
+  arcade.dispatchEvent(new Event('pointerenter'))
+  assert.equal(document.activeElement, arcade)
+  assert.equal(openArcade.mock.callCount(), 0)
+  assert.equal(openStory.mock.callCount(), 0)
+})
+
 test('Story and Arcade hand off separately after closing the menu and Options stays disabled', t => {
   const {
     screen,

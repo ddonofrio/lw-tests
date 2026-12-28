@@ -28,7 +28,8 @@ export function createModeSelect(root: HTMLElement, signal: AbortSignal, openArc
   for (const [node, open] of [
     [arcade, openArcade],
     [story, openStory],
-  ] as const)
+  ] as const) {
+    node.addEventListener('pointerenter', () => node.focus({ preventScroll: true }), { signal })
     node.addEventListener(
       'click',
       () => {
@@ -42,9 +43,9 @@ export function createModeSelect(root: HTMLElement, signal: AbortSignal, openArc
       },
       { signal },
     )
+  }
   root.append(menu)
   signal.addEventListener('abort', () => menu.remove(), { once: true })
-
   return menuActions(menu, arcade, hide)
 }
 

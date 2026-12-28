@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Keep one main menu selection](2026-12-28-menu-focus.md)
+
 - [Play The First Chance](2026-12-28-first-chance.md)
 
 - [Separate Arcade decisions from the driving engine](2026-12-28-arcade-engine.md)
