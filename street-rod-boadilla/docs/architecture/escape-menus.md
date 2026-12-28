@@ -9,7 +9,8 @@
 | Arcade menu | Choose an action | Open Resume, Main Menu and Quit Game |
 | Track picker and garage | Choose a circuit or car | Open the menu with Back to the previous selection |
 | Multiplayer lobby or room | Operate the chosen control | Open a local menu with Back or Leave Session |
-| Story dialogue | Advance one spoken line or choose a single answer | Skip to the race with existing decisions and defaults for unanswered choices |
+| Story dialogue | Advance one spoken line | Stop at the next question or start driving after the final answer |
+| Story question | Choose one answer | Keep the question open without changing the save |
 | Story outside dialogue | Operate the visible control | Pause and offer Load Game, New Game and the applicable race actions |
 | Solo departure, race, results and return | Operate the clicked control or grab the shifter during driving | Pause and offer resume, restart, main menu and quit |
 | Shared departure, race and results | Drive or vote | Open the local menu while the session continues |

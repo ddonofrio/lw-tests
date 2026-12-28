@@ -151,17 +151,67 @@ for (const funding of ['first', 'second', 'loan'])
     })
   }
 
-test('skipping the remaining Story dialogue records required choices and starts the race', () => {
+test('Escape stops at each unanswered question across reloads without spending money or choosing a reply', () => {
   const saves = []
-  const chapter = new Chapter('skip-test', state => saves.push(structuredClone(state)))
-  chapter.advance(17.5)
+  const load = () => new Chapter('skip-test', state => saves.push(structuredClone(state)), saves.at(-1))
+  let chapter = load()
+  chapter.advance(1)
+  chapter.skipConversation()
   assert.equal(chapter.beat, 'offer')
+  assert.equal(chapter.state.funding, undefined)
+  assert.equal(chapter.state.cashChange, 0)
+  assert.equal(chapter.state.debtToDani, 0)
+  chapter = load()
+  chapter.skipConversation()
+  assert.equal(chapter.beat, 'offer')
+  chapter.choose(1)
+  chapter.skipConversation()
+  assert.equal(chapter.beat, 'again')
+  chapter.skipConversation()
+  assert.equal(chapter.state.funding, undefined)
+  chapter.choose(1)
+  chapter.skipConversation()
+  assert.equal(chapter.beat, 'answer')
+  chapter = load()
+  chapter.skipConversation()
+  assert.equal(chapter.beat, 'answer')
+  assert.equal(chapter.state.answer, undefined)
+  chapter.choose(2)
   chapter.skipConversation()
   assert.equal(chapter.beat, 'drive')
-  assert.equal(chapter.state.funding, 'first')
-  assert.equal(chapter.state.cashChange, -20)
-  assert.equal(chapter.state.answer, 'careful')
-  assert.equal(saves.at(-1).resumeBeat, 'drive')
+  assert.equal(chapter.state.funding, 'loan')
+  assert.equal(chapter.state.debtToDani, 20)
+  assert.equal(chapter.state.cashChange, 0)
+  assert.equal(chapter.state.answer, 'nervous')
+  assert.deepEqual(
+    saves.map(save => save.resumeBeat),
+    ['walk', 'offer', 'appeal', 'again', 'loan', 'answer', 'reaction', 'drive'],
+  )
+})
+
+test('skipping Rulo or Dani at the window keeps the payment and waits for a personal answer', () => {
+  for (const atWindow of [false, true]) {
+    const chapter = new Chapter('test', () => {})
+    chapter.skipConversation()
+    chapter.choose(0)
+    chapter.advance(4)
+    chapter.advance(4)
+    if (atWindow) {
+      chapter.advance(50)
+      chapter.onGrid()
+    }
+    chapter.advance(10)
+    assert.equal(chapter.beat, atWindow ? 'window' : 'lot')
+    chapter.skipConversation()
+    assert.equal(chapter.beat, 'answer')
+    assert.equal(chapter.state.funding, 'first')
+    assert.equal(chapter.state.cashChange, -20)
+    assert.equal(chapter.state.answer, undefined)
+    chapter.choose(0)
+    chapter.skipConversation()
+    assert.equal(chapter.beat, 'drive')
+    assert.equal(chapter.state.answer, 'cocky')
+  }
 })
 
 test('one click advances a spoken passage past silent gaps and stops at choices', () => {
@@ -334,6 +384,7 @@ test('real Palace laps preserve references, engine condition and damage at the o
       assert.equal(record.engine.cylinders, drive.cylinders)
       assert.notEqual(record.harm, drive.harm)
       const chapter = reachWindow('loan', () => {})
+      chapter.choose(1)
       chapter.skipConversation()
       chapter.finish(record)
       const saved = JSON.parse(JSON.stringify({ slot: 1, savedAt: 1, state: chapter.state }))

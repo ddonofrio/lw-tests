@@ -232,10 +232,11 @@ export class Director {
   }
 
   skipConversation() {
-    const staged = ['window', 'answer', 'reaction'].includes(this.chapter.beat)
-    this.chapter.skipConversation()
-    if (staged) this.update(0)
-    else this.resume()
+    const atWindow = this.chapter.beat === 'window'
+    const next = this.chapter.skipConversation()
+    if (!next) return
+    if (next === 'answer' && !atWindow) this.resume()
+    else this.update(0)
   }
 
   restart() {

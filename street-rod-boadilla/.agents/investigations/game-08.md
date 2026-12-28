@@ -26,6 +26,8 @@ Read-only checks on the live file later found the slot column, one valid campaig
 
 The final Chrome run returned from Arcade actions to the main menu, restarted Quick Race on Track 2, entered Story on Track 1 and restored Track 2 after leaving Story. The original HUD checks and the behavioral menu tests covered the two stages of navigation.
 
+2026-12-28. The maintainer reported that Escape bypassed both Story choices. The earlier tests had accepted automatic payment and a default reply. The corrected [chapter tests](../../tests/story.test.mjs) reproduced a drive checkpoint where the first offer should have appeared. The new skip destinations stopped at each pending choice. In Chrome 159 the opening question and window question both survived a page reload. Repeated Escape at each prompt sent zero save requests. Declining twice recorded the loan. A new slot followed the paid route and skipped Rulo's speech after advancing the silent handoff and approach. The selected reply survived a race restart.
+
 ## Next step
 
 Reopen for a failing schema, saved checkpoint or room transition with reproduction steps.

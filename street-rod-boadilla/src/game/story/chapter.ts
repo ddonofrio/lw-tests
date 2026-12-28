@@ -71,6 +71,15 @@ const cuts: Partial<Record<Beat, [number, Beat]>> = {
 
 export const greeting = 8
 
+const dialogueSkips: Partial<Record<Beat, Beat>> = {
+  walk: 'offer',
+  appeal: 'again',
+  loan: 'answer',
+  lot: 'answer',
+  window: 'answer',
+  reaction: 'drive',
+}
+
 const dialogueSteps: Partial<Record<Beat, number[]>> = {
   walk: [3, 6.8, 10.8, 13.5, 15],
   appeal: [5],
@@ -152,12 +161,9 @@ export class Chapter {
     return true
   }
   skipConversation() {
-    if (!this.state.funding) {
-      this.state.funding = this.beat === 'appeal' || this.beat === 'again' ? 'second' : 'first'
-      this.state.cashChange = -20
-    }
-    this.state.answer ??= 'careful'
-    this.cut('drive')
+    const next = dialogueSkips[this.beat]
+    if (next) this.cut(next)
+    return next
   }
   onGrid() {
     if (this.beat === 'departure') this.cut('window')

@@ -24,7 +24,9 @@ The [car sequence](../../src/game/story/car.ts) backs the hatch up inside its ba
 
 All four lines stay active. The HUD retains lap and sector times and hides the entire budget. The unlimited race controller accepts every crossing. The chapter stores cumulative crossings, the original sector credits and lateness against the cumulative deadlines of 24, 37, 53 and 66 seconds. The fifth credit belongs to the finish. The lap record includes the finish time, damage, bodywork, wheels and engine condition. Story bypasses score presentation, rankings and calibration.
 
-Skipping from the corridor and resuming at the grid both build a fresh driving session, seat the driver and secure the plate. A checkpoint after the finish resumes automatic parking from the finish line. The parked and completed checkpoints restore the exit shot. The car retains the recorded body damage without replaying impacts.
+Escape in the opening conversation stops at the fuel question. After a refusal it stops at the second offer. Skipping the loan explanation or Rulo's speech sets up the car and shows Dani's question at the window. Skipping Dani's warning there keeps the staged car. Repeated presses leave each question and save untouched. Only an explicit answer unlocks the drive.
+
+A checkpoint after the finish resumes automatic parking from the finish line. The parked and completed checkpoints restore the exit shot. The car retains the recorded body damage without replaying impacts.
 
 The normal return drive starts after any finish drift or flight settles. Once parked, the exit shot takes over and holds after the door closes. A lost door stays lost. An immobilised car has no narrative outcome yet. Escape remains available.
 
