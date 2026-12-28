@@ -147,6 +147,48 @@ test('restart votes need a strict majority, expire safely and restart the shared
   assert.ok((await act(rival, 'drive', { pose, restartVersion: 1 })).room.players[2].pose)
 })
 
+test('all bots vote yes on each proposal and a single human can restart against them', async t => {
+  const { act, worker, advance } = setup(t)
+  await act(host, 'create', { value: track })
+  await act(host, 'addAI')
+  await act(host, 'addAI')
+  worker.emit('message', { type: 'ready', track })
+  await act(host, 'ready')
+  const { room } = await act(host, 'start')
+  for (const version of [1, 2]) {
+    advance(3000)
+    const result = await act(host, 'voteRestart')
+    assert.equal(result.room.vote.status, 'approved')
+    assert.equal(result.room.restartVersion, version)
+    assert.equal(result.room.vote.eligible, 3)
+    assert.deepEqual(
+      result.room.vote.votes,
+      room.players.map(({ id, nickname }) => ({ id, nickname, choice: 'yes' })),
+    )
+  }
+})
+
+test('a bot counts once towards a strict majority while remaining humans can still tie', async t => {
+  const { act, worker, advance } = setup(t)
+  const { room } = await act(host, 'create', { value: track })
+  const bot = (await act(host, 'addAI')).room.players[1]
+  worker.emit('message', { type: 'ready', track })
+  for (const profile of [guest, rival]) await act(profile, 'join', { value: room.id })
+  for (const profile of [host, guest, rival]) await act(profile, 'ready')
+  await act(host, 'start')
+  advance(3000)
+  const { room: proposal } = await act(guest, 'voteRestart')
+  assert.equal(proposal.vote.status, 'open')
+  assert.equal(proposal.vote.eligible, 4)
+  assert.equal(proposal.vote.votes.find(row => row.id === bot.id)?.choice, 'yes')
+  assert.deepEqual((await act(host, 'voteRestart')).room.vote, proposal.vote)
+  await act(host, 'castRestartVote', { value: 'no' })
+  assert.equal((await act(rival, 'castRestartVote', { value: 'no' })).room.vote.status, 'rejected')
+  await act(guest, 'voteRestart')
+  await act(rival, 'leave')
+  assert.equal((await act(host, 'poll')).room.vote.status, 'approved')
+})
+
 test('a late AI worker message cannot finish the replacement race', async t => {
   const { act, worker, messages, advance } = setup(t)
   const {
@@ -158,8 +200,7 @@ test('a late AI worker message cannot finish the replacement race', async t => {
   for (const profile of [host, guest]) await act(profile, 'ready')
   await act(host, 'start')
   advance(3000)
-  await act(host, 'voteRestart')
-  await act(guest, 'castRestartVote', { value: 'yes' })
+  assert.equal((await act(host, 'voteRestart')).room.vote.status, 'approved')
   assert.equal(messages.at(-1).restartVersion, 1)
   const update = { type: 'update', id, players: [{ id: bot.id, result: { outcome: 'finish', elapsed: 60 } }] }
   worker.emit('message', { ...update, restartVersion: 0 })

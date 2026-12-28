@@ -22,7 +22,9 @@ The modal captures focus and pointer input. Its local multiplayer actions are re
 
 ## Restart vote
 
-Any connected human in a started room may propose a restart. The proposer casts an initial yes. Every connected human in the room may vote once, including a driver who has finished. AI drivers do not vote. Approval requires a strict majority of the currently connected humans, with at least two humans present. A tie rejects the proposal. A no vote rejects immediately once that majority becomes impossible. Disconnects leave the electorate and trigger a fresh threshold calculation. The 20 second deadline takes precedence over changes in membership. Expiry leaves the race intact. A duplicate request keeps the first vote. Approval clears all results and poses, increments the room restart version and schedules one shared grid start three seconds later. The service discards late positions, finishes and AI updates from the previous start.
+Any connected human in a started room may propose a restart. The server records one yes for the proposer and one for each AI driver as soon as the vote opens. Each other connected human may vote once, including a driver who has finished. Approval requires a strict majority of connected humans and AI drivers combined, with at least two drivers present. A human racing only AI opponents can therefore restart immediately.
+
+A tie rejects the proposal. A no vote rejects immediately once a majority becomes impossible. Disconnects leave the electorate and trigger a fresh threshold calculation. The 20 second deadline takes precedence over changes in membership. Expiry leaves the race intact. A duplicate request keeps the first vote. Approval clears all results and poses, increments the room restart version and schedules one shared grid start three seconds later. The service discards late positions, finishes and AI updates from the previous start.
 
 ## Story save model
 

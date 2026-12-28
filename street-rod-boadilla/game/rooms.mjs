@@ -18,6 +18,7 @@ const actions = new Set(['poll', 'create', 'join', 'leave', 'drive', 'finish', '
 const drivers = ['Vega', 'Luna', 'Cruz', 'Ríos', 'Sol'].map((nickname, i) => ({ nickname, car: 'mini', plate: 'AI-0' + (i + 1) }))
 const poseLimits = { x: 20_000, z: 20_000, y: 3_000, heading: 1_000_000, vx: 200, vz: 200, speed: 200, steering: 1 }
 const invalid = (status, error) => ({ status, body: { error } })
+const canVote = player => player.session || player.ai
 
 function validPose(pose) {
   return (
@@ -356,7 +357,6 @@ class RoomServiceSession {
   }
 
   voteCommand(action, room, player, value, now) {
-    const electorate = room.players.filter(candidate => candidate.session)
     if (action === 'voteRestart') {
       if (room.startAt === undefined || now < room.startAt) return invalid(409, 'Start the race before proposing a restart.')
       if (room.vote?.status === 'open' && now < room.vote.expiresAt) return undefined
@@ -364,13 +364,12 @@ class RoomServiceSession {
         proposer: player.id,
         startedAt: now,
         expiresAt: now + restartVoteMs,
-        votes: new Map([[player.id, 'yes']]),
+        votes: new Map(room.players.filter(p => p === player || p.ai).map(p => [p.id, 'yes'])),
         status: 'open',
       }
     } else {
       if (value !== 'yes' && value !== 'no') return invalid(400, 'Cast yes or no.')
       if (room.vote?.status !== 'open' || now >= room.vote.expiresAt) return invalid(409, 'There is no open restart vote.')
-      if (!electorate.some(candidate => candidate === player)) return invalid(403, 'Only connected drivers can vote.')
       if (!room.vote.votes.has(player.id)) room.vote.votes.set(player.id, value)
     }
     this.resolveVote(room, now)
@@ -379,7 +378,7 @@ class RoomServiceSession {
   resolveVote(room, now) {
     const vote = room.vote
     if (!vote || vote.status !== 'open') return
-    const electorate = room.players.filter(player => player.session)
+    const electorate = room.players.filter(canVote)
     const yes = electorate.filter(player => vote.votes.get(player.id) === 'yes').length
     const no = electorate.filter(player => vote.votes.get(player.id) === 'no').length
     const threshold = Math.floor(electorate.length / 2) + 1
@@ -409,9 +408,9 @@ class RoomServiceSession {
       startedAt: vote.startedAt,
       expiresAt: vote.expiresAt,
       status: vote.status,
-      eligible: room.players.filter(player => player.session).length,
+      eligible: room.players.filter(canVote).length,
       votes: room.players
-        .filter(player => player.session && vote.votes.has(player.id))
+        .filter(player => canVote(player) && vote.votes.has(player.id))
         .map(player => ({ id: player.id, nickname: player.nickname, choice: vote.votes.get(player.id) })),
     }
   }
