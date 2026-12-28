@@ -82,7 +82,7 @@ The radio gives *Bad Times* a 10% boost over its matched level and gently lifts 
 
 The clutch and left mouse button move together, as do the accelerator and W. Both hints appear when the car leaves the bay. They stay until it is in position and you have pressed a key. Pressing a key on the way out counts.
 
-The countdown starts during the pullout. The last three seconds follow Pamela's jacket. Once the car reaches the grid you can engage first and go at any time. Crossing the line before the jacket drops ends the run with **FALSE START** and returns you to the menu after the results. A legal run starts on the long beep.
+In Arcade and multiplayer the countdown starts during the pullout. The last three seconds follow Pamela's jacket. Once the car reaches the grid you can engage first and go at any time. Crossing the line before the jacket drops ends the run with **FALSE START** and returns you to the menu after the results. In Story you can accelerate as soon as the countdown begins and cross early without a penalty. The clock starts on the long beep in every mode.
 
 A soft cyan light follows the middle of the course for up to 100 m ahead of your car. On Track 1 it shows both ways around the roundabout until you choose a side. Each driver sees only their own guide.
 

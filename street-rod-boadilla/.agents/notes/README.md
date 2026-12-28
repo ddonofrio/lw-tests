@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Allow early starts in Story](2026-12-28-story-early-starts.md)
+
 - [Count automatic AI restart votes](2026-12-28-ai-restart-votes.md)
 
 - [Repair Story transitions and contextual menus](2026-12-28-story-transitions.md)

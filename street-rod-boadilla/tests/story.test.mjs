@@ -10,7 +10,7 @@ import { validSave } from '../src/game/story/checkpoint.ts'
 import { crowdLevel, shoe } from '../src/game/story/sound.ts'
 import { script } from '../src/game/story/dialogue.ts'
 import { leaveBay, hinge, pane } from '../src/game/story/car.ts'
-import { armRace } from '../src/game/arcade-race.ts'
+import { armRace, tick } from '../src/game/arcade-race.ts'
 import { createTrack } from '../src/track.ts'
 import { createSession, idleFrame } from '../src/game/engine/session.ts'
 import { automaticParking } from '../src/game/engine/parking.ts'
@@ -208,6 +208,35 @@ test('restarting after a finish clears the lap and keeps the existing campaign d
   chapter.finish({ elapsed: 65 })
   assert.equal(chapter.state.lap.elapsed, 65)
   assert.equal(chapter.beat, 'return')
+})
+
+test('Story allows immediate throttle and early crossings while Arcade still enforces the signal', () => {
+  for (const story of [true, false]) {
+    const run = createSession({ course, ground: () => 0 }, 5, borrowed.model)
+    const { drive } = run
+    const game = {
+      story,
+      run,
+      drive,
+      plan,
+      limits: { step: () => false },
+      sound: { beep() {} },
+      observeCar() {},
+      observeFinish() {},
+    }
+    armRace(game, true)
+    const gas = { ...idleFrame, throttle: true }
+    tick(game, gas)
+    assert.ok(drive.throttle > 0)
+    tick(game, gas, 1)
+    while (!game.race.result && drive.activeTime < drive.signalAt + 0.1) tick(game, gas)
+    assert.ok(drive.falseStartAt < drive.signalAt)
+    if (story) {
+      assert.equal(game.race.result, undefined)
+      assert.equal(drive.startedAt, drive.signalAt)
+      assert.ok(game.race.frame().elapsed > 0)
+    } else assert.equal(game.race.result?.outcome, 'falseStart')
+  }
 })
 
 test('reverse inside the bay, then pull forward to the grid without starting the clock', () => {

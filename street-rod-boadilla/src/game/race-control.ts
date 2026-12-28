@@ -57,6 +57,7 @@ class RaceControlSession {
   budgets
   unlimited
   warmup
+  allowEarlyStart
   signal
   timing
   accepted = 0
@@ -64,11 +65,12 @@ class RaceControlSession {
   result!: RaceResult | undefined
   recoveredCrashes = 0
   rolling = false
-  constructor(drive: Drive, budgets: readonly number[], { unlimited = false, warmup = false } = {}) {
+  constructor(drive: Drive, budgets: readonly number[], { unlimited = false, warmup = false, allowEarlyStart = false } = {}) {
     this.drive = drive
     this.budgets = budgets
     this.unlimited = unlimited
     this.warmup = warmup
+    this.allowEarlyStart = allowEarlyStart
 
     if (drive.signalAt === undefined) throw new Error('A race needs a start signal.')
     this.unlimited ||= warmup
@@ -103,7 +105,7 @@ class RaceControlSession {
   onObserve = (metres: number) => {
     if (this.result) return
     this.timing.observe(metres)
-    if (this.drive.falseStartAt !== undefined) return this.end('falseStart', this.drive.falseStartAt)
+    if (!this.allowEarlyStart && this.drive.falseStartAt !== undefined) return this.end('falseStart', this.drive.falseStartAt)
     if (this.wrecked()) return this.end('wreck', this.drive.activeTime)
     if (this.drive.engineFailed) return this.end('engine', this.drive.activeTime)
     while (this.accepted < this.drive.checkpointTimes.length) {

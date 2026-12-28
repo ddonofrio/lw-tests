@@ -20,7 +20,7 @@ The chapter gives spoken passages 15% more time, including their accompanying ge
 
 ## Start and return
 
-The [car sequence](../../src/game/story/car.ts) backs the hatch up inside its bay and joins the shared pullout. The driver's door moves with the mirror, frame and glass. The pane retracts for the window conversation. The grid holds the car with zero simulation ticks. After Dani's reaction and retreat, the director arms a single three-second countdown. Story holds the brakes until the signal. Rulo's plate is secured to the car throughout the run.
+The [car sequence](../../src/game/story/car.ts) backs the hatch up inside its bay and joins the shared pullout. The driver's door moves with the mirror, frame and glass. The pane retracts for the window conversation. The grid holds the car with zero simulation ticks. After Dani's reaction and retreat, the director arms a single three-second countdown. The driver can accelerate and cross the line immediately. The simulation records an early crossing and Story allows the run to continue without a penalty. The lap clock still starts on Pamela's signal. Rulo's plate is secured to the car throughout the run.
 
 All four lines stay active. The HUD retains lap and sector times and hides the entire budget. The unlimited race controller accepts every crossing. The chapter stores cumulative crossings, the original sector credits and lateness against the cumulative deadlines of 24, 37, 53 and 66 seconds. The fifth credit belongs to the finish. The lap record includes the finish time, damage, bodywork, wheels and engine condition. Story bypasses score presentation, rankings and calibration.
 

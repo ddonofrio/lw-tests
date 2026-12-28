@@ -99,7 +99,7 @@ export function restartOnlineRace(game: ArcadeSession, bay: Bay) {
 
 export function armRace(game: ArcadeSession, unlimited: boolean) {
   startCountdown(game.drive, signalSeconds)
-  game.race = raceControl(game.drive, game.plan.seconds, { unlimited, warmup: game.warmup })
+  game.race = raceControl(game.drive, game.plan.seconds, { unlimited, warmup: game.warmup, allowEarlyStart: !!game.story })
 }
 
 export function playSounds(game: ArcadeSession, trusted = false) {
@@ -144,8 +144,7 @@ export function tick(game: ArcadeSession, input: DriveInput, gear?: Gear) {
     stepMotion(game.drive, input, tickSeconds)
     game.drive.activeTime += tickSeconds
   } else {
-    const waiting = game.story && game.drive.activeTime < signalSeconds - 1e-6
-    const metres = game.run.step(waiting ? { ...input, brake: true, throttle: false } : input)
+    const metres = game.run.step(input)
     if (game.drive.finishedAt === undefined) game.rivals?.tick(game.drive, tickSeconds)
     game.race.observe(metres)
   }
