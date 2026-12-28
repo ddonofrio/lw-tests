@@ -216,6 +216,17 @@ export class StarterSession {
     this.show(this.last, seconds, look)
   }
 
+  approach = (path: typeof this.pathAt, steps: number, progress: number, seconds: number, look: THREE.Vector3) => {
+    this.group.visible = true
+    this.time += seconds
+    const walking = this.walkIn(progress * walked, path, steps)
+    this.fade = 1
+    const share = ease(0, 0.08, progress) * (1 - ease(0.91, 1, progress))
+    const idle = waitMoment(this.time)
+    this.last = { pose: blend(idle.pose, walking, share), face: 'smile' }
+    this.show(this.last, seconds, look)
+  }
+
   // Freezes a moment at her place, for photographs.
   onFreeze = (moment: Moment, seconds = 0) => {
     this.group.visible = true
@@ -251,6 +262,8 @@ export class StarterSession {
       },
       update: this.onUpdate,
       freeze: this.onFreeze,
+      approach: this.approach,
+      position: { x: owner.x, z: owner.z },
       dispose: this.onDispose,
     }
   }

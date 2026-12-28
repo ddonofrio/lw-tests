@@ -1,0 +1,46 @@
+.srb-dialogue {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: max-content;
+  max-width: min(90vw, 58em);
+  padding: 0.65em 1.15em;
+  border-left: 0.22em solid #ffc96a;
+  border-radius: 0.2em;
+  font:
+    600 clamp(15px, 2.65vh, 28px)/1.4 'Segoe UI',
+    sans-serif;
+  background: #071622eb;
+  box-shadow: 0 0.25em 1em #08132150;
+  text-align: center;
+  color: #fff9ec;
+}
+.srb-dialogue strong {
+  color: #ffd684;
+  margin-right: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.srb-dialogue div {
+  display: flex;
+  gap: 0.45em;
+  justify-content: center;
+}
+.srb-game .srb-dialogue button {
+  font: inherit;
+  font-size: 0.9em;
+  border: 1px solid #8aadb5;
+  background: #163744;
+  padding: 0.46em 0.95em;
+  color: white;
+  border-radius: 0.25em;
+  margin-top: 0.7em;
+  max-width: 18em;
+}
+.srb-game .srb-dialogue button:is(:hover, :focus-visible) {
+  color: #371625;
+  background: #ffd684;
+  border-color: #ffe9ac;
+}

@@ -55,7 +55,7 @@ const roost: readonly KindId[] = ['tree', 'youngTree', 'lamppost', 'tallLamp']
 
 // Whether a crash has what a touch needs.
 function fits({ harm: { parts, lamps } }: Wrecked, id: CrashTouchId, { kind, tier, ahead, aloft }: Contact) {
-  if (id === 'plate') return parts.plate.state !== 'gone' && (tier !== 'hit' || ahead < -1.2)
+  if (id === 'plate') return !parts.plate.secured && parts.plate.state !== 'gone' && (tier !== 'hit' || ahead < -1.2)
   if (id === 'wiper') return parts.tailgate.state !== 'gone'
   if (id === 'birds') return roost.includes(kind)
   if (id === 'alarm') return lamps.some(lamp => lamp !== 'broken')

@@ -1,0 +1,13 @@
+# Play The First Chance
+
+We implemented [issue 7](https://github.com/ddonofrio/lw-tests/issues/7) on top of the shared driving engine. The [chapter director](../../src/game/story/director.ts) connected the university, dialogue choices, borrowed hatch, grid conversation, Palace lap and final exit. We kept the [record](../../docs/architecture/story.md) separate from Arcade and left the outcome of an immobilised car open.
+
+The initial menu test failed because Story was disabled. The [chapter tests](../../tests/story.test.mjs) exercised the nine decisions, separate budget and gate displays, departure, damage and parking. The test driver completed Track 1 with zero, two and four late gates.
+
+Chrome 159 on Windows rendered the game build at 960 × 540 with SwiftShader enabled on an intercepted local origin. The browser harness sampled shots and accelerated the scene clock. The first pass exposed hands covering the banknote and Dani blocking the door. We adjusted both shots and added a separate thumb pose. A recorded input sequence diverged on the browser map. We ran the test driver against the live browser simulation instead. A collision dislodged the plate, so we secured it on the loan car. We retained the normal detachable plate in Arcade. Repeating the chapter with audio active exposed a negative speed at the tyre sound input during the reverse. We separated speed from signed travel for that manoeuvre.
+
+All nine combinations passed in Chrome. Each waited 60 simulated seconds at the window with zero driving ticks and started once. The browser pilot crossed at 40.062, 49.527, 61.118 and 69.364 seconds on the final pass. It finished at 79.035 seconds and parked at zero speed in the original bay. The last shot held for another 30 simulated seconds. Each path restored the prior Arcade race and scoring state on exit. We checked Warm Up on Track 1 and Quick Race on Track 2 with the license plate, then reopened Story. Escape during entry and at the window restored the door, frame, mirror and glass.
+
+The sampled hallway views took 8 to 15 draw calls. We measured 404 at the window, 927 at the start and 211 at the end. The controlled clock precluded a real-time frame rate comparison. We kept the local screen captures in the ignored scratch directory.
+
+The first full run found one source assertion that still expected a single menu callback. We updated it to require both modes. All 982 tests passed on the next `npm test` run. `npm run game:build` passed lint, line limits, formatting, TypeScript and the production build. Vite warned about the client chunk size. We left hardware performance, live network play and the maintainer's visual review pending.

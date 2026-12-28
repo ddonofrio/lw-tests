@@ -1,10 +1,9 @@
-export function createModeSelect(root: HTMLElement, signal: AbortSignal, openArcade: () => void) {
+export function createModeSelect(root: HTMLElement, signal: AbortSignal, openArcade: () => void, openStory: () => void) {
   const document = root.ownerDocument
   const menu = document.createElement('nav')
   menu.className = 'srb-mode-select'
   menu.setAttribute('aria-label', 'Game modes')
   menu.hidden = true
-
   function button(mode: string, label: string) {
     const node = document.createElement('button')
     node.type = 'button'
@@ -13,32 +12,36 @@ export function createModeSelect(root: HTMLElement, signal: AbortSignal, openArc
     menu.append(node)
     return node
   }
-
   const arcade = button('arcade', 'ARCADE MODE')
-  button('story', 'STORY MODE').disabled = true
+  const story = button('story', 'STORY MODE')
   button('options', 'OPTIONS').disabled = true
 
   function hide() {
     menu.hidden = true
     delete menu.dataset.leaving
   }
-  function enterArcade() {
+  function enter(open: () => void) {
     if (signal.aborted || !menu.dataset.leaving) return
     hide()
-    openArcade()
+    open()
   }
-  arcade.addEventListener(
-    'click',
-    () => {
-      if (menu.hidden || menu.dataset.leaving) return
-      menu.dataset.leaving = 'true'
-      // Reduced motion skips the exit. A preference change mid-animation can cancel it.
-      const [exit] = menu.getAnimations()
-      if (exit) void exit.finished.then(enterArcade, enterArcade)
-      else enterArcade()
-    },
-    { signal },
-  )
+  for (const [node, open] of [
+    [arcade, openArcade],
+    [story, openStory],
+  ] as const)
+    node.addEventListener(
+      'click',
+      () => {
+        if (menu.hidden || menu.dataset.leaving) return
+        menu.dataset.leaving = 'true'
+        // Reduced motion skips the exit. A preference change mid-animation can cancel it.
+        const [exit] = menu.getAnimations()
+        const finish = () => enter(open)
+        if (exit) void exit.finished.then(finish, finish)
+        else finish()
+      },
+      { signal },
+    )
   root.append(menu)
   signal.addEventListener('abort', () => menu.remove(), { once: true })
 

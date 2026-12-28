@@ -41,7 +41,7 @@ test('returning drivers and newly registered drivers reach the mode select witho
   assert.doesNotMatch(client, /introOrbit|introTimer|canvas\.addEventListener\('click'/)
   assert.match(client, /if \(game\.player\.profile\) game\.modeSelect\.show\(\)/)
   assert.match(client, /game\.personalizeCar\(game\.player\.register\(nickname, plate\)\.plate\)\s+game\.modeSelect\.show\(\)/)
-  assert.match(client, /createModeSelect\(game\.root, active, \(\) => game\.showModes\(true\)\)/)
+  assert.match(client.replace(/\s+/g, ''), /createModeSelect\(game\.root,active,\(\)=>game\.showModes\(true\),\(\)=>openStory\(game\),?\)/)
   assert.match(
     client,
     /else if \(game\.phase === 'menu' && !game\.modes\.hidden\) \{\s*game\.modes\.hidden = true\s*game\.modeSelect\.show\(\)/,

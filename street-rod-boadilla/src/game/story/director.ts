@@ -1,0 +1,234 @@
+import { Scene, Vector3 } from 'three'
+import { createClaudia } from '../../characters/claudia.ts'
+import { setCarRegistration } from '../../car-registration.ts'
+import type { ArcadeSession } from '../arcade-session.ts'
+import { armRace, beginDrive } from '../arcade-race.ts'
+import { launch } from '../arcade-frame.ts'
+import { createDriver } from '../driver-show.ts'
+import type { RaceResult } from '../race-control.ts'
+import { Chapter, borrowed, lapRecord, storeChapter } from './chapter.ts'
+import { dialogue } from './dialogue.ts'
+import { actor, costume, perform, v, yawTo, clamp } from './cast.ts'
+import { hallway, university, disposeSet } from './sets.ts'
+import { atWindow, hinge, pane, leaveBay } from './car.ts'
+import { approach, favour, hotshot, lastShot } from './scenes.ts'
+import { props } from './props.ts'
+
+export function openStory(game: ArcadeSession) {
+  if (game.phase !== 'menu' || game.online || !game.player.profile || game.story) return
+  game.phase = 'cinematic'
+  game.story = new Director(game)
+  game.story.update(0)
+  game.canvas.focus({ preventScroll: true })
+}
+
+export class Director {
+  readonly chapter
+  readonly subtitles
+  readonly previous
+  readonly protagonist
+  readonly dani = actor('Dani')
+  readonly rulo = actor('Rulo')
+  readonly claudia = createClaudia()
+  readonly gate
+  readonly props = props()
+  readonly hall = hallway()
+  readonly route
+  interior?: Scene = this.hall.scene
+  readonly originalDoor
+  door
+  from = new Vector3()
+  readonly game: ArcadeSession
+  constructor(game: ArcadeSession) {
+    this.game = game
+    const { player, garage, map, car, circuits, entry, driver, shadows, surface, camera, particles, sound } = game
+    const { run, race, score, limits, ending, lastPose, eligible, reported, warmup } = game
+    this.previous = {
+      driver,
+      bay: garage.selected,
+      circuit: circuits.find(c => c.entry === entry)!,
+      arcade: { run, race, score, limits, ending, lastPose, eligible, reported, warmup },
+    }
+    this.chapter = new Chapter(player.profile!.id, storeChapter)
+    this.subtitles = dialogue(game.root, player.profile!.nickname, this.chapter)
+    game.selectCircuit(circuits.find(c => c.entry.id === 'track-1-v1-draft')!)
+    garage.choose(garage.bays.find(b => b.model === borrowed.model)!)
+    game.parked = garage.selected.parked
+    for (const bay of garage.bays) bay.vehicle.group.visible = bay === garage.selected
+    setCarRegistration(car.group, borrowed.plate)
+    game.driver = createDriver({
+      car,
+      scene: map.scene,
+      ground: surface,
+      view: camera.position,
+      kerbs: map.kerbs,
+      particles,
+      shadows,
+      sound,
+      costume: costume('protagonist'),
+    })
+    this.protagonist = actor('protagonist', game.driver.body)
+    this.gate = university(surface)
+    map.scene.add(this.gate)
+    this.route = approach(this)
+    this.originalDoor = this.door = hinge(game)
+    this.cast(this.hall.scene)
+    game.warmup = false
+    game.starter.group.visible = false
+  }
+
+  point = (x: number, y: number, z: number) => this.game.parked.localToWorld(v(x, y, z))
+  floor = (x: number, z: number) => {
+    const at = this.point(x, 0, z)
+    return at.setY(this.game.surface(at.x, at.z))
+  }
+
+  private cast(scene: Scene) {
+    for (const { group, shadow } of [this.protagonist, this.dani]) scene.add(group, shadow)
+    scene.add(this.props.cash)
+    if (scene === this.game.map.scene) {
+      scene.add(this.props.keys, this.claudia.group, this.rulo.group, this.rulo.shadow)
+      this.interior = undefined
+    }
+  }
+
+  update(seconds: number) {
+    const { chapter, subtitles, game, props } = this
+    if (chapter.state.complete) return
+    chapter.advance(seconds)
+    props.keys.visible = props.cash.visible = false
+    subtitles.update()
+    switch (chapter.beat) {
+      case 'lot':
+        if (this.interior) this.cast(game.map.scene)
+        hotshot(this)
+        break
+      case 'departure':
+        this.door(0)
+        this.protagonist.shadow.visible = false
+        this.lens()
+        game.pulloutAim.copy(this.point(0, 0.9, 0))
+        beginDrive(game, game.garage.selected, true)
+        game.drive.harm.parts.plate.secured = true
+        break
+      case 'window':
+      case 'answer':
+      case 'reaction':
+        atWindow(game, this.dani, chapter, this.from)
+        break
+      case 'drive':
+        this.start()
+        break
+      case 'outside':
+      case 'end':
+        lastShot(this, chapter.beat === 'end' ? 5.8 : chapter.time)
+        break
+      default:
+        this.hall.update(chapter.age)
+        favour(this)
+    }
+  }
+
+  leaveBay() {
+    return leaveBay(this.game)
+  }
+
+  private lens() {
+    const { camera } = this.game
+    camera.fov = 60
+    camera.near = 0.2
+    camera.updateProjectionMatrix()
+  }
+
+  grid() {
+    const { game } = this
+    game.phase = 'cinematic'
+    this.from.copy(this.dani.shadow.position)
+    this.chapter.onGrid()
+    pane(game, true)
+    this.update(0)
+  }
+
+  private start() {
+    if (this.game.phase !== 'cinematic') return
+    const { game } = this
+    this.lens()
+    game.driver.group.visible = true
+    this.claudia.group.visible = false
+    pane(game, false)
+    game.controls.clear()
+    game.canvas.focus({ preventScroll: true })
+    if (!game.paused) game.playSounds()
+    armRace(game, true)
+    launch(game)
+    game.followCar(0, 0, 0)
+  }
+
+  starter(seconds: number) {
+    const { beat, time } = this.chapter
+    if (this.interior) return true
+    if (beat === 'lot' && time < 33.9) {
+      this.game.starter.approach(
+        this.route.path,
+        this.route.steps,
+        clamp((time - 24.65) / 9.25),
+        Math.min(seconds, 0.1),
+        this.rulo.group.position,
+      )
+      return true
+    }
+    if (beat === 'end') return true
+    if (beat === 'outside' || (beat === 'return' && this.game.phase === 'home')) {
+      const spot = this.floor(-2.87, -1.62)
+      const yaw = yawTo(spot, this.game.car.group.position)
+      this.game.starter.approach(() => ({ x: spot.x, z: spot.z, yaw }), 4, 0, seconds, this.game.car.group.position)
+      return true
+    }
+    return false
+  }
+
+  finish(result: RaceResult) {
+    const { game } = this
+    game.raceHud.hide()
+    if (result.outcome === 'finish') this.chapter.finish(lapRecord(result, game.drive, game.plan.seconds))
+  }
+
+  home(seconds: number, left: number) {
+    const { chapter, game } = this
+    chapter.advance(seconds)
+    const spot = this.floor(-2.65, -0.48)
+    perform(this.rulo, spot, yawTo(spot, game.car.group.position), chapter.age, { tilt: 0.07 })
+    this.dani.group.visible = this.dani.shadow.visible = this.claudia.group.visible = false
+    if (left > 0) return
+    game.phase = 'cinematic'
+    game.stopDriving()
+    game.music.stop()
+    chapter.parked()
+    this.door = hinge(game)
+    this.update(0)
+  }
+
+  dispose() {
+    const { game, previous } = this
+    this.originalDoor(0)
+    this.subtitles.dispose()
+    this.lens()
+    game.driver.dispose()
+    this.protagonist.dispose()
+    this.rulo.dispose()
+    this.dani.dispose()
+    this.claudia.dispose()
+    this.props.dispose()
+    disposeSet(this.gate)
+    this.hall.dispose()
+    game.driver = previous.driver
+    game.home = undefined
+    game.departure = undefined
+    Object.assign(game, previous.arcade)
+    game.garage.choose(previous.bay)
+    game.parked = previous.bay.parked
+    for (const bay of game.garage.bays) bay.vehicle.group.visible = true
+    game.personalizeCar(game.player.profile!.plate)
+    game.selectCircuit(previous.circuit)
+  }
+}

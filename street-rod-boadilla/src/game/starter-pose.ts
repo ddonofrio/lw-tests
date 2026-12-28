@@ -83,19 +83,19 @@ export function stand(this: StarterSession) {
 }
 
 // Her walk in, by the part of the pull-out that has passed. The same part always gives the same place and step.
-export function walkIn(this: StarterSession, progress: number): Pose {
-  const pace = walked / this.strides,
+export function walkIn(this: StarterSession, progress: number, path = this.pathAt, strides = this.strides): Pose {
+  const pace = walked / strides,
     span = 0.82 * pace
-  const footOf = (k: number): FootName => ((this.strides - 1 - k) % 2 === 0 ? 'footL' : 'footR')
+  const footOf = (k: number): FootName => ((strides - 1 - k) % 2 === 0 ? 'footL' : 'footR')
   // The last two footfalls are both at her place: the second closes the stance.
-  const fall = (k: number) => (k < 0 ? 0 : Math.min(1, (k + 1) / (this.strides - 1)))
+  const fall = (k: number) => (k < 0 ? 0 : Math.min(1, (k + 1) / (strides - 1)))
   this.walking = undefined
-  for (const name of this.names) Object.assign(this.feet[name], this.pathAt(0), { lift: 0, pitch: 0 })
-  for (let k = 0; k < this.strides && progress >= k * pace; k++) {
+  for (const name of this.names) Object.assign(this.feet[name], path(0), { lift: 0, pitch: 0 })
+  for (let k = 0; k < strides && progress >= k * pace; k++) {
     const part = THREE.MathUtils.clamp((progress - k * pace) / span, 0, 1),
       name = footOf(k)
     const eased = THREE.MathUtils.smoothstep(part, 0, 1)
-    Object.assign(this.feet[name], this.pathAt(THREE.MathUtils.lerp(fall(k - 2), fall(k), eased)), {
+    Object.assign(this.feet[name], path(THREE.MathUtils.lerp(fall(k - 2), fall(k), eased)), {
       // The foot leaves the ground heel first and lands heel first.
       lift: 0.06 * Math.sin(Math.PI * part),
       pitch: part < 0.8 ? 26 - 47.5 * part : (-12 * (1 - part)) / 0.2,
@@ -103,17 +103,17 @@ export function walkIn(this: StarterSession, progress: number): Pose {
     if (part < 1) this.walking = name
     // The heel of the other foot comes up before its own step, with its toes still on the ground.
     const next = THREE.MathUtils.smoothstep((progress - k * pace) / pace, 0.3, 1)
-    if (k + 1 < this.strides && part < 1 + 1e-9 && progress < (k + 1) * pace) this.feet[footOf(k + 1)].pitch = 26 * next
+    if (k + 1 < strides && part < 1 + 1e-9 && progress < (k + 1) * pace) this.feet[footOf(k + 1)].pitch = 26 * next
   }
   // The body is over the standing foot in the middle of each step, and slows into the last one.
-  const straight = (progress - span / 2) / (pace * (this.strides - 1))
+  const straight = (progress - span / 2) / (pace * (strides - 1))
   const slowing = THREE.MathUtils.clamp((straight - 0.8) / 0.4, 0, 1)
-  const here = this.pathAt(straight < 0.8 ? Math.max(0, straight) : 0.8 + 0.2 * slowing * (2 - slowing))
+  const here = path(straight < 0.8 ? Math.max(0, straight) : 0.8 + 0.2 * slowing * (2 - slowing))
   this.px = here.x
   this.pz = here.z
   this.yaw = here.yaw
   this.fade = ease(0.02, shown, progress)
-  const now = Math.min(this.strides - 1, Math.floor(progress / pace)),
+  const now = Math.min(strides - 1, Math.floor(progress / pace)),
     part = THREE.MathUtils.clamp(progress / pace - now, 0, 1)
   const side = footOf(now) === 'footL' ? 1 : -1
   // The standing foot is the other one, so the pelvis goes to that side.

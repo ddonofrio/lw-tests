@@ -1,3 +1,5 @@
+import { openStory } from './story/director.ts'
+import './story/dialogue.css'
 import * as THREE from 'three'
 import type { ArcadeSession } from './arcade-session.ts'
 import { frameRate } from './frame-rate.ts'
@@ -85,7 +87,12 @@ export function mountControls(game: ArcadeSession) {
   const musicVolumeSlider = options.querySelector<HTMLInputElement>('[data-volume="music"]')!
   game.radioOpen = false
   game.shiftSensitivity = 1
-  const modeSelect = createModeSelect(game.root, active, () => game.showModes(true))
+  const modeSelect = createModeSelect(
+    game.root,
+    active,
+    () => game.showModes(true),
+    () => openStory(game),
+  )
   return {
     canvas,
     modes,

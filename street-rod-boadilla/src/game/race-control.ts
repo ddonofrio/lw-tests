@@ -12,6 +12,7 @@ export type RaceFrame = {
   elapsed: number
   remaining: number
   budget: number
+  hideBudget?: boolean
   countdown?: number
   checkpoint: number
   splits: readonly number[]

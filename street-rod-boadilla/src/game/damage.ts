@@ -67,6 +67,7 @@ export type PartId = (typeof parts)[number]
 export type PartState = 'fixed' | 'loose' | 'gone'
 
 export type Part = {
+  secured?: boolean // A permanent fitting stays attached through impacts.
   state: PartState
   side: -1 | 1 // the end that came loose, 1 the right one
   hold: number // seconds at speed until it lets go

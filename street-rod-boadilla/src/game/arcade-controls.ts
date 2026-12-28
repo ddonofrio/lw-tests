@@ -34,7 +34,7 @@ export function bindControls(game: ArcadeSession) {
         !document.hidden &&
         game.options.hidden &&
         !game.stagedScene &&
-        (game.phase === 'pullout' || game.driving()) &&
+        ((!game.story && game.phase === 'pullout') || game.driving()) &&
         game.music.station !== undefined,
       isOpen: () => game.radioOpen,
       command(command) {

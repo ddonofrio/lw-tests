@@ -18,7 +18,7 @@ export const raceMusicUrls = [
 
 export const radioTitles = ['Magical Sound Shower', 'Bad Times', null] as const
 
-export type Phase = 'menu' | 'party' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo'
+export type Phase = 'menu' | 'party' | 'track' | 'garage' | 'pullout' | 'driving' | 'finish' | 'home' | 'returning' | 'photo' | 'cinematic'
 
 export type Catalogue = { active: string; tracks: { id: string; name: string; difficulty: string; garage: GaragePlan; race: RacePlan }[] }
 

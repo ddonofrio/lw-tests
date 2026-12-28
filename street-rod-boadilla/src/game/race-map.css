@@ -168,6 +168,9 @@
   font-weight: 680;
   font-size: 0.8em;
 }
+.srb-race-remaining[hidden] {
+  display: none;
+}
 .srb-race-remaining[data-critical='true'] {
   --time-accent: var(--race-warn);
 }

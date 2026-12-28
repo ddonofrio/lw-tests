@@ -47,11 +47,12 @@ function mount(t) {
   }
   const root = createElement('section')
   const openArcade = t.mock.fn()
-  const screen = createModeSelect(root, life.signal, openArcade)
+  const openStory = t.mock.fn()
+  const screen = createModeSelect(root, life.signal, openArcade, openStory)
   t.after(() => life.abort())
   const all = node => [node, ...node.children.flatMap(all)]
   const buttons = all(root).filter(node => node.tag === 'button')
-  return { screen, root, openArcade, life, document, buttons }
+  return { screen, root, openArcade, openStory, life, document, buttons }
 }
 
 test('the main menu starts hidden and focuses Arcade each time it opens', t => {
@@ -71,19 +72,23 @@ test('the main menu starts hidden and focuses Arcade each time it opens', t => {
   assert.equal(document.activeElement, buttons[0])
 })
 
-test('only Arcade opens a menu and the main menu closes before the handoff', t => {
+test('Story and Arcade hand off separately after closing the menu and Options stays disabled', t => {
   const {
     screen,
     buttons: [arcade, story, options],
     openArcade,
+    openStory,
   } = mount(t)
   screen.show()
-  for (const button of [story, options]) {
-    assert.equal(button.disabled, true)
-    button.click()
-    assert.equal(openArcade.mock.callCount(), 0)
-    assert.equal(screen.visible, true)
-  }
+  assert.equal(options.disabled, true)
+  options.click()
+  assert.equal(screen.visible, true)
+  openStory.mock.mockImplementation(() => assert.equal(screen.visible, false))
+  story.click()
+  arcade.click()
+  assert.equal(openStory.mock.callCount(), 1)
+  assert.equal(openArcade.mock.callCount(), 0)
+  screen.show()
   openArcade.mock.mockImplementation(() => assert.equal(screen.visible, false))
   arcade.click()
   assert.equal(openArcade.mock.callCount(), 1)

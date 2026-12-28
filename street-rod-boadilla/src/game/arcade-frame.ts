@@ -29,12 +29,13 @@ export function lightParticles(game: ArcadeSession) {
 }
 
 export function updateStarter(game: ArcadeSession, seconds: number) {
+  if (game.story && game.story.starter(seconds)) return
   // She is not there until the player has chosen a track.
   let act: Act = {
     name: game.phase === 'menu' || game.phase === 'party' || game.phase === 'track' || game.phase === 'garage' ? 'away' : 'wait',
   }
   if (game.phase === 'home' || (game.phase === 'returning' && (game.home?.time ?? 0) > 0)) act = { name: 'home' }
-  else if (game.phase === 'pullout') act = { name: 'greet', progress: Math.min(1, game.pulloutTime / pulloutSeconds) }
+  else if (game.phase === 'pullout' && !game.story) act = { name: 'greet', progress: Math.min(1, game.pulloutTime / pulloutSeconds) }
   else if (game.phase === 'driving') act = { name: 'start', time: game.drive.activeTime + game.simulation.fraction * tickSeconds }
   game.starter.update(act, seconds, game.car.group.visible ? game.car.group.position : game.camera.position, game.camera.position)
 }
@@ -95,6 +96,7 @@ export function renderDrive(game: ArcadeSession, seconds: number, shaking: numbe
 
 export function update(game: ArcadeSession, seconds: number, visibleSeconds: number) {
   // Whatever happens on the road keeps the time of the game. The camera shakes on in slow motion, less briskly.
+  if (game.phase === 'cinematic') return game.story?.update(seconds)
   let shaking = seconds
   const real = seconds
   if (game.reported && (game.phase === 'home' || game.phase === 'finish')) {
@@ -127,12 +129,18 @@ function returnFrame(game: ArcadeSession, visibleSeconds: number) {
     game.setPace(1)
     game.driver.group.visible = false
     game.garage.park()
+    const story = game.story
+    story?.dispose()
+    game.story = undefined
     game.starter.reset()
     game.orbitTime = 0
     game.chase.start(0)
     game.orbit()
     game.fade.classList.remove('srb-game-dark')
-    game.showModes(true)
+    if (story) {
+      game.phase = 'menu'
+      game.modeSelect.show()
+    } else game.showModes(true)
   }
   return
 }
@@ -154,20 +162,21 @@ function menuFrame(game: ArcadeSession, seconds: number) {
 
 function departureFrame(game: ArcadeSession, seconds: number, visibleSeconds: number, departure: NonNullable<ArcadeSession['departure']>) {
   game.pulloutTime = game.online ? (performance.now() - game.online.start) / 1000 : game.pulloutTime + Math.min(0.65, visibleSeconds)
-  const progress = Math.min(1, game.pulloutTime / pulloutSeconds)
+  const progress = Math.min(1, game.pulloutTime / (game.story ? 3.5 : pulloutSeconds))
   game.rivals?.draw(seconds, progress)
   const blend = progress ** 2 * (3 - 2 * progress)
   const now = departure.sample(progress)
-  game.raceHud.update({
-    ...game.race.frame(),
-    point: now.point,
-    heading: Math.atan2(now.forward[1], now.forward[0]),
-    countdown: signalSeconds + Math.ceil((1 - progress) * 2),
-  })
+  if (!game.story)
+    game.raceHud.update({
+      ...game.race.frame(),
+      point: now.point,
+      heading: Math.atan2(now.forward[1], now.forward[0]),
+      countdown: signalSeconds + Math.ceil((1 - progress) * 2),
+    })
   const distance = now.distance - game.travelled
   const speed = distance / Math.max(0.001, visibleSeconds)
-  const throttle = progress === 1 ? 0 : Math.min(0.55, speed / 12)
-  const engine = { ...game.drive, speed, throttle, rpm: 900 + 2300 * throttle }
+  const throttle = progress === 1 ? 0 : Math.min(0.55, Math.abs(speed) / 12)
+  const engine = { ...game.drive, speed: Math.abs(speed), throttle, rpm: 900 + 2300 * throttle }
   game.sound.update(engine)
   game.exhaust.observe(engine, visibleSeconds)
   game.car.move(now.point, now.forward, distance, now.steering)
@@ -176,14 +185,19 @@ function departureFrame(game: ArcadeSession, seconds: number, visibleSeconds: nu
   game.travelled = now.distance
   departureCamera(game, seconds, progress, blend, now)
   if (progress === 1) {
-    game.phase = 'driving'
-    game.pedals.ready()
-    game.chase.start(game.drive.heading)
-    game.startDriving()
-    game.hud.hidden = false
-    game.driveHud()
+    if (game.story) return game.story.grid()
+    launch(game)
   }
   return
+}
+
+export function launch(game: ArcadeSession) {
+  game.phase = 'driving'
+  game.pedals.ready()
+  game.chase.start(game.drive.heading)
+  game.startDriving()
+  game.hud.hidden = false
+  game.driveHud()
 }
 
 function drivingFrame(game: ArcadeSession, seconds: number, shaking: number, real: number) {
@@ -207,19 +221,25 @@ function drivingFrame(game: ArcadeSession, seconds: number, shaking: number, rea
     else game.controls.clear()
     game.shifter.clear()
     game.hud.hidden = true
-    if (game.ending.playOut) game.raceHud.hide()
+    if (game.story) game.story.finish(game.race.result)
+    else if (game.ending.playOut) game.raceHud.hide()
     else game.showReport()
     if (game.ending.quiet) game.sound.quietRoad()
   } else game.driveHud()
 }
 
 export function draw(game: ArcadeSession) {
+  if (game.story?.interior) return game.view.render(game.story.interior, game.camera)
   const { x, y, z } = game.camera.position
   game.map.update(x, y, z)
   game.inspect?.()
   const onCourse = game.phase === 'driving' && !game.stagedScene && !game.race.result
   game.guide.update(onCourse ? game.limits.position : undefined, game.drive.point)
-  game.checkpointLight.update(onCourse ? game.drive.checkpoint : undefined, performance.now() / 1000, game.reducedMotion.matches)
+  game.checkpointLight.update(
+    onCourse ? (game.story ? 'all' : game.drive.checkpoint) : undefined,
+    performance.now() / 1000,
+    game.reducedMotion.matches,
+  )
   game.finishScene.group.visible =
     !game.stagedScene && (game.phase === 'pullout' || game.phase === 'driving' || game.phase === 'finish' || game.phase === 'home')
   if (game.finishScene.group.visible && game.phase !== 'pullout') {
@@ -251,7 +271,7 @@ export function render(game: ArcadeSession) {
     if (game.phase !== 'photo' && !game.paused) game.updateStarter(Math.min(0.1, visibleSeconds))
   }
   game.draw()
-  if (game.phase === 'finish' && !game.reported && game.ending.takeBrokenShift(game.drive)) game.raceHud.brokenShift()
+  if (!game.story && game.phase === 'finish' && !game.reported && game.ending.takeBrokenShift(game.drive)) game.raceHud.brokenShift()
 }
 
 function departureCamera(

@@ -1,8 +1,8 @@
 # Racing in Boadilla
 
-On the first visit, enter a nickname of up to 16 characters and a plate of up to 10 on the driver's license. The plate accepts spaces, punctuation and emoji. It stays on all three cars in their parking bays, during the race and on the way home. Your browser remembers the license. The server keeps separate records for each track. Other players see your nickname, plate and marks. Clearing site data loses your link to the license.
+On the first visit, enter a nickname of up to 16 characters and a plate of up to 10 on the driver's license. The plate accepts spaces, punctuation and emoji. In Arcade it stays on all three cars in their parking bays, during the race and on the way home. Your browser remembers the license. The server keeps separate records for each track. Other players see your nickname, plate and marks. Clearing site data loses your link to the license.
 
-Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. Once you have a license, choose **ARCADE MODE** to open the standings and the WARM UP, QUICK RACE and MULTIPLAYER buttons. The camera moves around the last car you chose behind them. Press Escape here to return to the main menu. **STORY MODE** and **OPTIONS** are disabled. The [game serving guide](game-serving.md) covers the separate game build and map cache.
+Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. Once you have a license, choose **ARCADE MODE** to open the standings and the WARM UP, QUICK RACE and MULTIPLAYER buttons. The camera moves around the last car you chose behind them. Press Escape here to return to the main menu. Choose **STORY MODE** to begin the first chapter. **OPTIONS** remains disabled. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
 Choose **WARM UP** for the same track selection, garage, start and automatic return as Quick Race. Time shows infinity. Follow the route through every checkpoint at your own pace. The lap clock and splits are for reference only. Warm Up leaves scores, records and Lab calibration untouched.
 
@@ -61,6 +61,12 @@ Brake to a stop before changing direction. Select **R** in the bottom-right slot
 The outer tachometer follows engine RPM and the inner speedometer shows kilometres per hour. As the clutch engages, the revs follow wheel speed through the selected ratio. Build revs in neutral or with the clutch open before you select a gear to launch harder. At low revs under load, the engine shudders and loses pull. Shift down to bring the revs back up. On a long straight the Mini Cooper reaches 180 km/h, the Rally Hatch reaches 220 km/h in fifth and the Torino reaches 300 km/h.
 
 Throttle can rev the engine without driving the wheels while in neutral or while you hold the shifter open. Sustained rev limiter use in either state can damage the engine, as can downshifts that force it above its safe speed. See [when the engine blows](#when-the-engine-blows).
+
+## The First Chance
+
+Follow Dani out of Universidad Boadilla. Choose how to pay for fuel and answer him at the driver's window. The car stays still while you decide. Start at Pamela's signal and drive one lap of Track 1 in Rulo's Rally Hatch. The four checkpoints record your times even if you arrive late. The car returns automatically after the finish. The chapter ends when you get out and close the door.
+
+Press Escape to return to the main menu. Selecting Story again starts a fresh playthrough. Your [chapter record](architecture/story.md) is local to your license. Arcade standings are separate.
 
 ## Car radio
 

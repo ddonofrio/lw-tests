@@ -32,6 +32,7 @@ export function dispose(game: ArcadeSession, reason?: unknown) {
   game.lifecycle.abort(reason)
   game.signal.removeEventListener('abort', game.abort)
   cancelAnimationFrame(game.frame)
+  game.story?.dispose()
   game.fleet?.dispose()
   game.world?.dispose()
   game.renderer?.dispose()
@@ -144,7 +145,7 @@ export function drivingReport(game: ArcadeSession) {
 }
 
 export function acceptsKeys(game: ArcadeSession) {
-  return (!game.paused && game.phase === 'pullout') || game.driving() || game.drivingReport()
+  return (!game.story && !game.paused && game.phase === 'pullout') || game.driving() || game.drivingReport()
 }
 
 export function queueInput(game: ArcadeSession, input: DriveInput) {
@@ -189,6 +190,7 @@ export function selectCircuit(game: ArcadeSession, circuit: ArcadeSession['circu
 }
 
 export function escapeMenu(game: ArcadeSession) {
+  if (game.story && game.phase !== 'returning') return game.returnToMenu()
   if (!game.options.hidden) {
     game.closeOptions()
   } else if (game.phase === 'menu' && !game.modes.hidden) {

@@ -2,6 +2,8 @@
 
 The game has a story, so it has people. Pamela is the first one and the model for the rest. Everything about her look sits in [pamela.ts](../../src/characters/pamela.ts). The other files in [src/characters](../../src/characters/) know nothing about her.
 
+The [Story cast](../../src/game/story/cast.ts) adapts the driver for the protagonist, Dani and Rulo. See [The First Chance](story.md) for staging and continuity.
+
 ## How a character is built
 
 - A character is a `Figure`: joints, a palette, lofts, pieces and faces. [buildFigure](../../src/characters/figure.ts) turns it into one skinned mesh, so the body costs one draw call.

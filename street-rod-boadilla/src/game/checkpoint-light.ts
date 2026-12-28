@@ -206,11 +206,22 @@ function showCheckpoint(
     | undefined
   )[],
 ) {
+  let all = false
   let visible: (typeof meshes)[number]
 
   return {
     group,
-    update(checkpoint: number | undefined, seconds: number, reduced = false) {
+    update(checkpoint: number | 'all' | undefined, seconds: number, reduced = false) {
+      if (checkpoint === 'all') {
+        if (!all) for (const mesh of meshes) if (mesh) mesh.visible = true
+        all = true
+        visible = undefined
+        phase.value = reduced ? 0 : (seconds / 1.48) % 1
+        motion.value = reduced ? 0 : 1
+        return
+      }
+      if (all) for (const mesh of meshes) if (mesh) mesh.visible = false
+      all = false
       const next = checkpoint === undefined ? undefined : meshes[checkpoint]
       if (next !== visible) {
         if (visible) visible.visible = false

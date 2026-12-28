@@ -122,6 +122,7 @@ export class ArcadeSession {
   finishScene!: ArcadeSession['circuits'][number]['finishScene']
   setLabTrack!: ((id: string) => void) | undefined
   phase!: Phase
+  story?: import('./story/director.ts').Director
   lastHeading!: number
   lastFacing!: number
   run!: Session

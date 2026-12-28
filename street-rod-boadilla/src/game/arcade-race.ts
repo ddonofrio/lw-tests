@@ -31,6 +31,10 @@ export async function startRace(game: ArcadeSession, bay: Bay, event?: Event) {
   if (game.active.aborted || (game.phase !== 'garage' && !game.online) || selected !== game.entry) return
   if (game.online) game.partyMenu.close()
   else game.pulloutAim.copy(game.picker.close())
+  beginDrive(game, bay, !!unlimited, event)
+}
+
+export function beginDrive(game: ArcadeSession, bay: Bay, unlimited: boolean, event?: Event) {
   game.garage.choose(bay)
   game.parked = bay.parked
   game.dials.replaceChildren()
@@ -46,10 +50,9 @@ export async function startRace(game: ArcadeSession, bay: Bay, event?: Event) {
       obstacles: game.obstacles,
     })
   }
-  startCountdown(game.drive, signalSeconds)
-  game.race = raceControl(game.drive, game.plan.seconds, { unlimited, warmup: game.warmup })
+  if (!game.story) armRace(game, unlimited)
   game.score = raceScore()
-  game.eligible = !!game.online || game.manual
+  game.eligible = !game.story && (!!game.online || game.manual)
   game.limits = createTrackLimits(game.route, game.track, game.map.surfaces, game.plan.roundabout)
   game.settling = 0
   game.home = undefined
@@ -59,11 +62,16 @@ export async function startRace(game: ArcadeSession, bay: Bay, event?: Event) {
   resetEffects(game)
   prepareDeparture(game)
   game.phase = 'pullout'
-  game.pedals.show()
+  if (!game.story) game.pedals.show()
   game.music.start()
   game.playSounds(event?.isTrusted)
   game.driver.group.visible = true
   game.canvas.focus({ preventScroll: true })
+}
+
+export function armRace(game: ArcadeSession, unlimited: boolean) {
+  startCountdown(game.drive, signalSeconds)
+  game.race = raceControl(game.drive, game.plan.seconds, { unlimited, warmup: game.warmup })
 }
 
 export function playSounds(game: ArcadeSession, trusted = false) {
@@ -95,7 +103,7 @@ export function tick(game: ArcadeSession, input: DriveInput, gear?: Gear) {
   game.lastPose = capturePose(game.drive)
   if ((game.online || game.manual) && !game.stagedScene) {
     const grade = game.shiftJudge.tick(game.drive, !!input.clutch, gear)
-    if (grade && game.drive.activeTime >= signalSeconds) game.score.shift(grade)
+    if (!game.story && grade && game.drive.activeTime >= signalSeconds) game.score.shift(grade)
     if (grade && !game.clutchHeld) game.raceHud.shift(grade)
   } else if (gear !== undefined) requestShift(game.drive, gear)
   if (gear === game.selectedGear) game.selectedGear = game.drive.gear
@@ -105,7 +113,8 @@ export function tick(game: ArcadeSession, input: DriveInput, gear?: Gear) {
     stepMotion(game.drive, input, tickSeconds)
     game.drive.activeTime += tickSeconds
   } else {
-    const metres = game.run.step(input)
+    const waiting = game.story && game.drive.activeTime < signalSeconds - 1e-6
+    const metres = game.run.step(waiting ? { ...input, brake: true, throttle: false } : input)
     if (game.drive.finishedAt === undefined) game.rivals?.tick(game.drive, tickSeconds)
     game.race.observe(metres)
   }
@@ -115,7 +124,8 @@ export function tick(game: ArcadeSession, input: DriveInput, gear?: Gear) {
     game.online.onGrid = onStartStraight(game.drive, game.course)
   }
   const recovered = !game.online?.onGrid && !game.stagedScene && !game.race.result && game.limits.step(game.drive, tickSeconds)
-  if (!game.stagedScene && game.drive.startedAt !== undefined) game.score.road(game.limits, recovered, sector, game.drive.contactCount)
+  if (!game.story && !game.stagedScene && game.drive.startedAt !== undefined)
+    game.score.road(game.limits, recovered, sector, game.drive.contactCount)
   if (recovered) {
     game.shiftJudge.reset()
     game.selectedGear = game.drive.gear
@@ -151,7 +161,8 @@ export function observeCar(game: ArcadeSession) {
 export function pump(game: ArcadeSession) {
   clearTimeout(game.timer)
   if (!game.driving()) return
-  if (game.simulation.pump(performance.now(), game.online ? game.tick : (game.labTick ?? game.tick)) === 'paused') return game.pause()
+  if (game.simulation.pump(performance.now(), game.online || game.story ? game.tick : (game.labTick ?? game.tick)) === 'paused')
+    return game.pause()
   if (!game.race.result) game.timer = window.setTimeout(game.pump, game.simulation.behind ? 0 : 10)
 }
 
@@ -171,7 +182,8 @@ export function driveHud(game: ArcadeSession) {
     limiter: game.drive.limiterCut || game.drive.limiterExposure > 0,
     failed: game.drive.engineFailed,
   })
-  if (!game.stagedScene) game.raceHud.update({ ...game.race.frame(), turn: game.limits.turn, offTrack: game.limits.warning })
+  if (!game.stagedScene)
+    game.raceHud.update({ ...game.race.frame(), hideBudget: !!game.story, turn: game.limits.turn, offTrack: game.limits.warning })
   game.shifter.refresh()
 }
 
@@ -182,7 +194,7 @@ export function finishDrive(game: ArcadeSession, seconds: number, shaking: numbe
   // The race clock is frozen. The impact, engine failure, pilot and camera keep moving.
   for (game.settling += seconds; game.settling >= tickSeconds; game.settling -= tickSeconds) {
     const pose = capturePose(game.drive)
-    if (!game.online) game.labCoast?.()
+    if (!game.online && !game.story) game.labCoast?.()
     if (game.ending.playOut) {
       stepMotion(game.drive, input, tickSeconds)
       game.drive.activeTime += tickSeconds
@@ -205,8 +217,8 @@ export function finishDrive(game: ArcadeSession, seconds: number, shaking: numbe
   if (game.ending.playOut || game.drive.flight.flying || drifting) game.showCar(fraction)
   game.renderDrive(seconds, shaking, real, fraction)
   const action = game.ending.step(game.drive, real)
-  if (action === 'report') game.showReport()
-  if (action === 'reset') game.returnToMenu()
+  if (!game.story && action === 'report') game.showReport()
+  if (!game.story && action === 'reset') game.returnToMenu()
   if (action === 'home') {
     game.home = automaticParking(game.track, game.entry.id, game.drive, game.parked, game.race.result!)
     game.setPace(1)
@@ -223,6 +235,10 @@ export function driveHome(game: ArcadeSession, seconds: number) {
   game.emitExhaust(game.drive.vx, game.drive.vz, seconds)
   game.driver.render(game.drive, seconds)
   game.chase.follow(game.car.group.position, game.drive.heading, game.drive.vx, game.drive.vz, seconds, game.reducedMotion.matches)
+  if (game.story) {
+    game.story.home(seconds, home.duration - home.time)
+    return
+  }
   if (now.arrival && home.time >= home.duration + 1.25 && game.raceHud.resultsComplete) game.returnToMenu()
 }
 
@@ -244,7 +260,7 @@ function prepareDeparture(game: ArcadeSession) {
   game.selectedGear = game.drive.gear
   game.lastPose = capturePose(game.drive)
   const staging = sampleCar(game.drive)
-  game.departure = departure(game.drive, game.parked, !!game.online)
+  game.departure = game.story?.leaveBay() ?? departure(game.drive, game.parked, !!game.online)
   game.pulloutTime = game.travelled = 0
   const { x, y, z } = game.camera.position.clone().sub(game.parked.position)
   game.pulloutRadius = Math.hypot(x, z)

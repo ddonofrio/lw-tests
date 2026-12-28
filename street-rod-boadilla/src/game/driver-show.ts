@@ -73,6 +73,7 @@ class DriverSession {
     particles,
     shadows,
     sound,
+    costume = driver,
   }: {
     car: DrivenCar
     scene: THREE.Object3D
@@ -82,12 +83,13 @@ class DriverSession {
     particles: Pick<Particles, 'emit'>
     shadows: Pick<FallShadows, 'cast'>
     sound: DriverSound
+    costume?: typeof driver
   }) {
     this.car = car
     this.scene = scene
     this.shadows = shadows
 
-    this.figure = buildFigure(driver)
+    this.figure = buildFigure(costume)
     this.body = createBody(this.figure, ground)
     const { rig } = this.body
     this.rig = rig

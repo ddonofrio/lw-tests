@@ -1,6 +1,6 @@
 # Arcade and the driving engine
 
-[The client](../../src/game/client.ts) mounts the browser shell, map and Arcade components in dependency order. [ArcadeSession](../../src/game/arcade-session.ts) holds their state for one mounted game. Each run has its own engine session. Story stays disabled.
+[The client](../../src/game/client.ts) mounts the browser shell, map and Arcade components in dependency order. [ArcadeSession](../../src/game/arcade-session.ts) holds their state for one mounted game. Each run has its own engine session. [Story](story.md) uses the same engine, stages its own start and takes over at the bay.
 
 ## Run a drive independently
 

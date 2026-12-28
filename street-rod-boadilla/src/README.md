@@ -6,7 +6,7 @@ The [game entry](../game/index.html) loads the [game bootstrap](game/main.ts), w
 
 See [Arcade and the driving engine](../docs/architecture/arcade.md) for the [shared simulation](game/engine/session.ts), [timing](game/engine/timing.ts), [parking](game/engine/parking.ts) and [Arcade state](game/arcade-session.ts).
 
-The [main menu](game/mode-select.ts) opens after registration or loading a saved license. Its [styles](game/mode-select.css) position the buttons beside the car in the [Golden Hour artwork](../game/assets/images/boadilla-drive-at-golden-hour.png) and animate their arrival and departure. Arcade opens the [standings](game/score-menu.ts) and race choices. Story and Options are disabled.
+The [main menu](game/mode-select.ts) opens after registration or loading a saved license. Its [styles](game/mode-select.css) position the buttons beside the car in the [Golden Hour artwork](../game/assets/images/boadilla-drive-at-golden-hour.png) and animate their arrival and departure. Arcade opens the [standings](game/score-menu.ts) and race choices. Story starts [The First Chance](game/story/director.ts). The [chapter guide](../docs/architecture/story.md) describes the cast, choices and driving transitions. Options stays disabled.
 
 The [car registration](car-registration.ts) prints the owner's text on the rear plate of the [Rally Hatch](rally-car.ts), [Torino](torino.ts) and [Mini Cooper](mini.ts). The parked model, [driving car](game/vehicle.ts) and detached plate use the same face coordinates.
 

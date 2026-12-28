@@ -240,9 +240,10 @@ class RaceHudSession {
     if (this.hud.dataset.state === 'results') return
     this.setState('driving')
     this.showTimes(frame.elapsed, frame.splits)
+    this.remaining.hidden = !!frame.hideBudget
     const unlimited = frame.remaining === Infinity
     if (this.secondsUnit.hidden !== unlimited) this.secondsUnit.hidden = unlimited
-    const remainingText = unlimited ? '\u221e' : String(Math.ceil(Math.max(0, frame.remaining)))
+    const remainingText = frame.hideBudget ? '' : unlimited ? '\u221e' : String(Math.ceil(Math.max(0, frame.remaining)))
     if (this.remainingTime.textContent !== remainingText) this.remainingTime.textContent = remainingText
     const critical = String(frame.elapsed > 0 && frame.remaining <= 5)
     if (this.remaining.dataset.critical !== critical) this.remaining.dataset.critical = critical

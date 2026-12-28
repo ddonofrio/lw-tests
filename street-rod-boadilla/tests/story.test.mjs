@@ -1,0 +1,195 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { drop, loosen, loosenOne } from '../src/game/damage-panels.ts'
+import { Group, Matrix4 } from 'three'
+import { Chapter, borrowed, lapRecord, responses } from '../src/game/story/chapter.ts'
+import { script } from '../src/game/story/dialogue.ts'
+import { leaveBay, hinge, pane } from '../src/game/story/car.ts'
+import { armRace } from '../src/game/arcade-race.ts'
+import { createTrack } from '../src/track.ts'
+import { createSession, idleFrame } from '../src/game/engine/session.ts'
+import { automaticParking } from '../src/game/engine/parking.ts'
+import { createAiDriver } from '../src/game/dev/ai-driver.ts'
+import { loadWorld } from '../tools/ai/node-world.mjs'
+import { createCourse } from '../src/game/course.ts'
+import { prepareRace } from '../src/game/race-control.ts'
+import { createCheckpointLight } from '../src/game/checkpoint-light.ts'
+import { surfaceNumber } from '../src/game/surfaces.ts'
+import { find, findAll, mount } from './game-race-hud-fixtures.mjs'
+
+const read = path => JSON.parse(readFileSync(path, 'utf8'))
+const { id, race: plan, garage } = read('public/tracks/index.json').tracks[0]
+const parked = new Group()
+const [x, z] = garage.bays[0].point
+parked.position.set(x, 0, z)
+parked.rotation.y = Math.atan2(-garage.forward[0], -garage.forward[1])
+const course = createCourse(prepareRace(createTrack(read('public/tracks/' + id + '.json')), plan))
+
+function reachWindow(funding, save) {
+  const chapter = new Chapter('test', save)
+  assert.match(script('Alex')(chapter)[2], /Alex/)
+  chapter.advance(15)
+  assert.equal(chapter.beat, 'offer')
+  if (funding !== 'first') {
+    chapter.choose(1)
+    chapter.choose(1)
+    assert.equal(chapter.beat, 'appeal')
+    assert.equal(chapter.state.funding, undefined)
+    chapter.advance(5)
+    assert.equal(chapter.beat, 'again')
+  }
+  chapter.choose(funding === 'loan' ? 1 : 0)
+  chapter.choose(0)
+  assert.equal(chapter.beat, funding === 'loan' ? 'loan' : 'pay')
+  chapter.advance(4)
+  assert.equal(chapter.beat, 'exit')
+  chapter.advance(3)
+  assert.equal(chapter.beat, 'lot')
+  chapter.advance(42)
+  assert.equal(chapter.beat, 'departure')
+  chapter.onGrid()
+  chapter.advance(18)
+  assert.equal(chapter.beat, 'answer')
+  return chapter
+}
+
+for (const funding of ['first', 'second', 'loan'])
+  for (const [index, response] of responses.entries()) {
+    test(funding + ' and ' + response.tone + ' keep one transaction through the last shot', () => {
+      const ledger = []
+      const chapter = reachWindow(funding, state => ledger.push(structuredClone(state)))
+      assert.equal(ledger.length, 1)
+      assert.equal(chapter.state.funding, funding)
+      assert.equal(chapter.state.cashChange, funding === 'loan' ? 0 : -20)
+      assert.equal(chapter.state.debtToDani, funding === 'loan' ? 20 : 0)
+      assert.equal(chapter.state.car.plate, 'RULO-001')
+      chapter.advance(3600)
+      assert.equal(chapter.beat, 'answer')
+      chapter.choose(index)
+      chapter.choose((index + 1) % 3)
+      assert.equal(chapter.reaction, ['astonished', 'thumbsUp', 'concerned'][index])
+      assert.equal(ledger[1].answer, response.tone)
+      chapter.advance(5)
+      assert.equal(chapter.beat, 'reaction')
+      chapter.advance(0.5)
+      assert.equal(chapter.beat, 'drive')
+      chapter.onGrid()
+      chapter.advance(30)
+      assert.equal(chapter.beat, 'drive')
+      chapter.finish({ elapsed: 100 })
+      chapter.parked()
+      chapter.advance(5.7)
+      assert.equal(chapter.state.complete, false)
+      chapter.advance(0.2)
+      chapter.advance(100)
+      assert.equal(chapter.beat, 'end')
+      assert.equal(ledger.length, 4)
+      assert.equal(ledger.at(-1).complete, true)
+      assert.equal(ledger.at(-1).cashChange, ledger[0].cashChange)
+    })
+  }
+
+test('reverse inside the bay, then pull forward to the grid without starting the clock', () => {
+  const session = createSession({ course, ground: () => 0 }, 5)
+  const path = leaveBay({ parked, drive: session.drive })
+  assert.deepEqual(path.sample(0).point, [x, z])
+  assert.ok(path.sample(0.22).distance < 0)
+  assert.deepEqual(path.sample(1).point, session.drive.point)
+  assert.equal(session.drive.signalAt, undefined)
+  assert.equal(session.ticks, 0)
+})
+
+test('Story hides the budget, retains four splits, and releases the HUD and gate lights for Arcade', t => {
+  const { hud, view, update } = mount(t)
+  const light = createCheckpointLight(
+    course.checkpoints,
+    () => 0,
+    () => surfaceNumber.asphalt,
+  )
+  t.after(() => light.dispose())
+  light.update('all', 1)
+  assert.equal(light.group.children.filter(mesh => mesh.visible).length, 4)
+  update({ hideBudget: true, remaining: Infinity, elapsed: 92, checkpoint: 4, splits: [34, 45, 66, 85] })
+  assert.equal(find(view, 'remaining').hidden, true)
+  assert.equal(find(view, 'remaining-time').textContent, '')
+  assert.equal(find(view, 'remaining').dataset.critical, 'false')
+  assert.equal(findAll(view, 'sector-split').length, 4)
+  hud.hide()
+  update({ remaining: Infinity })
+  assert.equal(find(view, 'remaining').hidden, false)
+  assert.equal(find(view, 'remaining-time').textContent, '∞')
+  light.update(1, 2)
+  assert.deepEqual(
+    light.group.children.map(mesh => mesh.visible),
+    [false, true, false, false],
+  )
+})
+
+test('Rulo keeps his plate through impacts and a new Arcade hatch still loses it', () => {
+  const create = () => createSession({ course, ground: () => 0 }, 5).drive.harm
+  const borrowedHarm = create()
+  borrowedHarm.parts.plate.secured = true
+  loosen(borrowedHarm, 'plate', { tier: 'wreck', right: 0 }, () => 0)
+  loosenOne(borrowedHarm, 'plate', 1)
+  drop(borrowedHarm, 'plate')
+  assert.equal(borrowedHarm.parts.plate.state, 'fixed')
+  assert.equal(borrowedHarm.hanging, 0)
+  const arcade = create()
+  drop(arcade, 'plate')
+  assert.equal(arcade.parts.plate.state, 'gone')
+})
+
+test('the initial door pose restores every panel and the pane after either close-up', () => {
+  const poses = Array.from({ length: 32 }, () => new Matrix4())
+  const game = { car: { skin: { poses } } }
+  const original = hinge(game)
+  original(1)
+  assert.equal(poses.filter(p => !p.equals(new Matrix4())).length, 4)
+  original(0)
+  pane(game, true)
+  assert.equal(poses.filter(p => !p.equals(new Matrix4())).length, 1)
+  original(0)
+  assert.ok(poses.every(p => p.equals(new Matrix4())))
+})
+
+test('real Palace laps preserve references, engine condition and damage at the original bay', async t => {
+  const world = await loadWorld()
+  const model = read('src/game/ai/models/track-1-sectors.json')
+  for (const [delay, late] of [
+    [0, 0],
+    [10, 2],
+    [21, 4],
+  ]) {
+    await t.test(late + ' late checkpoints', () => {
+      const session = createSession({ ...world, course }, 1, borrowed.model)
+      const { drive } = session
+      const game = { drive, plan, warmup: false }
+      armRace(game, true)
+      const ai = createAiDriver(world.track, world.terrain, model)
+      ai.enable(true)
+      while (!game.race.result && drive.activeTime < 110) {
+        const [input, shift] = drive.activeTime < 3 + delay - 1e-6 ? [idleFrame] : ai.frame(drive, idleFrame)
+        game.race.observe(session.step({ ...input, shift }))
+      }
+      assert.equal(game.race.result?.outcome, 'finish')
+      const record = lapRecord(game.race.result, drive, plan.seconds)
+      assert.deepEqual(record.seconds, [24, 13, 16, 13, 13])
+      assert.deepEqual(
+        record.checkpoints.map(c => c.reference),
+        [24, 37, 53, 66],
+      )
+      assert.equal(record.checkpoints.filter(c => c.lateBy > 0).length, late)
+      assert.equal(record.elapsed, drive.finishedAt - drive.startedAt)
+      assert.ok(record.elapsed > record.splits[3])
+      assert.equal(record.engine.cylinders, drive.cylinders)
+      assert.notEqual(record.harm, drive.harm)
+      const home = automaticParking(world.track, id, drive, parked, record)
+      const last = home.step(home.duration)
+      assert.equal(drive.speed, 0)
+      assert.deepEqual(last.arrival.harm, record.harm)
+      assert.equal(last.arrival.damage, record.damage)
+      assert.ok(Math.hypot(last.point[0] - x, last.point[1] - z) < 1e-5)
+    })
+  }
+})

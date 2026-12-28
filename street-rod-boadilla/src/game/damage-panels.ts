@@ -97,7 +97,7 @@ const clean = { tap: 0, scrape: 0, hit: 0.1, crash: 0.35, wreck: 0.65 }
 // One step further: from fixed to loose, and from loose to gone.
 export function loosen(harm: Harm, id: PartId, { right, tier }: Blow, chance: (slot: number) => number) {
   const part = harm.parts[id]
-  if (part.state === 'gone') return
+  if (part.secured || part.state === 'gone') return
   if (part.state === 'loose' || chance(0) < clean[tier]) return drop(harm, id)
   part.state = 'loose'
   part.side = Math.abs(right) < 0.15 ? (chance(1) < 0.5 ? -1 : 1) : right < 0 ? -1 : 1
@@ -107,7 +107,7 @@ export function loosen(harm: Harm, id: PartId, { right, tier }: Blow, chance: (s
 
 // Let go of one end of a part that is still in its place, without a blow.
 export function loosenOne(harm: Harm, id: PartId, side: -1 | 1) {
-  if (harm.parts[id].state !== 'fixed') return
+  if (harm.parts[id].secured || harm.parts[id].state !== 'fixed') return
   Object.assign(harm.parts[id], { state: 'loose', side, hold: 20 })
   harm.hanging++
 }
@@ -115,7 +115,7 @@ export function loosenOne(harm: Harm, id: PartId, side: -1 | 1) {
 export function drop(harm: Harm, id: PartId) {
   const part = harm.parts[id],
     rider = riders[id]
-  if (part.state === 'gone') return
+  if (part.secured || part.state === 'gone') return
   if (part.state === 'loose') harm.hanging--
   part.state = 'gone'
   if (rider) drop(harm, rider)

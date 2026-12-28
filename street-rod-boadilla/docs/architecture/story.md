@@ -1,0 +1,21 @@
+# The First Chance
+
+[Chapter 1](https://github.com/ddonofrio/lw-tests/issues/7) starts from the [main menu](../../src/game/mode-select.ts). The [director](../../src/game/story/director.ts) borrows the mounted renderer, camera, garage and [driving engine](arcade.md). It remembers the previous Arcade driver, bay, circuit and simulation. Escape disposes the cast, props and sets, restores the door and window even during an exchange, and reapplies the license plate to every car.
+
+## Scenes and choices
+
+The [chapter](../../src/game/story/chapter.ts) owns the sequence. Each cut resets the local time. An unanswered question holds its shot indefinitely. [Dialogue](../../src/game/story/dialogue.ts) uses the profile nickname and assigns each button to the current choice. The two cash offers have the same options. The first refusal opens the second offer. Paying records a €20 debit once. Refusing twice records a €20 debt to Dani. His handoff to Rulo is visual only.
+
+The local key `street-rod-boadilla:story:v1:<profile id>` holds the most recent funding decision, answer, lap and completion flag. The chapter records the change in cash because the license supplies no opening balance. A replay starts at the university and replaces the record at the next funding decision. If storage is unavailable the active chapter keeps the state in memory.
+
+The [sets](../../src/game/story/sets.ts) place the corridor in a separate scene and the entrance on the existing frontage behind the garden gate. The [cast](../../src/game/story/cast.ts) uses the driver skeleton with different clothes, faces and hair. The same protagonist rig walks, boards, steers and steps out. The [shots](../../src/game/story/scenes.ts) use timed camera positions, world-space foot placement and [hand targets](../../src/game/story/props.ts) shared by both actors during each exchange. Pamela follows a custom path with her existing footfalls, jacket and start signal. Claudia's parking lot appearance ends before the finish cue takes over.
+
+## Start and return
+
+The [car sequence](../../src/game/story/car.ts) backs the hatch up inside its bay and joins the shared pullout. The driver's door moves with the mirror, frame and glass. The pane retracts for the window conversation. The grid holds the car with zero simulation ticks. After Dani's reaction and retreat, the director arms a single three-second countdown. Story holds the brakes until the signal. Rulo's plate is secured to the car throughout the run.
+
+All four lines stay active. The HUD retains lap and sector times and hides the entire budget. The unlimited race controller accepts every crossing. The chapter stores cumulative crossings, the original sector credits and lateness against the cumulative deadlines of 24, 37, 53 and 66 seconds. The fifth credit belongs to the finish. The lap record includes the finish time, damage, bodywork, wheels and engine condition. Story bypasses score presentation, rankings and calibration.
+
+The normal return drive starts after any finish drift or flight settles. Once parked, the exit shot takes over and holds after the door closes. A lost door stays lost. An immobilised car has no narrative outcome yet. Escape remains available.
+
+Run `node --test tests/story.test.mjs tests/arcade-flow.test.mjs` for the [chapter](../../tests/story.test.mjs) and [Arcade](../../tests/arcade-flow.test.mjs) checks.

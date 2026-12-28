@@ -1,5 +1,7 @@
 # Tests
 
+The [Story tests](story.test.mjs) cross all funding and window choices and drive the Palace lap with zero, two and four late gates. They also cover the HUD, road lights, plate and door.
+
 Run all tests with `npm test`. The [documentation suite](docs.test.mjs) checks relative file links and the README tree. The [editor navigation suite](editor-navigation.test.mjs) checks flight, acceleration, jumping, diagonal movement and input reset.
 
 The [quality tests](quality.test.mjs) cover the file and function limits on both sides of each boundary. The [engine tests](engine.test.mjs) exercise delayed starts, gate timing and parking on both tracks without mounting the client. The [Arcade flow tests](arcade-flow.test.mjs) cover starts, checkpoint credit, deadline enforcement and frozen results for Warm Up, Quick Race and multiplayer. Neighbouring suites share setup through their fixtures.
