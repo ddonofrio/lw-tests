@@ -185,7 +185,7 @@ function departureFrame(game: ArcadeSession, seconds: number, visibleSeconds: nu
   game.travelled = now.distance
   departureCamera(game, seconds, progress, blend, now)
   if (progress === 1) {
-    if (game.story) return game.story.grid()
+    if (game.story && game.story.chapter.beat !== 'drive') return game.story.grid()
     launch(game)
   }
   return
@@ -252,6 +252,10 @@ export function draw(game: ArcadeSession) {
 
 export function render(game: ArcadeSession) {
   game.frame = requestAnimationFrame(game.render)
+  if (game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')?.open && !game.online) {
+    game.previous = undefined
+    return
+  }
   if (game.modeSelect.coversScene || document.hidden || game.contextLost || (game.blurred && !game.online)) {
     game.previous = undefined
     return

@@ -2,13 +2,13 @@
 
 On the first visit, enter a nickname of up to 16 characters and a plate of up to 10 on the driver's license. The plate accepts spaces, punctuation and emoji. In Arcade it stays on all three cars in their parking bays, during the race and on the way home. Your browser remembers the license. The server keeps separate records for each track. Other players see your nickname, plate and marks. Clearing site data loses your link to the license.
 
-Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. Once you have a license, choose **ARCADE MODE** to open the standings and the WARM UP, QUICK RACE and MULTIPLAYER buttons. The camera moves around the last car you chose behind them. Press Escape here to return to the main menu. Choose **STORY MODE** to begin the first chapter. **OPTIONS** remains disabled. The [game serving guide](game-serving.md) covers the separate game build and map cache.
+Run `npm run game:dev` and open the URL printed by Vite in a desktop browser with WebGL 2. The loading screen stays visible while the map is read and the first view of the hatch is prepared. Once you have a license, choose **ARCADE MODE** to open the standings and the WARM UP, QUICK RACE and MULTIPLAYER buttons. The camera moves around the last car you chose behind them. Escape opens the contextual menu during a race. Choose **STORY MODE** to resume the campaign stored by the game server, or begin it when no campaign exists. **OPTIONS** remains disabled. The [game serving guide](game-serving.md) covers the separate game build and map cache.
 
 Choose **WARM UP** for the same track selection, garage, start and automatic return as Quick Race. Time shows infinity. Follow the route through every checkpoint at your own pace. The lap clock and splits are for reference only. Warm Up leaves scores, records and Lab calibration untouched.
 
 On Track 2, look for the planted overlook near the start, the benches at María Piedad park and the stone fountain ahead and to the left on the approach to the northern Majadahonda roundabout. The [Track 2 scenery guide](../public/README.md#track-2-scenery) locates the fountain, the Radio Peninsular garden and the finish planting along the course.
 
-Choose **MULTIPLAYER** on the [same game server](game-serving.md#multiplayer). Choose **CREATE** and pick a track, or **JOIN** and pick an open race. Connected drivers receive a notice at the top. In the room, select a car and press **READY**. Changing cars clears your ready status. Press Escape to leave.
+Choose **MULTIPLAYER** on the [same game server](game-serving.md#multiplayer). Choose **CREATE** and pick a track, or **JOIN** and pick an open race. Connected drivers receive a notice at the top. In the room, select a car and press **READY**. Changing cars clears your ready status. During a race, Escape opens a local menu with resume, restart vote and leave actions; it does not pause other drivers.
 
 The host can fill any of the six grid slots with **+ ADD AI** and remove a rival with **KICK**. Each AI drives a Mini Cooper. The first AI waits while the server loads the circuit, then becomes ready automatically. Press **START** once all drivers are ready. One human and one AI are enough to race. AI cars can collide, pass, defend their line and lose the race. Their results stay in the room and never enter the shared record tables.
 
@@ -28,7 +28,7 @@ The **Rally Hatch** sits between the other cars in weight and acceleration. The 
 | **Q** | Open or close the [car radio](#car-radio) during the pullout or race. |
 | **1** / **2** | Turn the music up or down when the radio is open. |
 | **3** / **4** | Select the previous or next station when the radio is open. |
-| **Escape** | Return from car selection to track selection, or from track selection or driving to the main menu |
+| **Escape** | Back out of selection screens, or open the contextual menu during a race |
 
 The drive starts in neutral, shown as **N**. Hold the left mouse button anywhere on the driving view to grab the lever and disengage the clutch. Use a short movement along the H pattern. The engaged gear is mint. Gold marks the next selection and coral warns of a dangerous or blocked shift. The knob snaps into the indicated gear once you move a little past halfway along a slot. Release to engage it, or release before that point to select neutral.
 
@@ -66,7 +66,7 @@ Throttle can rev the engine without driving the wheels while in neutral or while
 
 Follow Dani out of Universidad Boadilla. Choose how to pay for fuel and answer him at the driver's window. The car stays still while you decide. Start at Pamela's signal and drive one lap of Track 1 in Rulo's Rally Hatch. The four checkpoints record your times even if you arrive late. The car returns automatically after the finish. The chapter ends when you get out and close the door.
 
-Press Escape to return to the main menu. Selecting Story again starts a fresh playthrough. Your [chapter record](architecture/story.md) is local to your license. Arcade standings are separate.
+Click the scene to advance one dialogue line. Click a choice to answer. Escape skips the remaining conversation and starts the next race. Outside dialogue it opens the Story menu. **Load Game** resumes the server campaign; **New Game** confirms before replacing it. The [chapter record](architecture/story.md) is separate from Arcade standings.
 
 ## Car radio
 

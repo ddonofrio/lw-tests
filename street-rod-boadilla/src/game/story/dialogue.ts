@@ -89,5 +89,26 @@ export function dialogue(root: HTMLElement, name: string, chapter: Chapter) {
     )
     choices.querySelector('button')?.focus({ preventScroll: true })
   }
-  return { update, dispose: () => panel.remove() }
+  const advance = bindDialogueAdvance(root, panel, chapter, update)
+  return {
+    update,
+    get visible() {
+      return !panel.hidden
+    },
+    dispose() {
+      advance()
+      panel.remove()
+    },
+  }
+}
+
+function bindDialogueAdvance(root: HTMLElement, panel: HTMLElement, chapter: Chapter, update: () => void) {
+  const advance = (event: PointerEvent) => {
+    if (event.button !== 0 || panel.hidden) return
+    const target = event.target
+    if (target instanceof Element && target.closest('button, input, select, textarea, [role="textbox"]')) return
+    if (chapter.advanceDialogue()) update()
+  }
+  root.addEventListener('pointerdown', advance)
+  return () => root.removeEventListener('pointerdown', advance)
 }

@@ -3,17 +3,22 @@ import { createServer } from 'node:http'
 import { dirname, resolve } from 'node:path'
 import { scoreService } from './scores.mjs'
 import { roomService } from './rooms.mjs'
+import { storySaveService } from './story-saves.mjs'
 
 export function gameService(filename, catalogue) {
   mkdirSync(dirname(filename), { recursive: true })
   const scores = scoreService(filename, catalogue)
   const rooms = roomService(catalogue)
+  const storySaves = storySaveService(filename)
   return {
     handle(req, res, next) {
-      return req.url === '/api/rooms' ? rooms.handle(req, res, next) : scores.handle(req, res, next)
+      if (req.url === '/api/rooms') return rooms.handle(req, res, next)
+      if (req.url === '/api/story-save') return storySaves.handle(req, res, next)
+      return scores.handle(req, res, next)
     },
     close() {
       rooms.close()
+      storySaves.close()
       scores.close()
     },
   }

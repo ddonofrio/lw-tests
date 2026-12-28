@@ -6,7 +6,9 @@ import { armRace, beginDrive } from '../arcade-race.ts'
 import { launch } from '../arcade-frame.ts'
 import { createDriver } from '../driver-show.ts'
 import type { RaceResult } from '../race-control.ts'
-import { Chapter, borrowed, lapRecord, storeChapter } from './chapter.ts'
+import { Chapter, borrowed, lapRecord } from './chapter.ts'
+import type { StorySave } from './save.ts'
+import { readStorySave, writeStorySave } from './save.ts'
 import { dialogue } from './dialogue.ts'
 import { actor, costume, perform, v, yawTo, clamp } from './cast.ts'
 import { hallway, university, disposeSet } from './sets.ts'
@@ -16,12 +18,25 @@ import { chapterSound } from './sound.ts'
 import { doorway } from './doorway.ts'
 import { props } from './props.ts'
 
-export function openStory(game: ArcadeSession) {
+export async function openStory(game: ArcadeSession, save?: StorySave, slot = 1, fresh = false) {
   if (game.phase !== 'menu' || game.online || !game.player.profile || game.story) return
+  const profile = game.player.profile
   game.phase = 'cinematic'
-  game.story = new Director(game)
-  game.story.update(0)
-  game.canvas.focus({ preventScroll: true })
+  try {
+    if (!fresh) save ??= await readStorySave(profile)
+    if (game.active.aborted || game.phase !== 'cinematic') return
+    game.story = new Director(game, save, save?.slot ?? slot)
+    game.story.update(0)
+    game.canvas.focus({ preventScroll: true })
+  } catch {
+    game.phase = 'menu'
+    game.modeSelect.show()
+    const message = document.createElement('p')
+    message.setAttribute('role', 'alert')
+    message.textContent = 'Story save could not be loaded. Check the game server and try again.'
+    game.root.append(message)
+    setTimeout(() => message.remove(), 6000)
+  }
 }
 
 export class Director {
@@ -44,7 +59,7 @@ export class Director {
   from = new Vector3()
   private pamelaStep = 0
   readonly game: ArcadeSession
-  constructor(game: ArcadeSession) {
+  constructor(game: ArcadeSession, save?: StorySave, slot = 1) {
     this.game = game
     const { player, garage, map, car, circuits, entry, driver, shadows, surface, camera, particles, sound } = game
     const { run, race, score, limits, ending, lastPose, eligible, reported, warmup } = game
@@ -54,7 +69,13 @@ export class Director {
       circuit: circuits.find(c => c.entry === entry)!,
       arcade: { run, race, score, limits, ending, lastPose, eligible, reported, warmup },
     }
-    this.chapter = new Chapter(player.profile!.id, storeChapter)
+    this.chapter = new Chapter(
+      player.profile!.id,
+      state => {
+        void writeStorySave(player.profile!, state, slot).catch(() => this.saveError())
+      },
+      save?.state,
+    )
     this.subtitles = dialogue(game.root, player.profile!.nickname, this.chapter)
     game.selectCircuit(circuits.find(c => c.entry.id === 'track-1-v1-draft')!)
     garage.choose(garage.bays.find(b => b.model === borrowed.model)!)
@@ -144,6 +165,21 @@ export class Director {
         this.hall.update(chapter.age)
         favour(this)
     }
+  }
+
+  skipConversation() {
+    this.chapter.skipConversation()
+    this.update(0)
+  }
+
+  private saveError() {
+    const message = document.createElement('p')
+    message.className = 'srb-story-save-error'
+    message.setAttribute('role', 'alert')
+    message.textContent = 'Story progress could not be saved. Check the game server.'
+    this.game.root.querySelector('.srb-story-save-error')?.remove()
+    this.game.root.append(message)
+    setTimeout(() => message.remove(), 6000)
   }
 
   leaveBay() {

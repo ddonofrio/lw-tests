@@ -69,6 +69,13 @@ export function beginDrive(game: ArcadeSession, bay: Bay, unlimited: boolean, ev
   game.canvas.focus({ preventScroll: true })
 }
 
+export function restartOnlineRace(game: ArcadeSession, bay: Bay) {
+  if (!game.online) return
+  game.rivals?.dispose()
+  game.online.onGrid = true
+  beginDrive(game, bay, false)
+}
+
 export function armRace(game: ArcadeSession, unlimited: boolean) {
   startCountdown(game.drive, signalSeconds)
   game.race = raceControl(game.drive, game.plan.seconds, { unlimited, warmup: game.warmup })

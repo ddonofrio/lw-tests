@@ -6,6 +6,8 @@ Keep the note and its index entry with the change. Preserve previous decisions a
 
 ## Entries
 
+- [Unify Escape menus, dialogue controls, Story saves and restart voting](2026-12-28-escape-menus-and-story-saves.md)
+
 - [Reshape Rulo's hair](2026-12-28-rulo-hair.md)
 
 - [Connect the university corridor and the street](2026-12-28-university-doorway.md)

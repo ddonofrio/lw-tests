@@ -2,6 +2,8 @@
 
 [The First Chance](story.md) covers Story scenes, the university doorway and sound, dialogue decisions, the borrowed car and the Palace lap.
 
+[Escape menus](escape-menus.md) records the input map, contextual actions, server campaign saves and multiplayer restart vote rules.
+
 [Arcade and the driving engine](arcade.md) describes the shared driving session, gate timing, parking and the browser responsibilities of Arcade.
 
 Vite serves the root HTML page and loads the [browser entry point](../../src/main.ts). The entry point mounts the [creation viewport module](../../src/editor/README.md) into the app container. The module owns its canvas, map scene, camera and input lifecycle. The production build writes static files to `dist/`.

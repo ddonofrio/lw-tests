@@ -8,11 +8,13 @@ const capacity = 6
 const presenceMs = 15_000
 const startDelayMs = 3_000
 const resultsMs = 120_000
+const restartVoteMs = 20_000
 const bodyLimit = 16_384
 const cars = new Set(['hatch', 'torino', 'mini'])
 const outcomes = new Set(['finish', 'wreck', 'timeout', 'falseStart', 'engine'])
 const lobbyActions = new Set(['car', 'ready', 'kick', 'start', 'addAI'])
-const actions = new Set(['poll', 'create', 'join', 'leave', 'drive', 'finish', 'rtc', ...lobbyActions])
+const voteActions = new Set(['voteRestart', 'castRestartVote'])
+const actions = new Set(['poll', 'create', 'join', 'leave', 'drive', 'finish', 'rtc', ...lobbyActions, ...voteActions])
 const drivers = ['Vega', 'Luna', 'Cruz', 'Ríos', 'Sol'].map((nickname, i) => ({ nickname, car: 'mini', plate: 'AI-0' + (i + 1) }))
 const poseLimits = { x: 20_000, z: 20_000, y: 3_000, heading: 1_000_000, vx: 200, vz: 200, speed: 200, steering: 1 }
 const invalid = (status, error) => ({ status, body: { error } })
@@ -136,6 +138,7 @@ class RoomServiceSession {
       this.sendHuman(room, player)
       this.settle(room, now)
     }
+    this.resolveVote(room, now)
     if (!room.players.some(player => player.session)) this.closeRoom(room)
   }
 
@@ -147,6 +150,7 @@ class RoomServiceSession {
     }
     for (const room of this.rooms.values()) {
       if (room.closeAt !== undefined && now >= room.closeAt) this.closeRoom(room)
+      this.resolveVote(room, now)
     }
   }
 
@@ -182,6 +186,8 @@ class RoomServiceSession {
         host: room.players[0].id,
         track: room.track,
         startAt: room.startAt,
+        restartVersion: room.restartVersion ?? 0,
+        vote: this.publicVote(room),
         players: room.players.map(({ id, nickname, plate, ready, car, ai, pose, poseAt, result }) => ({
           id,
           nickname,
@@ -241,9 +247,10 @@ class RoomServiceSession {
     if (!room) return invalid(409, 'Join a room first.')
     const player = room.players.find(player => player.session === session)
     if (action === 'rtc') return this.negotiate(session, room, player, value)
+    if (voteActions.has(action)) return this.voteCommand(action, room, player, value, now) ?? this.snapshot(session, now)
     if (lobbyActions.has(action)) {
       if (room.startAt !== undefined) return invalid(409, 'This race has already started.')
-    } else {
+    } else if (!voteActions.has(action)) {
       if (room.startAt === undefined || now < room.startAt) return invalid(409, 'The race has not started.')
       if (player.result) return invalid(409, 'You have already finished this race.')
     }
@@ -343,6 +350,67 @@ class RoomServiceSession {
         this.settle(room, now)
         break
       }
+    }
+  }
+
+  voteCommand(action, room, player, value, now) {
+    const electorate = room.players.filter(candidate => candidate.session)
+    if (action === 'voteRestart') {
+      if (room.startAt === undefined || now < room.startAt) return invalid(409, 'Start the race before proposing a restart.')
+      if (room.vote?.status === 'open' && now < room.vote.expiresAt) return undefined
+      room.vote = {
+        proposer: player.id,
+        startedAt: now,
+        expiresAt: now + restartVoteMs,
+        votes: new Map([[player.id, 'yes']]),
+        status: 'open',
+      }
+    } else {
+      if (value !== 'yes' && value !== 'no') return invalid(400, 'Cast yes or no.')
+      if (room.vote?.status !== 'open' || now >= room.vote.expiresAt) return invalid(409, 'There is no open restart vote.')
+      if (!electorate.some(candidate => candidate === player)) return invalid(403, 'Only connected drivers can vote.')
+      if (!room.vote.votes.has(player.id)) room.vote.votes.set(player.id, value)
+    }
+    this.resolveVote(room, now)
+  }
+
+  resolveVote(room, now) {
+    const vote = room.vote
+    if (!vote || vote.status !== 'open') return
+    const electorate = room.players.filter(player => player.session)
+    const yes = electorate.filter(player => vote.votes.get(player.id) === 'yes').length
+    const no = electorate.filter(player => vote.votes.get(player.id) === 'no').length
+    const threshold = Math.floor(electorate.length / 2) + 1
+    if (yes >= threshold && electorate.length >= 2) {
+      vote.status = 'approved'
+      room.closeAt = undefined
+      room.restartVersion = (room.restartVersion ?? 0) + 1
+      room.startAt = now + startDelayMs
+      for (const player of room.players) {
+        delete player.pose
+        delete player.poseAt
+        if (player.session || player.ai) delete player.result
+      }
+      if (room.aiRace) {
+        this.worker?.postMessage({ type: 'stop', id: room.id })
+        this.sendGridUpdate(room)
+      }
+    } else if (now >= vote.expiresAt) vote.status = 'expired'
+    else if (!electorate.length || no > electorate.length - threshold) vote.status = 'rejected'
+  }
+
+  publicVote(room) {
+    const vote = room.vote
+    if (!vote) return undefined
+    return {
+      proposer: room.players.find(player => player.id === vote.proposer)?.nickname ?? 'A driver',
+      startedAt: vote.startedAt,
+      expiresAt: vote.expiresAt,
+      status: vote.status,
+      eligible: room.players.filter(player => player.session).length,
+      votes: room.players
+        .filter(player => player.session && vote.votes.has(player.id))
+        .map(player => ({ id: player.id, nickname: player.nickname, choice: vote.votes.get(player.id) })),
     }
   }
 

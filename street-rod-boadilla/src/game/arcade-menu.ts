@@ -5,6 +5,7 @@ import { orbitRadius, orbitHeight } from './arcade-settings.ts'
 import type { TrackPoint } from '../track.ts'
 import { canDriveReport } from './controls.ts'
 import type { DriveInput } from './course.ts'
+import { showEscapeMenu } from './escape-menu.ts'
 
 export async function openMenu(game: ArcadeSession) {
   game.map.update(game.camera.position.x, game.camera.position.y, game.camera.position.z)
@@ -145,6 +146,7 @@ export function drivingReport(game: ArcadeSession) {
 }
 
 export function acceptsKeys(game: ArcadeSession) {
+  if (game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')?.open) return false
   return (!game.story && !game.paused && game.phase === 'pullout') || game.driving() || game.drivingReport()
 }
 
@@ -190,7 +192,12 @@ export function selectCircuit(game: ArcadeSession, circuit: ArcadeSession['circu
 }
 
 export function escapeMenu(game: ArcadeSession) {
-  if (game.story && game.phase !== 'returning') return game.returnToMenu()
+  const pauseMenu = game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')
+  if (pauseMenu?.open) return pauseMenu.close()
+  if (game.story && game.phase !== 'returning') {
+    if (game.story.subtitles.visible) return game.story.skipConversation()
+    return showEscapeMenu(game)
+  }
   if (!game.options.hidden) {
     game.closeOptions()
   } else if (game.phase === 'menu' && !game.modes.hidden) {
@@ -208,5 +215,5 @@ export function escapeMenu(game: ArcadeSession) {
     game.phase = 'party'
     game.partyMenu.open()
   } else if (game.phase === 'track') game.showModes(true)
-  else if (game.phase === 'pullout' || game.phase === 'driving' || game.phase === 'finish' || game.phase === 'home') game.returnToMenu()
+  else if (game.phase === 'pullout' || game.phase === 'driving' || game.phase === 'finish' || game.phase === 'home') showEscapeMenu(game)
 }

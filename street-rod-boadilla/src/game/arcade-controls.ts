@@ -5,6 +5,7 @@ import { raceConnection, drivingPose, type RoomState, pulloutSeconds } from './m
 import { drivingControls } from './controls.ts'
 import { radioTitles } from './arcade-settings.ts'
 import { escapeMenu } from './arcade-menu.ts'
+import { restartOnlineRace } from './arcade-race.ts'
 import { shiftIndicator } from './shift-indicator.ts'
 import { canShift, requestShift, lockedRpm } from './course.ts'
 import { carPhysics } from './car-physics.ts'
@@ -31,6 +32,7 @@ export function bindControls(game: ArcadeSession) {
     radio: {
       available: () =>
         !game.paused &&
+        !game.root.querySelector<HTMLDialogElement>('.srb-escape-menu')?.open &&
         !document.hidden &&
         game.options.hidden &&
         !game.stagedScene &&
@@ -187,13 +189,7 @@ export function receiveRoom(game: ArcadeSession, state: RoomState, start?: numbe
   if (state.kicked) game.partyMenu.error('Removed from race')
   const { room, self } = state
   if (game.online && game.phase !== 'party') {
-    if (room && room.id === game.online.room.id) {
-      game.online.room = room
-      game.rivals?.receive(room, state.now)
-    } else if (game.phase === 'driving' || game.phase === 'pullout') {
-      game.partyMenu.error('Race disconnected')
-      game.returnToMenu()
-    }
+    receiveLiveRoom(game, state, start)
     return
   }
   const label = (id: string) => game.races.find(row => row.entry.id === id)?.entry.name ?? id
@@ -224,5 +220,62 @@ export function receiveRoom(game: ArcadeSession, state: RoomState, start?: numbe
   }
   game.selectCircuit(circuit)
   void game.player.sync(room.track)
-  game.online = { room, self, start, index, onGrid: true }
+  game.online = { room, self, start, index, onGrid: true, restartVersion: room.restartVersion ?? 0 }
+}
+
+function receiveLiveRoom(game: ArcadeSession, state: RoomState, start?: number) {
+  const { room } = state
+  if (!room || room.id !== game.online?.room.id) {
+    if (game.phase === 'driving' || game.phase === 'pullout') {
+      game.partyMenu.error('Race disconnected')
+      game.returnToMenu()
+    }
+    return
+  }
+  const restarted = (room.restartVersion ?? 0) > game.online.restartVersion
+  game.online.room = room
+  if (restarted && start !== undefined) return restartForVote(game, room, start)
+  game.rivals?.receive(room, state.now)
+  showRestartVote(game, state)
+}
+
+function restartForVote(game: ArcadeSession, room: NonNullable<RoomState['room']>, start: number) {
+  game.online!.start = start
+  game.online!.restartVersion = room.restartVersion ?? 0
+  game.online!.onGrid = true
+  const bay = game.garage.bays.find(row => row.model === room.players[game.online!.index].car)
+  if (bay) restartOnlineRace(game, bay)
+}
+
+function showRestartVote(game: ArcadeSession, state: RoomState) {
+  const vote = state.room?.vote
+  if (!vote) return
+  let banner = game.root.querySelector<HTMLElement>('.srb-restart-vote')
+  if (!banner) {
+    banner = document.createElement('section')
+    banner.className = 'srb-restart-vote'
+    banner.setAttribute('aria-live', 'polite')
+    game.root.append(banner)
+  }
+  const signature = JSON.stringify(vote)
+  if (banner.dataset.vote === signature) return
+  banner.dataset.vote = signature
+  const yes = vote.votes.filter(row => row.choice === 'yes').length
+  const no = vote.votes.filter(row => row.choice === 'no').length
+  banner.replaceChildren(
+    document.createTextNode(
+      vote.status === 'open'
+        ? `${vote.proposer} proposed a restart. ${yes} yes, ${no} no. ${vote.eligible} drivers can vote.`
+        : `Restart vote ${vote.status}.`,
+    ),
+  )
+  if (vote.status === 'open' && !vote.votes.some(row => row.id === state.self)) {
+    for (const choice of ['yes', 'no'] as const) {
+      const button = document.createElement('button')
+      button.type = 'button'
+      button.textContent = `Vote ${choice}`
+      button.onclick = () => game.connection.command('castRestartVote', choice)
+      banner.append(button)
+    }
+  } else setTimeout(() => banner?.remove(), 5000)
 }

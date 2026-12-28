@@ -7,6 +7,15 @@ export interface LobbyState {
     track: string
     players: { id: string; nickname: string; plate: string; ready: boolean; car: string; ai?: boolean }[]
     startAt?: number
+    restartVersion?: number
+    vote?: {
+      proposer: string
+      startedAt: number
+      expiresAt: number
+      status: 'open' | 'approved' | 'rejected' | 'expired'
+      eligible: number
+      votes: { id: string; nickname: string; choice: 'yes' | 'no' }[]
+    }
   }
 }
 

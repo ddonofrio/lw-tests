@@ -42,6 +42,7 @@ import './score-show.css'
 import './score-menu.css'
 import './mode-select.css'
 import './multiplayer-menu.css'
+import './escape-menu.css'
 import './pedal-hints.css'
 import './frame-rate.css'
 

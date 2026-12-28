@@ -30,6 +30,7 @@ export function lapRecord(timing: Timing, drive: Drive, seconds: readonly number
 export type ChapterState = {
   profile: string
   car: typeof borrowed
+  resumeBeat?: Beat
   funding?: 'first' | 'second' | 'loan'
   cashChange: number
   debtToDani: number
@@ -70,6 +71,12 @@ const cuts: Partial<Record<Beat, [number, Beat]>> = {
 
 export const greeting = 8
 
+const dialogueSteps: Partial<Record<Beat, number[]>> = {
+  walk: [3, 6.8, 10.8, 12.9, 13.5, 15],
+  lot: [greeting, 12, 15, 19.9, 23.8, 26.9, 31.3, 34.6],
+  window: [4.5, 8.3, 11.4, 14.9, 15.6, 18],
+}
+
 // Stretch speech and its matching gestures together. Keep the approach to Rulo and the grid walk at their normal pace.
 const speech: Partial<Record<Beat, [number, number]>> = {
   walk: [0, 15],
@@ -96,17 +103,20 @@ export class Chapter {
   state: ChapterState
   reaction?: (typeof responses)[number]['reaction']
   private readonly save: (state: ChapterState) => void
-  constructor(profile: string, save: (state: ChapterState) => void) {
+  constructor(profile: string, save: (state: ChapterState) => void, restored?: ChapterState) {
     this.save = save
-    this.state = { profile, car: borrowed, cashChange: 0, debtToDani: 0, complete: false }
+    this.state = restored
+      ? structuredClone(restored)
+      : { profile, car: borrowed, resumeBeat: 'walk', cashChange: 0, debtToDani: 0, complete: false }
+    this.beat = this.state.resumeBeat ?? 'walk'
+    if (!restored) this.save(this.state)
   }
   private cut(beat: Beat) {
     this.beat = beat
+    this.state.resumeBeat = beat
     this.time = 0
-    if (beat === 'end') {
-      this.state.complete = true
-      this.save(this.state)
-    }
+    if (beat === 'end') this.state.complete = true
+    this.save(this.state)
   }
   advance(dt: number) {
     if (this.beat === 'end') return
@@ -131,6 +141,23 @@ export class Chapter {
       this.cut('reaction')
     }
   }
+  advanceDialogue() {
+    const next = dialogueSteps[this.beat]?.find(step => step > this.time + 1e-6)
+    if (next === undefined) return false
+    this.time = next
+    this.advance(1e-4)
+    return true
+  }
+  skipConversation() {
+    if (this.beat === 'walk') this.beat = 'offer'
+    if (this.beat === 'offer') this.choose(0)
+    if (this.beat === 'appeal') this.beat = 'again'
+    if (this.beat === 'again') this.choose(0)
+    if (!this.state.answer) this.state.answer = 'careful'
+    this.beat = 'drive'
+    this.state.resumeBeat = 'drive'
+    this.save(this.state)
+  }
   onGrid() {
     if (this.beat === 'departure') this.cut('window')
   }
@@ -142,13 +169,5 @@ export class Chapter {
   }
   parked() {
     if (this.beat === 'return') this.cut('outside')
-  }
-}
-
-export function storeChapter(state: ChapterState) {
-  try {
-    localStorage.setItem('street-rod-boadilla:story:v1:' + state.profile, JSON.stringify(state))
-  } catch {
-    // Storage can be unavailable in private browsing. The active chapter still holds the record.
   }
 }

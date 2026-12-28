@@ -162,7 +162,7 @@ export class ArcadeSession {
   labCoast!: (() => void) | undefined
   creating!: boolean
   menuState!: string
-  online!: { room: Party; self: string; start: number; index: number; onGrid: boolean } | undefined
+  online!: { room: Party; self: string; start: number; index: number; onGrid: boolean; restartVersion: number } | undefined
   rivals!: ReturnType<typeof raceRivals> | undefined
   // The client installs these groups in dependency order.
   declare lifecycle: ReturnType<typeof mountShell>['lifecycle']
